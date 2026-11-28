@@ -582,7 +582,7 @@ ok(run("HN.every(h=>h.pieces>0&&h.items===h.pieces&&h.too===0&&h.cut>=h.items&&h
   const line=re=>(UI.split('\n').find(l=>re.test(l))||'');
   ok(UI.includes('mkDo(mkPush,[c])')&&UI.includes('mkDo(mkPush,a)')&&UI.includes('mkDo(mkPush,[mkPen(raw,traceOn()?TRC.seg:null,ST.magnet)])')&&UI.includes('mkDo(mkClearAll)')&&!/ST\.mk\.push\(/.test(UI),
     'разметка (#180): все штрихи — через mkPush, «Очистить разметку» — mkClearAll (отменяется одним шагом)');
-  ok(UI.includes('function mkUndoOn(){return OW.on?ST.edit:!!ST.tool;}')&&/addEventListener\('keydown',e=>\{const a=mkUndoKey\(e\);if\(!a\|\|!mkUndoOn\(\)\|\|typing\(\)\)return;/.test(UI)&&line(/^addEventListener\('keydown',e=>\{if\(!ST\.edit\|\|ST\.orig/).includes('if(mkUndoKey(e)&&mkUndoOn())return;')
+  ok(UI.includes('function mkUndoOn(a){if(OW.on)return ST.edit;if(ST.tool)return true;')&&/addEventListener\('keydown',e=>\{const a=mkUndoKey\(e\);if\(!a\|\|!mkUndoOn\(a\)\|\|typing\(\)\)return;/.test(UI)&&line(/^addEventListener\('keydown',e=>\{if\(!ST\.edit\|\|ST\.orig/).includes('const ma=mkUndoKey(e);if(ma&&mkUndoOn(ma))return;')
     &&UI.includes("if((e.ctrlKey||e.metaKey)&&(k==='z'||k==='я')&&!e.shiftKey){e.preventDefault();undo();}"),
     'разметка (#180): Ctrl+Z/Ctrl+Y — по разметке в режиме обводки и при выбранном инструменте; без инструмента — правки формы, как было');
   ok(/function mkSync\(\)\{[^\n]*mkReset\(\)/.test(UI)&&/function mkSet\([^\n]*mkReset\(\)/.test(UI)&&line(/^  ST\.mk\.forEach\(\(s,i\)=>\{if\(fail\.has/).includes('mkReset()'),
@@ -663,7 +663,7 @@ ok(run("HN.every(h=>h.pieces>0&&h.items===h.pieces&&h.too===0&&h.cut>=h.items&&h
     ok(['#stats','.angbtn','section.tabs','[data-g="size"]','[data-g="faces"]','[data-g="metal"]','[data-g="perf"]','[data-g="view"]'].every(s=>owRule.includes(s))&&!/body\.owview[^{,]*\[data-g="edit"\]/.test(owRule)&&OWJ.includes('OW_PLASTER=0xb8b0a4')&&OWJ.includes('owRay(OW.G,'),
       'Овчарка 7 (#175): body.owview прячет цифры, «Углы», вкладки, панели размера, граней, металла, перфорации и вида (не «Редактор»); гипс 0xb8b0a4; точка под курсором — луч по сетке');
     // #176: разметка в режиме — перо, линия, зачёркивание через owPick; зелёные штрихи, красные концы; «Нарезать» скрыта; «Сохранить» — только разметка; файл режима открывается обратно
-    ok(UI.includes('const on=ST.edit&&(OW.on||isPoly()&&!ST.orig)')&&/body\.owview #bMkApply/.test(owRule)&&UI.includes('owStrokes(raw,OW.G,owSnapSeg(),ST.magnet)')&&UI.includes('owSurf(mkSnap(h,owSnapSeg(),ST.magnet))')
+    ok(UI.includes('const on=ST.edit&&(OW.on||isPoly()&&!ST.orig)')&&/body\.owview #bMkApply/.test(owRule)&&UI.includes('owStrokes(raw,OW.G,owSnapSeg(),ST.magnet)')&&UI.includes('owSurf(mkSnap(h,seg,ST.magnet))')&&UI.includes('mkMagnet(h,OW.on?owSnapSeg():null)')
       &&OWJ.includes('OW_PEN=0x22d65a')&&OWJ.includes('OW_FREE=0xd01f1f')&&OWJ.includes('owFreeEnds(')&&OWJ.includes('owDrape(OW.G,')&&!/bSave'\)\.disabled=true/.test(OWJ),
       'Овчарка 7 (#176): разметка в режиме — инструменты при «Править фигуру», перо по owPick с разрывом и магнитом к своим линиям, штрихи 0x22d65a, свободные концы 0xd01f1f, «Нарезать» скрыта, «Сохранить» включено');
     ok(OWJ.includes("{type:'md-art',v:1,ow:{src:OW.src,id:OW.id,name:OW.name},name:ST.name,mk:")&&UI.includes('if(OW.on)return owJSON();')&&UI.includes('if(j.ow){setTimeout(()=>owFromJSON(j));return;}')&&UI.includes('if(j.ow){owVersion(j,base,+n);return;}'),
@@ -672,9 +672,9 @@ ok(run("HN.every(h=>h.pieces>0&&h.items===h.pieces&&h.too===0&&h.cut>=h.items&&h
   {const OWJ=fs.readFileSync(P+'owork.js','utf8'),CSS=fs.readFileSync(__dirname+'/../css/style.css','utf8'),owRule=(CSS.match(/[^{}]*\{[^}]*\}/g)||[]).filter(r=>r.includes('body.owview')).join('');
     ok(OWJ.includes('OW_SEAM=[0.65,0.80]')&&OWJ.includes('OW_SEAM_C=0x2a1d14')&&/owSeamMips\([^;]*,OW_SEAM\),m=new THREE\.DataTexture\(/.test(OWJ)&&OWJ.includes('LinearMipmapLinearFilter')&&OWJ.includes("calka:src.T&&src.tex?'tex':''")&&OWJ.includes('owSeamCloud(')&&OWJ.includes('getImageData(')&&OWJ.includes("'Готовлю кальку…'"),
       'Овчарка 7 (#177): калька «Текстура» — маска швов по порогу OW_SEAM 0,65…0,80 с уровнями по максимуму (издалека не гаснет), швы 0x2a1d14, по умолчанию «Текстура»; маска и облако швов из пикселей текстуры при входе («Готовлю кальку…»)');
-    ok(/body\.owview #edBox>:not\(#symRow\):not\(#mkBox\):not\(#traceRow\):not\(#traceSel\)/.test(owRule)&&UI.includes("$('cTrace').addEventListener('change',e=>{if(OW.on){")&&UI.includes("$('traceSel').addEventListener('change',e=>{if(OW.on){"),
+    ok(/body\.owview #edBox>:not\(#symRow\):not\(#mkBox\):not\(#traceRow\):not\(#calkaRow\)/.test(owRule)&&UI.includes("$('cTrace').addEventListener('change',e=>{if(OW.on){")&&UI.includes("$('traceSel').addEventListener('change',e=>{if(OW.on){"),
       'Овчарка 7 (#177): в режиме видны галочка «Калька» и выбор кальки; их обработчики в режиме — своя ветка (слои других фигур не трогаются)');
-    ok(OWJ.includes('owSnapJoin(OW.seam.seg,')&&OWJ.includes('seg=owSeamSeg(C)')&&/function owSnapSeg\(\)\{if\(!ST\.magnet\)return null;/.test(OWJ),'Овчарка 7 (#177): магнит — облако швов (своя сетка, один раз) + свои линии; выключен «Магнит» — не липнет');}
+    ok(OWJ.includes('owSnapJoin(OW.seam.seg,')&&OWJ.includes('seg=owSeamSeg(C)')&&/function owSnapSeg\(skip=-1\)\{if\(!ST\.magnet\)return null;/.test(OWJ),'Овчарка 7 (#177): магнит — облако швов (своя сетка, один раз) + свои линии; выключен «Магнит» — не липнет');}
   // #178: фото-кальки — файл матриц js/photos-shepherd7.js и картинки (каждая ≤ 1 МБ) на странице не подключены: файл матриц — при входе в фигуру, картинка — когда её калька выбрана и видна;
   // шейдер — правило owPhotoPick: от камеры фото — гипс, у бока зеркало (берётся сторона прямее к камере), фото поверх гипса с непрозрачностью 0,85
   {const OWJ=fs.readFileSync(P+'owork.js','utf8'),pc={window:{}};vm.createContext(pc);vm.runInContext(fs.readFileSync(P+'photos-shepherd7.js','utf8'),pc);const PH=pc.window.PHOTOS.shepherd7||[],IM=PH.flatMap(p=>[p.img].concat(p.head?[p.head.img]:[])),sz=IM.map(f=>fs.statSync(__dirname+'/../'+f).size);
@@ -738,7 +738,7 @@ ok(run("HN.every(h=>h.pieces>0&&h.items===h.pieces&&h.too===0&&h.cut>=h.items&&h
   // #184 задача 3: галочка «Модель» у плоской кальки — в index.html скрыта по умолчанию и включена (в режиме её не прячет правило body.owview #edBox>…, style.css); обработчик в ui.js — OW.modelOn и owRender(); снята — модель материалом «только глубина»
   // (colorWrite выкл., глубину пишет: штрихи за ней не просвечивают), фото 100 %; включена — гипс, 50 %; видна, только когда плоская калька на экране; «Сохранить» (owJSON) — формат прежний
   {const HT=fs.readFileSync(__dirname+'/../index.html','utf8'),UI=fs.readFileSync(P+'ui.js','utf8'),OWJ=fs.readFileSync(P+'owork.js','utf8'),CSS=fs.readFileSync(__dirname+'/../css/style.css','utf8');
-    ok(CSS.includes(':not(#traceSel):not(#modelRow),')&&HT.includes('<label class="chk" id="modelRow" hidden><input type="checkbox" id="cModel" checked>')&&HT.indexOf('id="modelRow"')>HT.indexOf('id="traceSel"')
+    ok(CSS.includes(':not(#calkaRow):not(#modelRow),')&&HT.includes('<label class="chk" id="modelRow" hidden><input type="checkbox" id="cModel" checked>')&&HT.indexOf('id="modelRow"')>HT.indexOf('id="traceSel"')
       &&UI.includes("$('cModel').addEventListener('change',e=>{OW.modelOn=e.target.checked;owRender();});")
       &&OWJ.includes('depth=new THREE.MeshBasicMaterial({colorWrite:false,side:THREE.DoubleSide})')&&OWJ.includes('[f.mg,f.mh].forEach(m=>{m.uniforms.owOp.value=OW.modelOn?.5:1;});return OW.modelOn?o.plaster:o.depth;}')
       &&OWJ.includes("$('modelRow').hidden=!fl;")&&OWJ.includes("modelOn:true,seam:null,seamMs:0});$('cModel').checked=true;")&&OWJ.includes('o.depth.dispose();')
@@ -757,13 +757,13 @@ ok(run("HN.every(h=>h.pieces>0&&h.items===h.pieces&&h.too===0&&h.cut>=h.items&&h
   // #188 задача 2: «Белые швы» — галочка в #origBox после «Тона гипса», по умолчанию строка скрыта и галочка снята; видна, когда есть маска «Текстуры» (owCalkaUI), выход — скрыта;
   // вход — галочка из браузера до сборки материалов; цвет шва — униформа owSeamC из m.userData (создана до компиляции шейдера); фото-кальки (#178, #185) — свой цвет швов, как был
   {const HT=fs.readFileSync(__dirname+'/../index.html','utf8'),OWJ=fs.readFileSync(P+'owork.js','utf8'),UI=fs.readFileSync(P+'ui.js','utf8'),
-      box=HT.slice(HT.indexOf('id="origBox"'),HT.indexOf('</div>',HT.indexOf('id="origBox"'))),open=OWJ.slice(OWJ.indexOf('function owOpen('),OWJ.indexOf('function owLeave(')),leave=OWJ.slice(OWJ.indexOf('function owLeave('),OWJ.indexOf('function owDrop3D(')),
+      row=HT.slice(HT.indexOf('id="calkaRow"'),HT.indexOf('</div>',HT.indexOf('id="calkaRow"'))),open=OWJ.slice(OWJ.indexOf('function owOpen('),OWJ.indexOf('function owLeave(')),leave=OWJ.slice(OWJ.indexOf('function owLeave('),OWJ.indexOf('function owDrop3D(')),
       cal=OWJ.slice(OWJ.indexOf('function owCalkaUI('),OWJ.indexOf('function owRender(')),mat=OWJ.slice(OWJ.indexOf('function owSeamMat('),OWJ.indexOf('function owSeamPrep('));
-    ok(box.includes('<label class="chk" id="seamWRow" hidden><input type="checkbox" id="cSeamW"><span>Белые швы</span></label>')&&box.indexOf('id="seamWRow"')>box.indexOf('id="sTone"')&&OWJ.includes('const OW_SEAM=[0.65,0.80],OW_SEAM_C=0x2a1d14,OW_SEAM_W=0xf2f2f2;')
-      &&/owSeamWhite\(store\('ow-seam-white'\)==='1'\);[^\n]*\n\s*owBuild\(src\)/.test(open)&&leave.includes("$('seamWRow').hidden=true;")&&cal.includes("$('seamWRow').hidden=!(o&&o.mask);")
+    ok(row.includes('<label class="chk" id="seamWRow" hidden><input type="checkbox" id="cSeamW"><span>Белые швы</span></label>')&&row.indexOf('id="seamWRow"')>row.indexOf('id="traceSel"')&&OWJ.includes('const OW_SEAM=[0.65,0.80],OW_SEAM_C=0x2a1d14,OW_SEAM_W=0xf2f2f2;')
+      &&/owSeamWhite\(store\('ow-seam-white'\)==='1'\);[^\n]*\n\s*owBuild\(src\)/.test(open)&&leave.includes("$('seamWRow').hidden=true;")&&cal.includes("$('seamWRow').hidden=!(o&&o.mask&&OW.calkaOn&&OW.calka==='tex');")
       &&UI.includes("$('cSeamW').addEventListener('change',e=>{if(OW.on)owSeamWhite(e.target.checked);});")&&mat.includes('sh.uniforms.owSeamC=m.userData.owSeamC;')&&!mat.includes('new THREE.Color(OW_SEAM_C)}')
       &&OWJ.includes('owSeamC:{value:new THREE.Color(OW_PHOTO_SEAM_C)}'),
-      'Мастерская (#188): «Белые швы» в блоке мастерской после «Тона гипса» (по умолчанию скрыта и снята), видна при готовой маске «Текстуры», выход — скрыта; вход — галочка из браузера до сборки; швы фото-кальк — как были');}
+      'Мастерская (#188): «Белые швы» на строке кальки справа от выбора (#191; по умолчанию скрыта и снята), видна, когда выбрана «Текстура» и маска готова, выход — скрыта; вход — галочка из браузера до сборки; швы фото-кальк — как были');}
   // #176: перо по морде Овчарки 7 — точки руки (лучи по сетке, как owPick) → owStrokes → каждая точка штриха ≤ 1 мм от модели; расстояние — перебором треугольников (не той же сеткой)
   {['tlines','markup'].forEach(f=>vm.runInContext(fs.readFileSync(P+f+'.js','utf8'),oc));   // ow-core.js уже в oc (блок #175 выше)
     const R=vm.runInContext(`(()=>{const D=origDecode(ORIG.shepherd5),G=owGrid(D.V,D.F),O=[600,860,2500],raw=[];

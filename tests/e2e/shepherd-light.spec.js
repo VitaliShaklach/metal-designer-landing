@@ -144,10 +144,10 @@ test('«Белые швы»: скрыта, пока «Текстура» гот�
   const s0 = await page.evaluate(() => ({mask: !!OW.o3.mask, shown: !!$('seamWRow') && !$('seamWRow').hidden && $('seamWRow').offsetParent !== null}));
   if (!s0.mask) expect(s0.shown, 'пока маски нет — строки нет').toBe(false);
   await maskReady(page);
+  await editOn(page);   // #191: строка — в «Редакторе», рядом с выбором кальки
   const C = await page.evaluate(() => OW_SEAM_C);
   expect(await seamState(page), 'маска готова: строка видна, галочка снята, швы OW_SEAM_C').toEqual({row: true, chk: false, c: C});
   await view(page, 'front');
-  await editOn(page);
   const dark = await seamLum(page);
   expect(dark.n, 'видимых спереди точек шва').toBeGreaterThanOrEqual(40);
   expect(dark.mat, 'на модели — калька «Текстура»').toBe(true);
@@ -161,6 +161,7 @@ test('«Белые швы»: скрыта, пока «Текстура» гот�
   await page.reload();
   await page.waitForFunction(ready('shepherd7_orig'), null, {timeout: 120000});
   await maskReady(page);
+  await editOn(page);
   expect(await seamState(page), 'после перезагрузки').toEqual({row: true, chk: true, c: 0xf2f2f2});
   await seamW(page, false);
   expect(await seamState(page), 'выключил — снова OW_SEAM_C').toEqual({row: true, chk: false, c: C});
@@ -218,6 +219,7 @@ test('модель без текстуры («Открыть модель»): «
   test.slow();
   const errs = await open(page);
   await maskReady(page);
+  await editOn(page);
   expect((await seamState(page)).row, 'у Овчарки 7 строка видна').toBe(true);
   // куб 200 мм без развёртки и картинки — как STL из «Открыть модель»
   await page.evaluate(() => { const s = 100, V = new Float32Array([-s, 0, -s, s, 0, -s, s, 2 * s, -s, -s, 2 * s, -s, -s, 0, s, s, 0, s, s, 2 * s, s, -s, 2 * s, s]),

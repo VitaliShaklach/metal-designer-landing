@@ -6,9 +6,9 @@
 <title>Овчарка — фигура из листа · Редактор</title>
 <meta name="description" content="Овчарка из листа металла, высота 1000 мм. Растягивайте фигуру — детали, масса, длина реза и швов пересчитываются.">
 <link rel="icon" href="../editor/mangal/img/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../fonts/fonts.css?v=2026-11-29f">
-<link rel="stylesheet" href="../editor/editor.css?v=2026-11-29f">
-<link rel="stylesheet" href="css/style.css?v=2026-11-29f">
+<link rel="stylesheet" href="../fonts/fonts.css?v=2026-11-29g">
+<link rel="stylesheet" href="../editor/editor.css?v=2026-11-29g">
+<link rel="stylesheet" href="css/style.css?v=2026-11-29g">
 </head>
 <body>
 <div class="edbar">
@@ -47,8 +47,7 @@
 
         <div class="grp" id="origBox" hidden><p class="note" id="origNote"></p>
           <label class="chk"><input type="checkbox" id="cOrigTex" checked><span>Текстура</span></label>
-          <label class="rng" id="toneRow"><span>Тон гипса: <b id="toneVal">1</b></span><input type="range" id="sTone" min="1" max="6" step="1" value="1"></label>
-          <label class="chk" id="seamWRow" hidden><input type="checkbox" id="cSeamW"><span>Белые швы</span></label></div>
+          <label class="rng" id="toneRow"><span>Тон гипса: <b id="toneVal">1</b></span><input type="range" id="sTone" min="1" max="6" step="1" value="1"></label></div>
 
         <div class="grp shut" data-g="size"><button type="button" class="gt">Размер фигуры</button>
           <div class="xyz3"><label>Высота<input class="inp" id="dH" type="number" min="50" step="10"></label><label>Ширина<input class="inp" id="dW" type="number" min="50" step="10"></label><label>Глубина<input class="inp" id="dD" type="number" min="50" step="10"></label></div>
@@ -64,15 +63,17 @@
             <label class="chk"><input type="checkbox" id="cLEdges" checked><span>Линии граней</span></label>
             <label class="chk"><input type="checkbox" id="cLVerts"><span>Точки углов</span></label>
             <label class="chk" id="traceRow" hidden><input type="checkbox" id="cTrace"><span>Калька</span></label>
-            <select class="inp" id="traceSel" hidden style="width:auto;margin:0 0 8px 26px"></select>
+            <div id="calkaRow"><select class="inp" id="traceSel" hidden></select><label class="chk" id="seamWRow" hidden><input type="checkbox" id="cSeamW"><span>Белые швы</span></label></div>
             <label class="chk" id="modelRow" hidden><input type="checkbox" id="cModel" checked><span>Модель<small>Снимите — видно только фото, модель скрыта, но штрихи за ней не просвечивают</small></span></label>
             <label class="chk" id="diffRow" hidden><input type="checkbox" id="cDiff"><span>Подсказки сверки</span></label>
             <p class="note" id="diffNo" hidden style="margin:-4px 0 8px 26px">У этой кальки нет сверки — только линии формы</p>
             <div id="edSel" class="edsel"></div>
             <div id="mkBox" hidden>
-              <p class="note laynote">Разметка</p>
+              <p class="note laynote">Разметка <button type="button" id="bKeys" aria-expanded="false" aria-controls="keysBox" aria-label="Горячие клавиши разметки">⌨</button></p>
+              <ul class="note" id="keysBox" hidden></ul>
               <div class="edbtns" id="mkTools"><button type="button" data-tool="line" id="mk_line">Линия</button><button type="button" data-tool="pen" id="mk_pen">Карандаш</button><button type="button" data-tool="cross" id="mk_cross">Зачеркнуть</button></div>
               <label class="chk"><input type="checkbox" id="cMagnet" checked><span>Магнит</span></label>
+              <label class="chk"><input type="checkbox" id="cPoints"><span>Точки</span></label>
               <div class="btns"><button id="bMkApply" type="button">Нарезать</button><button id="bMkClear" type="button">Очистить разметку</button></div>
               <p class="note" id="mkNote"></p>
             </div>
@@ -180,35 +181,35 @@
 </div>
 
 <div class="zoom" id="zoom" hidden><div class="zoombar"><span id="zoomTtl"></span><button type="button" id="zoomOut" aria-label="Мельче">−</button><span id="zoomK">100%</span><button type="button" id="zoomIn" aria-label="Крупнее">+</button><button type="button" id="zoomFit">Весь лист</button><button type="button" id="zoomX" aria-label="Закрыть">✕</button></div><div class="zoombox" id="zoomBox"></div></div>
-<script src="../vendor/three/three.min.js?v=2026-11-29f"></script>
-<script src="../vendor/three/OrbitControls.js?v=2026-11-29f"></script>
-<script src="../vendor/three/CSS2DRenderer.js?v=2026-11-29f"></script>
-<script src="../editor/common/calc.js?v=2026-11-29f"></script>
-<script src="js/mesh.js?v=2026-11-29f"></script>
-<script src="js/models-poly.js?v=2026-11-29f"></script>
-<script src="js/figures.js?v=2026-11-29f"></script>
-<script src="js/plates-shepherd.js?v=2026-11-29f"></script>
-<script src="js/layers.js?v=2026-11-29f"></script>
-<script src="js/edit.js?v=2026-11-29f"></script>
-<script src="js/versions.js?v=2026-11-29f"></script>
-<script src="js/trace.js?v=2026-11-29f"></script>
-<script src="js/tlines.js?v=2026-11-29f"></script>
-<script src="js/markup.js?v=2026-11-29f"></script>
-<script src="js/apply.js?v=2026-11-29f"></script>
-<script src="js/ribbon.js?v=2026-11-29f"></script>
-<script src="js/view3d.js?v=2026-11-29f"></script>
-<script src="js/orig.js?v=2026-11-29f"></script>
-<script src="js/ow-core.js?v=2026-11-29f"></script>
-<script src="js/owork.js?v=2026-11-29f"></script>
-<script src="js/prod.js?v=2026-11-29f"></script>
-<script src="js/bend.js?v=2026-11-29f"></script>
-<script src="js/bend3d.js?v=2026-11-29f"></script>
-<script src="js/slots.js?v=2026-11-29f"></script>
-<script src="js/sheets.js?v=2026-11-29f"></script>
-<script src="js/ui.js?v=2026-11-29f"></script>
-<script src="js/angles-core.js?v=2026-11-29f"></script>
-<script src="js/angles.js?v=2026-11-29f"></script>
-<script src="js/tips.js?v=2026-11-29f"></script>
+<script src="../vendor/three/three.min.js?v=2026-11-29g"></script>
+<script src="../vendor/three/OrbitControls.js?v=2026-11-29g"></script>
+<script src="../vendor/three/CSS2DRenderer.js?v=2026-11-29g"></script>
+<script src="../editor/common/calc.js?v=2026-11-29g"></script>
+<script src="js/mesh.js?v=2026-11-29g"></script>
+<script src="js/models-poly.js?v=2026-11-29g"></script>
+<script src="js/figures.js?v=2026-11-29g"></script>
+<script src="js/plates-shepherd.js?v=2026-11-29g"></script>
+<script src="js/layers.js?v=2026-11-29g"></script>
+<script src="js/edit.js?v=2026-11-29g"></script>
+<script src="js/versions.js?v=2026-11-29g"></script>
+<script src="js/trace.js?v=2026-11-29g"></script>
+<script src="js/tlines.js?v=2026-11-29g"></script>
+<script src="js/markup.js?v=2026-11-29g"></script>
+<script src="js/apply.js?v=2026-11-29g"></script>
+<script src="js/ribbon.js?v=2026-11-29g"></script>
+<script src="js/view3d.js?v=2026-11-29g"></script>
+<script src="js/orig.js?v=2026-11-29g"></script>
+<script src="js/ow-core.js?v=2026-11-29g"></script>
+<script src="js/owork.js?v=2026-11-29g"></script>
+<script src="js/prod.js?v=2026-11-29g"></script>
+<script src="js/bend.js?v=2026-11-29g"></script>
+<script src="js/bend3d.js?v=2026-11-29g"></script>
+<script src="js/slots.js?v=2026-11-29g"></script>
+<script src="js/sheets.js?v=2026-11-29g"></script>
+<script src="js/ui.js?v=2026-11-29g"></script>
+<script src="js/angles-core.js?v=2026-11-29g"></script>
+<script src="js/angles.js?v=2026-11-29g"></script>
+<script src="js/tips.js?v=2026-11-29g"></script>
 <div id="printBox"></div>
 </body>
 </html>

@@ -1,0 +1,354 @@
+// Разметка (#191): «Зачеркнуть» убирает сторону линии, галочка «Точки», шпаргалка клавиш. Мастерская (Овчарка 7) и обычная фигура (Овчарка 6).
+// Только desktop: npx playwright test tests/e2e/shepherd-markup.spec.js --project=desktop
+const {test, expect} = require('@playwright/test');
+
+// 158 тыс. треугольников: SwiftShader из playwright.config.js слишком медленный — видеокарта, окно 1440 × 1400 (холст целиком на экране)
+test.use({viewport: {width: 1440, height: 1400}, launchOptions: {args: ['--use-angle=d3d11', '--ignore-gpu-blocklist', '--enable-gpu']}});
+test.skip(({isMobile}) => isMobile, 'мастерская — только десктоп');
+
+const ready = page => page.waitForFunction(() => (typeof OW !== 'undefined' && OW.on && OW.o3 && OW.o3.mask) || (typeof CUR !== 'undefined' && CUR && !OW.on && ST.fig === 'shepherd6'), null, {timeout: 120000});
+const set = (page, id, on) => page.evaluate(([id, on]) => { const c = $(id); c.checked = on; c.dispatchEvent(new Event('change')); }, [id, on]);
+// фигура с чистым браузером, «Править фигуру», раздел «Редактор» раскрыт, магнит и симметрия выключены, вид «Спереди»
+async function open(page, f = 'shepherd7_orig') {
+  const errs = [];
+  page.on('pageerror', e => errs.push(e.message));
+  page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
+  await page.goto('/shepherd-v6j3w/#f=' + f);
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await ready(page);
+  await prepare(page);
+  return errs;
+}
+async function prepare(page) {
+  await page.evaluate(() => { const c = $('cEdit'); c.checked = true; c.dispatchEvent(new Event('change')); MK.fine = true; $('controls').querySelector('[data-g="edit"]').classList.remove('shut'); renderAll(); });
+  await set(page, 'cMagnet', false);
+  await set(page, 'cSym', false);
+  await page.click('.vbar [data-v="front"]');
+  await page.waitForFunction(() => !camAnim, null, {timeout: 10000});
+  await page.waitForTimeout(150);
+}
+// точки кадра фигуры → px окна
+const project = (page, P) => page.evaluate(P => { curCam().updateMatrixWorld(); return P.map(mkScr); }, P);
+const click = async (page, p) => { const [[x, y]] = await project(page, [p]); await page.mouse.click(x, y); await page.waitForTimeout(60); };
+const mk = page => page.evaluate(() => JSON.parse(mkSave(ST.mk)));
+// точки поверхности на груди: луч спереди
+const onFront = (page, P) => page.evaluate(P => P.map(([x, y]) => { const h = owRay(OW.G, [x, y, 5000], [0, 0, -1]); return [x, y, 5000 - h.t]; }), P);
+const RECT = [[-45, 640], [45, 640], [45, 570], [-45, 570]];
+// прямоугольник «Линией» мышью: 4 угла, снова первый, Enter
+async function rect(page, xy = RECT) {
+  const P = await onFront(page, xy);
+  if (await page.evaluate(() => ST.tool !== 'line')) await page.click('#mk_line');
+  for (const p of [...P, P[0]]) await click(page, p);
+  await page.keyboard.press('Enter');
+  return (await mk(page)).at(-1).pts;
+}
+// «Зачеркнуть» двумя кликами вокруг точки p: dx, dy px
+async function crossAt(page, p, dx = 0, dy = 14) {
+  if (await page.evaluate(() => ST.tool !== 'cross')) await page.click('#mk_cross');
+  const [[x, y]] = await project(page, [p]);
+  await page.mouse.click(x - dx, y - dy);
+  await page.mouse.click(x + dx, y + dy);
+  await page.waitForTimeout(100);
+}
+// середина стороны на поверхности
+const mid = (page, a, b) => page.evaluate(([a, b]) => owNear(OW.G, a.map((x, k) => (x + b[k]) / 2), 40).p, [a, b]);
+const same = (a, b) => Math.hypot(...a.map((x, k) => x - b[k]));
+
+test('мастерская: «Зачеркнуть» поперёк стороны прямоугольника убирает только её — «П»; черты нет и в файле; Ctrl+Z возвращает', async ({page}) => {
+  test.slow();
+  const errs = await open(page);
+  const pts = await rect(page);
+  expect(pts.length).toBe(5);
+  await crossAt(page, await mid(page, pts[0], pts[1]));
+  let m = await mk(page);
+  expect(m.map(s => s.k)).toEqual(['line']);
+  expect(m[0].pts.length, 'три стороны на месте').toBe(4);
+  [pts[1], pts[2], pts[3], pts[0]].forEach((p, i) => expect(same(m[0].pts[i], p), 'угол ' + i).toBeLessThan(1));
+  expect(await page.evaluate(() => [ST.mkCur, JSON.stringify(owJSON()).includes('cross')])).toEqual([null, false]);
+  await page.keyboard.press('Control+z');
+  expect((await mk(page))[0].pts).toEqual(pts);
+  await page.keyboard.press('Control+y');
+  expect(await mk(page)).toEqual(m);
+  // мимо линий — черта пропадает, разметка та же
+  await crossAt(page, (await onFront(page, [[0, 605]]))[0]);
+  expect(await mk(page)).toEqual(m);
+  expect(await page.evaluate(() => $('msg').textContent)).toContain('не пересекла');
+  // «Сохранить» → открыть файл: разметка та же
+  const j = await page.evaluate(() => JSON.stringify(owJSON()));
+  await page.evaluate(j => { mkSet([]); owFromJSON(JSON.parse(j)); }, j);
+  await ready(page);
+  await page.waitForFunction(n => ST.mk.length === n, m.length, {timeout: 120000});
+  expect(await mk(page)).toEqual(m);
+  expect(errs).toEqual([]);
+});
+
+test('штрих «Карандаша» → «Зачеркнуть» поперёк: убран целиком', async ({page}) => {
+  test.slow();
+  const errs = await open(page);
+  const [a, b] = await onFront(page, [[-45, 605], [45, 605]]);
+  await page.click('#mk_pen');
+  const [A, B] = await project(page, [a, b]);
+  await page.mouse.move(...A);
+  await page.mouse.down();
+  await page.mouse.move(...B, {steps: 20});
+  await page.mouse.up();
+  let m = await mk(page);
+  expect(m.map(s => s.k)).toEqual(['pen']);
+  await crossAt(page, m[0].pts[Math.floor(m[0].pts.length / 2)]);
+  expect(await mk(page)).toEqual([]);
+  await page.keyboard.press('Control+z');
+  expect(await mk(page)).toEqual(m);
+  expect(errs).toEqual([]);
+});
+
+test('симметрия: черта по зеркальной стороне убирает сторону своей линии', async ({page}) => {
+  test.slow();
+  const errs = await open(page);
+  const pts = await rect(page, [[30, 640], [75, 640], [75, 580], [30, 580]]);
+  await set(page, 'cSym', true);
+  const p = await mid(page, pts[0], pts[1]);
+  await crossAt(page, await page.evaluate(p => owNear(OW.G, [-p[0], p[1], p[2]], 40).p, p));
+  const m = await mk(page);
+  expect(m.map(s => [s.k, s.pts.length])).toEqual([['line', 4]]);
+  expect(m[0].pts.every(q => q[0] > 0), 'линия осталась на своей стороне').toBe(true);
+  expect(errs).toEqual([]);
+});
+
+const dots = page => page.evaluate(() => ({i: MK.hover ? MK.hover.i : -1, mir: !!(MK.hover && MK.hover.mir), n: MK.dots ? MK.dots.geometry.attributes.position.count : 0}));
+const hover = async (page, p) => { const [[x, y]] = await project(page, [p]); await page.mouse.move(x, y, {steps: 3}); await page.waitForTimeout(80); };
+async function drag(page, from, to) {
+  const [A, B] = await project(page, [from, to]);
+  await page.mouse.move(...A);
+  await page.mouse.down();
+  await page.mouse.move(...B, {steps: 8});
+  await page.mouse.up();
+  await page.waitForTimeout(100);
+}
+
+test('«Точки»: кружки у линии под курсором, кружок тянется по модели, Alt + клик — новая точка, Ctrl+Z возвращает; выключены — не тянется; помнится', async ({page}) => {
+  test.slow();
+  const errs = await open(page);
+  const a = await rect(page), b = await rect(page, [[-45, 540], [45, 540], [45, 500], [-45, 500]]);
+  await page.click('#mk_line');   // инструмент выключен
+  await set(page, 'cPoints', true);
+  await hover(page, await mid(page, a[0], a[1]));
+  expect(await dots(page), 'кружки только у первой линии, четыре (замыкающая точка — одна)').toEqual({i: 0, mir: false, n: 4});
+  await hover(page, await mid(page, b[0], b[1]));
+  expect(await dots(page)).toEqual({i: 1, mir: false, n: 4});
+  await hover(page, (await onFront(page, [[0, 605]]))[0]);
+  expect(await dots(page), 'мимо линий — кружков нет').toEqual({i: -1, mir: false, n: 0});
+  // тянем угол: точка на модели, соседние не тронуты
+  const [to] = await onFront(page, [[65, 660]]);
+  await drag(page, a[1], to);
+  let m = await mk(page);
+  expect(same(m[0].pts[1], to), 'точка под курсором').toBeLessThan(3);
+  expect(await page.evaluate(p => !!owNear(OW.G, p, 1), m[0].pts[1]), 'на поверхности').toBe(true);
+  expect([m[0].pts[0], m[0].pts[2], m[1].pts]).toEqual([a[0], a[2], b]);
+  await page.keyboard.press('Control+z');
+  expect((await mk(page))[0].pts).toEqual(a);
+  await page.keyboard.press('Control+y');
+  expect(await mk(page)).toEqual(m);
+  await page.keyboard.press('Control+z');
+  // замыкающий угол: оба конца едут вместе
+  const [to0] = await onFront(page, [[-65, 660]]);
+  await drag(page, a[0], to0);
+  m = await mk(page);
+  expect(m[0].pts[0]).toEqual(m[0].pts[4]);
+  await page.keyboard.press('Control+z');
+  // Alt + клик по стороне — новая точка; Alt + потянуть — добавить и сразу увести, одним шагом
+  const s = await mid(page, a[1], a[2]);
+  await page.keyboard.down('Alt');
+  await click(page, s);
+  await page.keyboard.up('Alt');
+  m = await mk(page);
+  expect(m[0].pts.length).toBe(6);
+  expect(same(m[0].pts[2], s)).toBeLessThan(5);
+  await page.keyboard.press('Control+z');
+  expect((await mk(page))[0].pts).toEqual(a);
+  const [out] = await onFront(page, [[70, 605]]);
+  await page.keyboard.down('Alt');
+  await drag(page, s, out);
+  await page.keyboard.up('Alt');
+  m = await mk(page);
+  expect(m[0].pts.length).toBe(6);
+  expect(same(m[0].pts[2], out)).toBeLessThan(3);
+  await page.keyboard.press('Control+z');
+  expect((await mk(page))[0].pts).toEqual(a);
+  // «Линия» при «Точках»: простой клик по кружку и по стороне начинает и заканчивает новую линию там, старые не тронуты
+  await page.click('#mk_line');
+  await hover(page, a[3]);
+  await click(page, a[3]);
+  expect(await page.evaluate(p => ST.mkCur ? ST.mkCur.pts.map(q => Math.hypot(...q.map((x, k) => x - p[k]))) : null, a[3]).then(d => d && d.length === 1 && d[0] < .02), 'ровно в точке кружка').toBe(true);
+  await click(page, await mid(page, b[0], b[1]));
+  await page.keyboard.press('Enter');
+  m = await mk(page);
+  expect(m.length).toBe(3);
+  expect([m[0].pts, m[1].pts]).toEqual([a, b]);
+  await page.keyboard.press('Control+z');
+  // выключены: правки на месте, кружков нет, тянуть нельзя
+  await page.click('#mk_line');
+  await set(page, 'cPoints', false);
+  await hover(page, a[1]);
+  expect((await dots(page)).n).toBe(0);
+  const before = await mk(page);
+  await drag(page, a[1], to);
+  expect(await mk(page)).toEqual(before);
+  await set(page, 'cPoints', true);
+  await page.reload();
+  await ready(page);
+  expect(await page.evaluate(() => [$('cPoints').checked, ST.points])).toEqual([true, true]);
+  expect(errs).toEqual([]);
+});
+
+test('«Точки» в ортовиде «Сбоку» и в 3D: точка тянется по поверхности; зеркальную линию правят с той же стороны', async ({page}) => {
+  test.slow();
+  const errs = await open(page);
+  const pts = await rect(page, [[30, 640], [75, 640], [75, 580], [30, 580]]);
+  await page.click('#mk_line');
+  await set(page, 'cPoints', true);
+  await set(page, 'cSym', true);
+  // зеркальная сторона: тянем отражение угла — свой угол уезжает зеркально
+  const m1 = await page.evaluate(p => owNear(OW.G, [-p[0], p[1], p[2]], 40).p, pts[1]);
+  const [to] = await onFront(page, [[-95, 660]]);
+  await drag(page, m1, to);
+  let m = await mk(page);
+  expect(same(m[0].pts[1], [-to[0], to[1], to[2]])).toBeLessThan(5);
+  await page.keyboard.press('Control+z');
+  await set(page, 'cSym', false);
+  for (const v of ['side', 'iso']) {
+    await page.click(`.vbar [data-v="${v}"]`);
+    await page.waitForFunction(() => !camAnim, null, {timeout: 10000});
+    await page.waitForTimeout(150);
+    await hover(page, pts[1]);
+    expect((await dots(page)).n, v + ': кружки').toBeGreaterThan(0);
+    const [[x, y]] = await project(page, [pts[1]]);
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x - 12, y - 8, {steps: 6});
+    await page.mouse.up();
+    m = await mk(page);
+    expect(same(m[0].pts[1], pts[1]), v + ': точка уехала').toBeGreaterThan(2);
+    expect(await page.evaluate(p => !!owNear(OW.G, p, 1), m[0].pts[1]), v + ': на поверхности').toBe(true);
+    await page.keyboard.press('Control+z');
+    expect((await mk(page))[0].pts).toEqual(pts);
+  }
+  expect(errs).toEqual([]);
+});
+
+test('шпаргалка и подсказка — из одного списка; подсказка называет «Shift + правая — сдвиг»', async ({page}) => {
+  test.slow();
+  const errs = await open(page);
+  expect(await page.locator('#keysBox').isVisible()).toBe(false);
+  await page.click('#bKeys');
+  const keys = await page.evaluate(() => MK_KEYS.map(k => k.t));
+  expect(await page.locator('#keysBox li').allTextContents()).toEqual(keys);
+  expect(await page.locator('#bKeys').getAttribute('title')).toBe(keys.join('\n'));
+  for (const t of ['pen', 'line', 'cross']) {
+    await page.click('#mk_' + t);
+    expect(await page.locator('#hint').textContent(), t).toContain('Shift + правая — сдвиг');
+    await page.click('#mk_' + t);
+  }
+  await page.click('#bKeys');
+  expect(await page.locator('#keysBox').isVisible()).toBe(false);
+  expect(errs).toEqual([]);
+});
+
+test('«Белые швы» — справа от выбора кальки; видна только при выбранной «Текстуре»', async ({page}) => {
+  test.slow();
+  const errs = await open(page);
+  await page.waitForFunction(() => OW.photos.length === 2, null, {timeout: 60000});
+  const seen = () => page.locator('#seamWRow').isVisible();
+  expect(await seen()).toBe(true);
+  const [s, w] = [await page.locator('#traceSel').boundingBox(), await page.locator('#seamWRow').boundingBox()];
+  expect(w.x, 'справа от выпадашки').toBeGreaterThanOrEqual(s.x + s.width);
+  expect(w.y, 'на той же строке').toBeLessThan(s.y + s.height);
+  expect(w.y + w.height).toBeGreaterThan(s.y);
+  expect(await page.evaluate(() => !$('origBox').contains($('cSeamW'))), 'из-под «Тон гипса» убрана').toBe(true);
+  for (const k of ['front', 'side', 'tex']) {
+    await page.evaluate(k => { const s = $('traceSel'); s.value = k; s.dispatchEvent(new Event('change')); }, k);
+    expect(await seen(), k).toBe(k === 'tex');
+  }
+  await set(page, 'cTrace', false);
+  expect(await seen(), '«Калька» снята').toBe(false);
+  expect(errs).toEqual([]);
+});
+
+// обычная фигура: плоская грань, видимая спереди, и шов между двумя гранями
+const faces = page => page.evaluate(() => {
+  const B = ST.base, seen = p => { const [x, y] = mkScr(p), h = pickHit({clientX: x, clientY: y}); return h && Math.hypot(...h.map((q, k) => q - p[k])) < 2; };
+  const info = B.P.map((Q, i) => { const c = Q.reduce((a, v) => a.map((x, k) => x + B.V[v][k] / Q.length), [0, 0, 0]), n = polyNorm(B.V, Q), r = Math.min(...Q.map((v, j) => { const a = B.V[v], d = V3.sub(B.V[Q[(j + 1) % Q.length]], a), t = V3.dot(V3.sub(c, a), d) / V3.dot(d, d); return V3.len(V3.sub(c, V3.add(a, V3.mul(d, t)))); })); return {i, c, n, r}; })
+    .filter(f => f.n[2] > .8 && f.c[0] > 5 && seen(f.c)).sort((a, b) => b.r - a.r);
+  const f = info[0], u = V3.norm(V3.sub([1, 0, 0], V3.mul(f.n, f.n[0]))), v = V3.cross(f.n, u), d = Math.min(25, f.r * .7), at = (w, k) => V3.add(f.c, V3.mul(w, k));
+  let seam = null;
+  for (const g of info) { for (const h of info) { if (g.i >= h.i || !polysAdjacent(B, g.i, h.i) || g.i === f.i || h.i === f.i) continue; if (seen(g.c) && seen(h.c)) { seam = [g.c, h.c]; break; } } if (seam) break; }
+  return {line: [at(u, -d), at(u, d)], across: f.c, up: at(v, d), seam};
+});
+
+test('обычная фигура: «Зачеркнуть» поперёк линии убирает её; поперёк шва без линии — пометка для «Нарезать»; «Точки» и Ctrl+Z без инструмента', async ({page}) => {
+  test.slow();
+  const errs = await open(page, 'shepherd6');
+  const F = await faces(page);
+  expect(F.seam, 'видимый спереди шов').not.toBeNull();
+  await page.click('#mk_line');
+  for (const p of F.line) await click(page, p);
+  await page.keyboard.press('Enter');
+  const line = await mk(page);
+  expect(line.map(s => [s.k, s.pts.length])).toEqual([['line', 2]]);
+  await crossAt(page, F.across);
+  expect(await mk(page), 'единственная сторона убрана, черты нет').toEqual([]);
+  await page.keyboard.press('Control+z');
+  expect(await mk(page)).toEqual(line);
+  // поперёк шва без линии
+  await click(page, F.seam[0]);
+  await click(page, F.seam[1]);
+  expect((await mk(page)).map(s => s.k)).toEqual(['line', 'cross']);
+  await page.keyboard.press('Control+z');
+  // «Точки» без инструмента: тянем конец, Ctrl+Z возвращает линию, а не форму
+  await page.click('#mk_cross');
+  await set(page, 'cPoints', true);
+  const V0 = await page.evaluate(() => JSON.stringify(ST.base.V));
+  await drag(page, line[0].pts[1], F.up);
+  const moved = await mk(page);
+  expect(same(moved[0].pts[1], line[0].pts[1])).toBeGreaterThan(2);
+  await page.keyboard.press('Control+z');
+  expect(await mk(page)).toEqual(line);
+  expect(await page.evaluate(() => JSON.stringify(ST.base.V))).toBe(V0);
+  // правки точек кончились — следующий Ctrl+Z уже форме: линию он не стирает; Ctrl+Y после него — тоже форме
+  await page.keyboard.press('Control+z');
+  expect(await mk(page), 'второй Ctrl+Z линию не трогает').toEqual(line);
+  expect(errs).toEqual([]);
+});
+
+test('«Точки»: Ctrl+Z, пока тянут кружок, ничего не ломает; без инструмента правая кнопка крутит', async ({page}) => {
+  test.slow();
+  const errs = await open(page);
+  const a = await rect(page), b = await rect(page, [[-45, 540], [45, 540], [45, 500], [-45, 500]]);
+  await page.click('#mk_line');
+  await set(page, 'cPoints', true);
+  const [to] = await onFront(page, [[65, 660]]), [A, B] = await project(page, [a[1], to]);
+  await page.mouse.move(...A);
+  await page.mouse.down();
+  await page.mouse.move(...B, {steps: 8});
+  await page.waitForTimeout(100);
+  await page.keyboard.press('Control+z');
+  await page.mouse.up();
+  await page.waitForTimeout(100);
+  let m = await mk(page);
+  expect(m.length, 'вторая линия на месте').toBe(2);
+  expect(same(m[0].pts[1], to)).toBeLessThan(3);
+  await page.keyboard.press('Control+z');
+  expect((await mk(page)).map(s => s.pts), 'сдвиг — обычный шаг отмены').toEqual([a, b]);
+  // правая кнопка крутит (камера вокруг цели), а не сдвигает
+  const cam = () => page.evaluate(() => ({t: controls.target.toArray(), d: curCam().position.clone().sub(controls.target).normalize().toArray()}));
+  const c0 = await cam(), bb = await (await page.$('#stage canvas')).boundingBox(), cx = bb.x + 60, cy = bb.y + bb.height / 2;
+  await page.mouse.move(cx, cy);
+  await page.mouse.down({button: 'right'});
+  await page.mouse.move(cx + 90, cy, {steps: 8});
+  await page.mouse.up({button: 'right'});
+  await page.waitForTimeout(500);
+  const c1 = await cam();
+  expect(same(c1.d, c0.d), 'направление взгляда повернулось').toBeGreaterThan(.1);
+  expect(same(c1.t, c0.t), 'цель на месте').toBeLessThan(1);
+  expect(errs).toEqual([]);
+});

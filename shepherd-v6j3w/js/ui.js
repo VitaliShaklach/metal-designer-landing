@@ -396,14 +396,14 @@ const UNDO=[],REDO=[];
 // снимок для «Отменить»; mk — разметка (только у «Нарезать», #152: отмена возвращает и фигуру, и применённые штрихи)
 function snapE(mk){const b={V:ST.base.V,P:ST.base.P,S:ST.base.S||[],H:ST.base.H||[]};return JSON.stringify(mk?{...b,mk:JSON.parse(mkSave(ST.mk))}:b);}
 function mkSet(mk){ST.mk=mkLoad(JSON.stringify(mk));ST.mkCur=null;mkReset();mkStore();}   // разметка подменена целиком — старые шаги отмены (#180) к ней не относятся
-function pushUndo(){if(!isPoly())return;UNDO.push(snapE());if(UNDO.length>60)UNDO.shift();REDO.length=0;}
+function pushUndo(){if(!isPoly())return;MK.free=null;UNDO.push(snapE());if(UNDO.length>60)UNDO.shift();REDO.length=0;}
 function applyE(e,keepSel){ST.base=polyBase(e.V,e.P,e.S,e.H);syncDims();if(!keepSel){ST.sp=-1;ST.sp2=-1;ST.sv=-1;ST.sel=-1;ST.seam=null;}compute();renderAll();}
-function undo(){if(!UNDO.length)return;const s=JSON.parse(UNDO.pop());REDO.push(snapE(!!s.mk));if(s.mk)mkSet(s.mk);applyE(s);}
-function redo(){if(!REDO.length)return;const s=JSON.parse(REDO.pop());UNDO.push(snapE(!!s.mk));if(s.mk)mkSet(s.mk);applyE(s);}
+function undo(){if(!UNDO.length)return;MK.free=null;const s=JSON.parse(UNDO.pop());REDO.push(snapE(!!s.mk));if(s.mk)mkSet(s.mk);applyE(s);}
+function redo(){if(!REDO.length)return;MK.free=null;const s=JSON.parse(REDO.pop());UNDO.push(snapE(!!s.mk));if(s.mk)mkSet(s.mk);applyE(s);}
 // перейти в редактор: любая модель становится набором граней-деталей в мм
 function toPoly(){if(isPoly())return;const R=CUR.R,V=CUR.M3.V.map(p=>p.slice());ST.base=polyBase(V,R.parts.map(p=>p.full.slice()));ST.fig='';$('figSel').value='';syncDims();
   msg('Модель переведена в грани — теперь правится вручную');}
-function edUI(){const on=ST.edit&&isPoly();$('hint').textContent=on?(ST.seam?'Провести шов: кликните 2 угла выбранной грани или место на её ребре (там встанет новая точка) · Esc — отмена':(ST.layers.verts?'Точку — тянуть мышкой · ':'Точки углов — галочка «Точки углов» · ')+'клик по грани — выбрать, Shift+клик — вторая грань · Delete — удалить грань · '+(ST.tool?'Ctrl+Z — убрать штрих разметки':'Ctrl+Z — отменить')):'Клик по грани — деталь · колесо — масштаб · правая кнопка — сдвиг';$('edBox').hidden=!ST.edit;stage.classList.toggle('editing',on);if(!ST.edit)return;
+function edUI(){const on=ST.edit&&isPoly();$('hint').textContent=on?(ST.seam?'Провести шов: кликните 2 угла выбранной грани или место на её ребре (там встанет новая точка) · Esc — отмена':ST.tool?mkHint():(ST.layers.verts?'Точку — тянуть мышкой · ':'Точки углов — галочка «Точки углов» · ')+'клик по грани — выбрать, Shift+клик — вторая грань · Delete — удалить грань · '+'Ctrl+Z — отменить'):'Клик по грани — деталь · колесо — масштаб · правая кнопка — сдвиг';$('edBox').hidden=!ST.edit;stage.classList.toggle('editing',on);if(!ST.edit)return;
   const B=ST.base;let h='<p class="note">Кликните точку или грань на модели</p>';
   if(ST.sv>=0&&B.V[ST.sv]){const p=B.V[ST.sv];h=`<b>Точка</b> — тяните мышкой или введите координаты, мм<div class="xyz3"><label>X<input class="inp" id="vX" type="number" value="${Math.round(p[0])}"></label><label>Y<input class="inp" id="vY" type="number" value="${Math.round(p[1])}"></label><label>Z<input class="inp" id="vZ" type="number" value="${Math.round(p[2])}"></label></div>`;}
   else if(ST.sp>=0&&ST.sp2>=0&&B.P[ST.sp2])h=polysAdjacent(B,ST.sp,ST.sp2)?'<b>Две грани</b> — «Убрать шов» сольёт их в одну':'<b>Две грани</b> — они не соседние, слить нельзя';
@@ -427,7 +427,7 @@ $('bUndo').addEventListener('click',undo);$('bRedo').addEventListener('click',re
 $('bBlank').addEventListener('click',()=>{const k=$('blank').value,b=k==='box'?blankBox():blankSphere();ST.fig='';$('figSel').value='';
   ST.verBase='';ST.ver=0;const m=polyBase(b.V,b.P),s=meshBox(m.V).size;setBase(m,{name:k==='box'?'Заготовка — куб':'Заготовка — шар',dims:{W:Math.round(s[0]),H:Math.round(s[1]),D:Math.round(s[2])}});
   ST.edit=true;$('cEdit').checked=true;compute();renderAll('instant');});
-addEventListener('keydown',e=>{if(!ST.edit||ST.orig||OW.on||/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName))return;if(mkUndoKey(e)&&mkUndoOn())return;const k=e.key.toLowerCase();   // выбран инструмент разметки — Ctrl+Z по разметке (#180), форма не трогается
+addEventListener('keydown',e=>{if(!ST.edit||ST.orig||OW.on||/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName))return;const ma=mkUndoKey(e);if(ma&&mkUndoOn(ma))return;const k=e.key.toLowerCase();   // выбран инструмент разметки — Ctrl+Z по разметке (#180), форма не трогается
   if((e.ctrlKey||e.metaKey)&&(k==='z'||k==='я')&&!e.shiftKey){e.preventDefault();undo();}else if((e.ctrlKey||e.metaKey)&&(k==='y'||k==='н'||k==='z'&&e.shiftKey)){e.preventDefault();redo();}
   else if(k==='delete'&&ST.sp>=0){pushUndo();applyE(delPoly(E(),ST.sp,ST.sym));}
   else if(k==='escape'&&ST.seam){ST.seam=null;renderAll();}});
@@ -475,36 +475,97 @@ $('cTrace').addEventListener('change',e=>{if(OW.on){OW.calkaOn=e.target.checked;
 $('cDiff').addEventListener('change',e=>{layerSet('diff',e.target.checked);renderAll();});
 /* ---------- разметка (#150): «Линия», «Зачеркнуть» — штрихи поверх граней, фигура не меняется; магнит к линиям кальки; зеркальная — бледная; хранится в браузере по фигуре ----------
    инструмент включён — левая кнопка ставит точки, крутить — правой (OrbitControls); выключен — как было. На телефоне (нет точного указателя) инструментов нет */
-ST.tool='';ST.mk=[];ST.mkCur=null;ST.magnet=true;
-const MK={key:null,ver:0,why:false,draw:null,dkey:'',mb0:null,fine:typeof matchMedia==='function'&&matchMedia('(pointer:fine)').matches,und:[],red:[]};   // und/red — шаги отмены разметки (#180), не UNDO/REDO формы
+ST.tool='';ST.mk=[];ST.mkCur=null;ST.magnet=true;ST.points=store('shepherd-points')==='1';   // points — галочка «Точки» (#191), помнится в браузере
+const MK={key:null,ver:0,why:false,draw:null,dkey:'',mb0:null,fine:typeof matchMedia==='function'&&matchMedia('(pointer:fine)').matches,und:[],red:[],free:null,drag:false,hover:null,dots:null,dotMat:null,at:null};   // und/red — шаги отмены разметки (#180), не UNDO/REDO формы
+// #191: free — длина und до первой правки точек без инструмента (null — форму трогали после): пока есть что отменять сверх неё, Ctrl+Z — по разметке; drag — тянут точку, клавиши молчат; hover — линия под курсором при «Точках», dots — её кружки; at — клик по кружку: точка ровно в нём
 const mkFig=()=>ST.ver?ST.verBase+'.'+ST.ver:(ST.fig||(OW.on&&OW.src==='file'?'file:'+OW.id:'file'));   // #179: модель из файла в режиме обводки — разметка по имени её файла
 function mkSync(){const k=mkKey(mkFig());if(MK.key!==k){MK.key=k;ST.mk=mkLoad(store(k));ST.mkCur=null;mkReset();MK.ver++;}}   // другая фигура или версия — свой стек отмены, с нуля
 function mkStore(){if(MK.key)store(MK.key,mkSave(ST.mk));MK.ver++;}   // нет памяти браузера — разметка живёт до перезагрузки
-function mkReset(){MK.und=[];MK.red=[];}
+function mkReset(){MK.und=[];MK.red=[];MK.free=null;}
 // шаг разметки через чистые функции отмены (markup.js, #180): f(h, …) → новое состояние; тот же h — ничего не сделано (false). Поменялись штрихи — в браузер (mkStore)
 function mkDo(f,...a){const h={mk:ST.mk,cur:ST.mkCur,und:MK.und,red:MK.red},r=f(h,...a);if(r===h)return false;ST.mk=r.mk;ST.mkCur=r.cur;MK.und=r.und;MK.red=r.red;if(r.mk!==h.mk)mkStore();else MK.ver++;return true;}
 function mkFinish(){const c=ST.mkCur;ST.mkCur=null;if(c&&c.pts.length>=2)mkDo(mkPush,[c]);else MK.ver++;}
 // управление камерой: с инструментом левая кнопка не крутит, крутит правая
 function mkCtl(){if(!ok)return;if(!MK.mb0)MK.mb0={...controls.mouseButtons};if(!ST.tool&&ST.mkCur)mkFinish();
-  controls.mouseButtons=ST.tool?{LEFT:-1,MIDDLE:MK.mb0.MIDDLE,RIGHT:THREE.MOUSE.ROTATE}:{...MK.mb0};stage.classList.toggle('drawing',!!ST.tool);}
+  mkButtons();stage.classList.toggle('drawing',!!ST.tool);}
+// инструмент — левая рисует, правая крутит (Shift или Ctrl + правая — сдвиг); «Точки» без инструмента (#191) — правая тоже крутит, левая мимо кружка крутит, как была
+function mkButtons(){if(!ok)return;if(!MK.mb0)MK.mb0={...controls.mouseButtons};
+  controls.mouseButtons=ST.tool?{LEFT:-1,MIDDLE:MK.mb0.MIDDLE,RIGHT:THREE.MOUSE.ROTATE}:ST.points&&ST.edit&&MK.fine?{...MK.mb0,RIGHT:THREE.MOUSE.ROTATE}:{...MK.mb0};}
 // отрезки штрихов на фигуре (пересчёт — когда меняется разметка, форма или симметрия)
 function mkDraw(){mkSync();const bad=ST.mk.filter(s=>s.why);const k=MK.ver+'|'+ST.sym+'|'+ST.base.V.length+'|'+ST.base.P.length+'|'+(ST.base.V[0]||[]).join();if(MK.dkey===k&&MK.draw&&MK.draw.base===ST.base)return MK.draw;
   const own=ST.mk.filter(s=>!s.why),cur=ST.mkCur?[ST.mkCur]:[],mir=ST.sym?[...own,...cur].map(mkMirror).filter(Boolean):[];
   MK.draw={base:ST.base,own:mkDrape([...own,...cur],ST.base.V,ST.base.P,ST.base),mirror:mkDrape(mir,ST.base.V,ST.base.P,ST.base),bad:mkDrape(bad,ST.base.V,ST.base.P,ST.base),why:(()=>{const at=bad.length?apIndex(ST.base):null;return bad.map(s=>{const p=s.pts[Math.floor(s.pts.length/2)],f=at(p);return {p,t:s.why,n:f>=0?polyNorm(ST.base.V,ST.base.P[f]):null};});})(),pts:new Float32Array(cur.flatMap(s=>s.pts.flat()))};MK.dkey=k;return MK.draw;}
 // оригинал для обводки (#176): разметка по модели, плит нет — инструменты и без isPoly
-function mkUI(){const on=ST.edit&&(OW.on||isPoly()&&!ST.orig);if(!on&&ST.tool){ST.tool='';mkCtl();}$('mkBox').hidden=!(on&&MK.fine);if(!on)return;mkSync();
+function mkUI(){const on=ST.edit&&(OW.on||isPoly()&&!ST.orig);if(!on&&ST.tool){ST.tool='';mkCtl();}$('mkBox').hidden=!(on&&MK.fine);mkButtons();if(!on){mkHoverSet(null);return;}mkSync();mkHoverSync();$('cPoints').checked=ST.points;
   $('mkTools').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.tool===ST.tool));$('cMagnet').checked=ST.magnet;
   const nl=ST.mk.filter(s=>s.k!=='cross').length,nc=ST.mk.length-nl,nz=ST.mk.filter(s=>s.closed).length,nf=OW.on?OW.free.length:0;$('bMkClear').classList.toggle('off',!ST.mk.length&&!ST.mkCur);
-  $('mkNote').textContent=(ST.mk.length?`Разметка: ${nl} ${plural(nl,'линия','линии','линий')}, ${nc} ${plural(nc,'зачёркивание','зачёркивания','зачёркиваний')}${nz?`, замкнутых ${nz}`:''}. `+(OW.on&&nl?(nf?`Свободных концов: ${nf}${ST.sym?' (с зеркальными)':''} — красные точки. `:'Все концы прицеплены. '):''):'Разметки нет. ')+(ST.tool==='pen'?'Карандаш: ведите мышкой с зажатой левой кнопкой — линия сгладится сама; концы ближе 6 мм — замкнутая'+(OW.on?'':' — после «Нарезать» станет отверстием')+'. Крутить — правой кнопкой':ST.tool==='line'?'Линия: кликайте по фигуре — точки; двойной клик или Enter — конец, Esc — отменить линию. Крутить — правой кнопкой':ST.tool==='cross'?'Зачеркнуть: два клика поперёк шва. Esc — отменить. Крутить — правой кнопкой':'')+(mkUndoOn()?(ST.tool?'. ':'')+'Ctrl+Z — убрать последнее, Ctrl+Y — вернуть':'');}   // подсказка отмены (#180) — когда Ctrl+Z идёт по разметке
+  $('mkNote').textContent=(ST.mk.length?`Разметка: ${nl} ${plural(nl,'линия','линии','линий')}, ${nc} ${plural(nc,'зачёркивание','зачёркивания','зачёркиваний')}${nz?`, замкнутых ${nz}`:''}. `+(OW.on&&nl?(nf?`Свободных концов: ${nf}${ST.sym?' (с зеркальными)':''} — красные точки. `:'Все концы прицеплены. '):''):'Разметки нет. ')+(ST.tool==='pen'?'Карандаш: ведите мышкой с зажатой левой кнопкой — линия сгладится сама; концы ближе 6 мм — замкнутая'+(OW.on?'':' — после «Нарезать» станет отверстием')+'. Крутить — правой кнопкой':ST.tool==='line'?'Линия: кликайте по фигуре — точки; двойной клик или Enter — конец, Esc — отменить линию. Крутить — правой кнопкой':ST.tool==='cross'?'Зачеркнуть: два клика поперёк линии — убрать её сторону (штрих карандаша — целиком)'+(OW.on?'':'; поперёк шва без линии — пометка «этот шов убрать»')+'. Esc — отменить. Крутить — правой кнопкой':'')+(mkUndoOn()?(ST.tool?'. ':'')+'Ctrl+Z — убрать последнее, Ctrl+Y — вернуть':'');}   // подсказка отмены (#180) — когда Ctrl+Z идёт по разметке
 // отмена в разметке (#180): в режиме обводки — по разметке (при «Править фигуру»: без неё разметки не видно); у обычной фигуры — пока выбран инструмент, иначе Ctrl+Z — правки формы (undo/redo)
-function mkUndoOn(){return OW.on?ST.edit:!!ST.tool;}   // объявление функции, не const: mkUI зовут и до этой строки
+// a — 'undo' | 'redo' | без него (подсказки): у плит без инструмента — только то, что сделано «Точками», дальше Ctrl+Z уходит форме
+function mkUndoOn(a){if(OW.on)return ST.edit;if(ST.tool)return true;if(!ST.edit||!ST.points||MK.free===null)return false;
+  const u=MK.und.length>MK.free,r=MK.red.length>0;return a==='undo'?u:a==='redo'?r:u||r;}   // объявление функции, не const: mkUI зовут и до этой строки
 // «Карандаш» (#151): пока ведут — лёгкое превью (одна линия поверх, без пересборки сцены); отпустили — сгладить, магнит, замкнутость
 // #181: лентой MK_W px поверх всего (без проверки глубины, как была линия); точки руки → отрезки парами
 function mkPreview(pts){if(!ok)return;const seg=new Float32Array(Math.max(0,pts.length-1)*6);for(let i=0;i+1<pts.length;i++){seg.set(pts[i],i*6);seg.set(pts[i+1],i*6+3);}
   const m=rbMesh(seg,rbMat(OW.on?OW_PEN:0xe07a35,{width:MK_W,depthTest:false}));m.renderOrder=5;m.visible=pts.length>1;if(MK.pv){scene.remove(MK.pv);MK.pv.geometry.dispose();}MK.pv=m;scene.add(m);req3D();}
-function mkClick(e){const h=OW.on?owHit(e):pickHit(e);if(!h)return;const p=OW.on?owSurf(mkSnap(h,owSnapSeg(),ST.magnet)):mkSnap(h,traceOn()?TRC.seg:null,ST.magnet),c=ST.mkCur;   // на оригинале (#176) — магнит к своим линиям, точка — на модель
+// точка под курсором на фигуре (оригинал — по модели, плиты — по грани) и она же после магнита; seg — отрезки магнита оригинала
+const mkUnder=e=>OW.on?owHit(e):pickHit(e);
+const mkMagnet=(h,seg)=>OW.on?owSurf(mkSnap(h,seg,ST.magnet)):mkSnap(h,traceOn()?TRC.seg:null,ST.magnet);
+// концы черты «Зачеркнуть» магнит не тянет (#191): прилипли бы к самой линии, которую черта должна пересечь
+function mkClick(e){const at=MK.at;MK.at=null;const h=at||mkUnder(e);if(!h)return;const p=at?at.slice():ST.tool==='cross'?h:mkMagnet(h,OW.on?owSnapSeg():null),c=ST.mkCur;   // на оригинале (#176) — магнит к своим линиям, точка — на модель
   if(c){const q=c.pts[c.pts.length-1];if(Math.hypot(p[0]-q[0],p[1]-q[1],p[2]-q[2])<1.5)return;}   // второй клик двойного — не новая точка
-  if(!c)ST.mkCur={k:ST.tool,pts:[p]};else c.pts.push(p);MK.ver++;if(ST.tool==='cross'&&ST.mkCur.pts.length===2)mkFinish();renderAll();}
+  if(!c)ST.mkCur={k:ST.tool,pts:[p]};else c.pts.push(p);MK.ver++;if(ST.tool==='cross'&&ST.mkCur.pts.length===2)mkCrossDone();renderAll();}
+/* ---------- #191 «Зачеркнуть» по своей линии и «Точки» (чистые функции — markup.js) ---------- */
+const mkDrapeFn=()=>OW.on?pts=>owDrape(OW.G,[{k:'line',pts}]):pts=>mkDrape([{k:'line',pts}],ST.base.V,ST.base.P,ST.base);
+// вторая точка черты: пересекла разметку — убрать пересечённое, сама черта не остаётся; мимо линий у плит — пометка «этот шов убрать» для «Нарезать», у оригинала швов нет — черта пропадает
+function mkCrossDone(){const x=ST.mkCur;ST.mkCur=null;MK.ver++;const r=mkCut(ST.mk,x,mkDrapeFn(),ST.sym,OW.on);
+  if(r){const side=ST.mk[r.at].k==='line';mkDo(mkSplice,r.at,r.ins);msg((side?'Сторона убрана':'Штрих убран')+' — Ctrl+Z вернёт');}
+  else if(OW.on)msg('Черта не пересекла линию разметки — ничего не убрано');else mkDo(mkPush,[x]);}
+const mkPtsOn=()=>!!(ok&&ST.points&&ST.edit&&MK.fine&&(OW.on?OW.G:isPoly()&&!ST.orig&&CUR));
+const mkFlip=(p,mir)=>mir?[-p[0],p[1],p[2]]:p.slice();
+// точка кадра фигуры → px окна; мм в одном px на её удалении; видна ли (луч от камеры не упирается в фигуру раньше неё)
+function mkScr(p){const r=renderer.domElement.getBoundingClientRect(),v=new THREE.Vector3(...p).project(curCam());return [r.left+(v.x+1)/2*r.width,r.top+(1-v.y)/2*r.height];}
+function mkPxMm(p){const c=curCam(),H=renderer.domElement.clientHeight||1;return c.isOrthographicCamera?(c.top-c.bottom)/c.zoom/H:2*c.position.distanceTo(new THREE.Vector3(...p))*Math.tan(c.fov*Math.PI/360)/H;}
+function mkSeen(p){const c=curCam();c.updateMatrixWorld();const v=new THREE.Vector3(...p).project(c),rc=new THREE.Raycaster();rc.setFromCamera(new THREE.Vector2(v.x,v.y),c);const O=rc.ray.origin,D=rc.ray.direction,d=O.distanceTo(new THREE.Vector3(...p));
+  const h=OW.on?owRay(OW.G,[O.x,O.y,O.z],[D.x,D.y,D.z]):rc.intersectObjects(root.children.filter(o=>o.userData.pick),false)[0];return !h||(OW.on?h.t:h.distance)>d-6;}
+// отрезки каждой стороны линии на поверхности (своей и зеркальной) — считаются раз на штрих и форму
+const MK_SD=new WeakMap();
+function mkSideSegs(s,mir){const base=OW.on?OW.G:ST.base;let c=MK_SD.get(s);if(!c||c.base!==base||c.n!==s.pts.length)MK_SD.set(s,c={base,n:s.pts.length});
+  const k=mir?'m':'o';return c[k]||(c[k]=mkSides(s).map(q=>mkDrapeFn()(q.map(p=>mkFlip(p,mir)))));}
+// линия из кликов под курсором (ближе 8 px по поверхности) → {i — штрих, mir — зеркальная, j — сторона, h — точка на фигуре}
+function mkLineAt(e){const h=mkUnder(e);if(!h)return null;let best=null,bd=Math.max(2,8*mkPxMm(h));
+  ST.mk.forEach((s,i)=>{if(s.k!=='line'||s.pts.length<2)return;(ST.sym&&mkMirror(s)?[false,true]:[false]).forEach(mir=>mkSideSegs(s,mir).forEach((S,j)=>{const d=mkNearSeg(h,S);if(d<=bd){bd=d;best={i,mir,j,h};}}));});return best;}
+// кружок линии под курсором (ближе 8 px) → номер точки или −1
+function mkDotAt(e){const o=MK.hover;if(!o)return -1;let best=-1,bd=8;o.vis.forEach(v=>{const q=mkScr(mkFlip(o.s.pts[v],o.mir)),d=Math.hypot(q[0]-e.clientX,q[1]-e.clientY);if(d<=bd){bd=d;best=v;}});return best;}
+// кружки — только у линии под курсором и только видимые; отдельно от root: пересборка фигуры их не трогает
+function mkDots(){if(!ok)return;if(MK.dots){scene.remove(MK.dots);MK.dots.geometry.dispose();MK.dots=null;req3D();}const o=MK.hover;if(!o)return;
+  const n=o.s.pts.length,dup=n>2&&mkDist(o.s.pts[0],o.s.pts[n-1])<MK_SAME;o.vis=o.s.pts.map((p,v)=>v).filter(v=>!(dup&&v===n-1)&&mkSeen(mkFlip(o.s.pts[v],o.mir)));
+  if(!o.vis.length)return;if(!MK.dotMat){const cv=document.createElement('canvas');cv.width=cv.height=32;const x=cv.getContext('2d');x.beginPath();x.arc(16,16,12,0,2*Math.PI);x.fillStyle='#fff';x.fill();x.lineWidth=6;x.strokeStyle='#d0561f';x.stroke();
+    MK.dotMat=new THREE.PointsMaterial({map:new THREE.CanvasTexture(cv),size:14,sizeAttenuation:false,depthTest:false,transparent:true,alphaTest:.5});}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(o.vis.flatMap(v=>mkFlip(o.s.pts[v],o.mir)),3));MK.dots=new THREE.Points(g,MK.dotMat);MK.dots.renderOrder=6;scene.add(MK.dots);req3D();}
+function mkHoverSet(h){if(!h&&!MK.hover&&!MK.dots)return;MK.hover=h?{i:h.i,mir:h.mir,s:ST.mk[h.i],vis:[]}:null;mkDots();}
+// после перерисовки: штрих тот же — кружки заново (поменялась форма), нет его или «Точки» выключены — убрать
+function mkHoverSync(){const o=MK.hover;if(!o)return;if(!mkPtsOn()||ST.mk[o.i]!==o.s||o.mir&&!ST.sym)mkHoverSet(null);else mkDots();}
+function mkHoverAt(e){if(mkDotAt(e)>=0)return;mkHoverSet(mkLineAt(e));}
+/* нажали левую кнопку при «Точках»: по кружку — d (тянуть эту точку, а без движения это обычный клик); Alt по стороне — d с новой точкой, её сразу можно тянуть; иначе null.
+   d: {i, mir, v — точка, base — штрих, от которого тянем, added, x, y, moved, mk0 — разметка до, live — что сейчас на фигуре, snap — магнит без этого штриха} */
+function mkGrab(e){mkSync();mkHoverSync();mkHoverAt(e);let v=mkDotAt(e),i,mir,added=false,base;
+  if(v>=0){i=MK.hover.i;mir=MK.hover.mir;base=ST.mk[i];}
+  else{if(!e.altKey)return null;const l=mkLineAt(e);if(!l)return null;i=l.i;mir=l.mir;v=l.j+1;added=true;base=mkAddPoint(ST.mk[i],l.j,mkFlip(l.h,mir));}
+  return {i,mir,v,base,added,x:e.clientX,y:e.clientY,moved:false,mk0:ST.mk,live:ST.mk,snap:OW.on?owSnapSeg(i):null,raf:0};}
+// показать штрих s на месте d.i, не трогая ни историю отмены, ни память браузера
+function mkLive(d,s){if(ST.mk!==d.live)return;const a=d.mk0.slice();a[d.i]=s;ST.mk=d.live=a;MK.ver++;MK.hover={i:d.i,mir:d.mir,s,vis:[]};renderAll();}
+// штрих с точкой там, где курсор (по поверхности, с магнитом); мимо фигуры — null
+function mkDragged(d,e){const h=mkUnder(e);if(!h)return null;return mkMovePoint(d.base,d.v,mkFlip(mkMagnet(h,d.snap),d.mir));}
+// отпустили: передвинули или добавили точку (s) — один шаг отмены; s нет — всё как было; разметку успели подменить (Ctrl+Z, другая фигура) — ничего не делаем
+function mkDrop(d,s){if(ST.mk!==d.live)return;ST.mk=d.mk0;MK.ver++;if(s){if(!ST.tool&&MK.free===null)MK.free=MK.und.length;mkDo(mkSplice,d.i,[s]);MK.hover={i:d.i,mir:d.mir,s,vis:[]};}renderAll();}
+// пока тянут точку, на фигуре — временная разметка: отмена, Enter или Esc записали бы её мимо истории
+addEventListener('keydown',e=>{if(MK.drag){e.preventDefault();e.stopImmediatePropagation();}},true);
+$('cPoints').checked=ST.points;
+$('cPoints').addEventListener('change',e=>{ST.points=e.target.checked;store('shepherd-points',ST.points?'1':'0');mkButtons();if(!ST.points)mkHoverSet(null);});
+// шпаргалка клавиш: список — по клику, он же подсказкой при наведении
+$('keysBox').innerHTML=MK_KEYS.map(k=>`<li>${esc(k.t)}</li>`).join('');$('bKeys').title=MK_KEYS.map(k=>k.t).join('\n');
+$('bKeys').addEventListener('click',()=>{const o=$('keysBox').hidden;$('keysBox').hidden=!o;$('bKeys').setAttribute('aria-expanded',String(o));});
 $('mkTools').addEventListener('click',e=>{const b=e.target.closest('button[data-tool]');if(!b)return;const t=b.dataset.tool;b.blur();mkFinish();ST.seam=null;ST.tool=ST.tool===t?'':t;mkCtl();renderAll();});
 $('cMagnet').addEventListener('change',e=>{ST.magnet=e.target.checked;});
 // «Нарезать» (#152): вся разметка разом; одно «Отменить» возвращает всё нажатие; удачные штрихи уходят из разметки, отказы остаются красными с причиной
@@ -518,13 +579,14 @@ const typing=()=>{const el=document.activeElement;return !!el&&(/SELECT|TEXTAREA
 addEventListener('keydown',e=>{if(!ST.tool||typing())return;
   if(e.key==='Escape'&&ST.mkCur){ST.mkCur=null;MK.ver++;renderAll();}else if(e.key==='Enter'&&ST.mkCur){e.preventDefault();mkFinish();renderAll();}});   // Enter не нажимает кнопку в фокусе
 // Ctrl+Z / Ctrl+Y в разметке (#180): идёт линия — убрать её последнюю точку, иначе последний штрих; Ctrl+Y — вернуть. Где работает — mkUndoOn; без него ловит обработчик формы
-addEventListener('keydown',e=>{const a=mkUndoKey(e);if(!a||!mkUndoOn()||typing())return;e.preventDefault();mkSync();
+addEventListener('keydown',e=>{const a=mkUndoKey(e);if(!a||!mkUndoOn(a)||typing())return;e.preventDefault();mkSync();
   if(mkDo(a==='undo'?mkUndo:mkRedo))renderAll();else msg(a==='undo'?'Разметки нет — убирать нечего':'Возвращать нечего');});
 $('traceSel').addEventListener('change',e=>{if(OW.on){OW.calka=e.target.value;renderAll();return;}ST.tref=e.target.value;if(trOn()&&ST.refId)traceLoadFor(traceId());renderAll();});
 
 // клик по грани — выбрать деталь; в редакторе — точку или грань, точку можно тянуть
-(()=>{if(!ok)return;const cv=renderer.domElement,tag=$('hovTag');let down=null,drag=null,raf=0,pen=null;
-  cv.addEventListener('pointerdown',e=>{if(OW.on){down=null;if(!ST.tool||!ST.edit||e.button!==0)return;   // оригинал для обводки (#175): деталей и точек нет — клик только для разметки (#176)
+(()=>{if(!ok)return;const cv=renderer.domElement,tag=$('hovTag');let down=null,drag=null,raf=0,pen=null,pt=null;   // pt — тянут точку линии (#191, mkGrab)
+  cv.addEventListener('pointerdown',e=>{MK.at=null;if(e.button===0&&mkPtsOn()){pt=mkGrab(e);if(pt){MK.drag=true;down=null;controls.enabled=false;cv.setPointerCapture(e.pointerId);if(pt.added)mkLive(pt,pt.base);return;}}
+    if(OW.on){down=null;if(!ST.tool||!ST.edit||e.button!==0)return;   // оригинал для обводки (#175): деталей и точек нет — клик только для разметки (#176)
       if(ST.tool==='pen'){const h=owHit(e);pen={raw:h?[h]:[]};cv.setPointerCapture(e.pointerId);return;}down={x:e.clientX,y:e.clientY};return;}   // перо можно начать и мимо модели — точки пойдут, когда зайдёт на неё
     down={x:e.clientX,y:e.clientY};
     if(ST.tool==='pen'&&e.button===0&&ST.edit&&!ST.orig&&isPoly()&&CUR){down=null;const h=pickHit(e);if(h){pen={raw:[h]};cv.setPointerCapture(e.pointerId);}return;}   // карандаш (#151)
@@ -532,17 +594,25 @@ $('traceSel').addEventListener('change',e=>{if(OW.on){OW.calka=e.target.value;re
     const v=vertsShown()?pickVert(e,ST.base.V):-1;if(v<0)return;if(ST.seam){if(ST.sp>=0&&ST.base.P[ST.sp].includes(v)){down=null;addCut(v);}return;}ST.sv=v;ST.sp=-1;ST.sel=-1;drag={v,snap:snapE(),moved:false};ST.drag=true;controls.enabled=false;cv.setPointerCapture(e.pointerId);renderAll();});
   // на оригинале (#176) промах пера (мимо модели) — точка пропущена; рывок мыши дальше половины порога разрыва (OW_GAP) — берём и промежуточные точки мыши
   // (getCoalescedEvents: браузер копит их с частотой мыши), чтобы быстрый росчерк по модели не рвался, а рвался только настоящий соскок с края
-  cv.addEventListener('pointermove',e=>{if(pen){const at=x=>OW.on?owHit(x):pickHit(x),n=pen.raw.length,h=at(e),q=pen.raw[n-1],
+  cv.addEventListener('pointermove',e=>{if(pt){if(!pt.moved&&Math.hypot(e.clientX-pt.x,e.clientY-pt.y)<=3)return;pt.moved=true;tag.hidden=true;pt.ev=e;
+      if(!pt.raf){const d=pt;d.raf=requestAnimationFrame(()=>{d.raf=0;if(pt!==d)return;const s=mkDragged(d,d.ev);if(s)mkLive(d,s);});}return;}
+    if(!pen&&!drag&&!e.buttons&&mkPtsOn())mkHoverAt(e);
+    if(pen){const n=pen.raw.length,h=mkUnder(e),q=pen.raw[n-1],
       put=p=>{const l=pen.raw[pen.raw.length-1];if(p&&(!l||Math.hypot(p[0]-l[0],p[1]-l[1],p[2]-l[2])>=.3))pen.raw.push(p);};
-    if(OW.on&&h&&q&&e.getCoalescedEvents&&Math.hypot(h[0]-q[0],h[1]-q[1],h[2]-q[2])>OW_GAP/2)e.getCoalescedEvents().forEach(c=>put(at(c)));else put(h);if(pen.raw.length>n)mkPreview(pen.raw);return;}
+    if(OW.on&&h&&q&&e.getCoalescedEvents&&Math.hypot(h[0]-q[0],h[1]-q[1],h[2]-q[2])>OW_GAP/2)e.getCoalescedEvents().forEach(c=>put(mkUnder(c)));else put(h);if(pen.raw.length>n)mkPreview(pen.raw);return;}
     if(drag){const p=dragPoint(e,ST.base.V[drag.v]);if(!p)return;drag.moved=true;tag.hidden=true;if(raf)return;
       raf=requestAnimationFrame(()=>{raf=0;if(!drag)return;const e2={V:ST.base.V.map(q=>q.slice()),P:ST.base.P,S:ST.base.S||[]};moveVert(e2,drag.v,dragPoint(e,ST.base.V[drag.v])||p,ST.sym);applyE(e2,true);});return;}
     if(!CUR||e.buttons||OW.on){tag.hidden=true;return;}const t=pickTri(e);if(t<0){tag.hidden=true;return;}const p=CUR.R.parts[CUR.R.partOf[t]],r=stage.getBoundingClientRect();
     tag.textContent=`№ ${p.no} · ${Math.round(p.L)} × ${Math.round(p.W)} мм`;tag.style.left=(e.clientX-r.left)+'px';tag.style.top=(e.clientY-r.top)+'px';tag.hidden=false;});
-  cv.addEventListener('pointerup',e=>{if(pen){const raw=pen.raw;pen=null;mkPreview([]);
+  cv.addEventListener('pointerup',e=>{if(pt){const d=pt;pt=null;MK.drag=false;controls.enabled=true;cancelAnimationFrame(d.raf);
+      // отпустили мимо фигуры — точка остаётся там, где была на ней в последний раз
+      if(d.moved){mkDrop(d,mkDragged(d,e)||(d.live!==d.mk0?d.live[d.i]:null));return;}
+      if(d.added){mkDrop(d,d.base);return;}
+      if(ST.tool==='pen')return;down={x:d.x,y:d.y};if(ST.tool==='line')MK.at=mkFlip(d.base.pts[d.v],d.mir);}   // клик без движения — как без галочки; «Линия» — ровно в точку кружка
+    if(pen){const raw=pen.raw;pen=null;mkPreview([]);
       if(OW.on){const a=owStrokes(raw,OW.G,owSnapSeg(),ST.magnet);mkDo(mkPush,a);}   // оригинал (#176): скачок > 20 мм рвёт штрих, точки — на модели
       else if(raw.length>=3)mkDo(mkPush,[mkPen(raw,traceOn()?TRC.seg:null,ST.magnet)]);renderAll();return;}
-    if(drag){const d=drag;drag=null;ST.drag=false;controls.enabled=true;if(d.moved){UNDO.push(d.snap);REDO.length=0;renderAll();}down=null;return;}
+    if(drag){const d=drag;drag=null;ST.drag=false;controls.enabled=true;if(d.moved){UNDO.push(d.snap);REDO.length=0;MK.free=null;renderAll();}down=null;return;}
     if(OW.on){if(!down)return;const mv=Math.hypot(e.clientX-down.x,e.clientY-down.y);down=null;if(mv<=5&&e.button===0&&ST.tool&&ST.edit)mkClick(e);return;}   // оригинал (#176): «Линия», «Зачеркнуть»
     if(!down||!CUR||ST.orig)return;const mv=Math.hypot(e.clientX-down.x,e.clientY-down.y);down=null;if(mv>5||e.button!==0)return;
     if(ST.tool&&ST.edit&&isPoly()){mkClick(e);return;}   // разметка (#150)
@@ -560,7 +630,9 @@ $('traceSel').addEventListener('change',e=>{if(OW.on){OW.calka=e.target.value;re
     ST.sel=pi===ST.sel?-1:pi;ST.selB=-1;renderAll();
     if(pi>=0){$('controls').querySelector('[data-g="view"]').classList.remove('shut');revealRow($('parts').querySelector(`tr[data-p="${pi}"]`));}});
   cv.addEventListener('dblclick',()=>{if(ST.tool==='line'&&ST.mkCur){mkFinish();renderAll();}});
-  cv.addEventListener('pointerleave',()=>tag.hidden=true);})();
+  controls.addEventListener('change',()=>{if(MK.hover&&!MK.drag)mkHoverSet(null);});   // камеру повернули — видимые кружки уже другие, появятся при движении мыши
+  cv.addEventListener('pointercancel',()=>{if(!pt)return;const d=pt;pt=null;MK.drag=false;controls.enabled=true;cancelAnimationFrame(d.raf);mkDrop(d,null);});
+  cv.addEventListener('pointerleave',()=>{tag.hidden=true;if(!pt)mkHoverSet(null);});})();
 
 // стартовая фигура: #f=… из адреса, иначе запомненная в браузере (свой ключ shepherd-fig — ключи собаки и коня с этим не путаются), иначе Овчарка; неизвестный id — тоже Овчарка
 function startFig(hash,saved){const hf=/f=([a-z0-9_]+)/.exec(hash||'');return hf&&FIGURES[hf[1]]?hf[1]:saved&&FIGURES[saved]?saved:'shepherd';}
