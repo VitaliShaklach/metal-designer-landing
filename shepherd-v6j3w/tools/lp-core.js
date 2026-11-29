@@ -124,4 +124,130 @@ function lpNetwork(S,o={}){const snap=o.snap??6,ext=o.ext??25,own=3*snap,hmax=4*
 /* Узлы сети — на модель: near(p) → {p,n,tri} | null (в CLI — owNear(G,p,8)||owNear(G,p,40)). Мимо модели — узел как был, miss++. */
 function lpDrape(N,near){let miss=0;const N2=N.map(p=>{const r=near(p);if(!r||!r.p){miss++;return p.slice();}return [r.p[0],r.p[1],r.p[2]];});return {N2,miss};}
 
-module.exports={lpStrokes,lpMergeDup,lpNetwork,lpDrape};
+/* Куски поверхности: модель режется сетью линий (узлы уже на модели, lpDrape). Плита = ровно кусок между линиями: по кривизне куски не режутся (Р1).
+   M = {V, F} — модель (мм, кадр фигуры, грани наружу), near(p) → {p, n, tri} | null — ближайшая точка модели (в CLI — owNear(G,p,8)||owNear(G,p,40)).
+   Правда о кусках — сама поверхность после разреза (заливка), а не порядок рёбер в узлах: так контур всегда замкнут и совпадает с треугольниками куска.
+   1. Вершины модели свариваются по положению (0,02 мм): UV-швы делят вершины, иначе заливка остановится на шве текстуры.
+   2. Стена: рёбра сети — на модель с шагом 1 мм (near), треугольники под путём — стена; два соседних шага на треугольниках без общей вершины —
+      между ними дорожка по рёбрам (стена без щелей). Соседей не берём: на крупной сетке стена съела бы мелкий кусок. Заливка по рёбрам треугольников
+      среди не-стены → клочки.
+   3. Стороны ребра сети: от треугольников стены в середине ребра (BFS сквозь стену, ≤ depth шагов) — ближайшие клочки; сторона — знак
+      (центр − ребро)·(нормаль × направление), своя нормаль треугольника (на ребре куба грани по обе стороны). Клочок без голосов (одинокий треугольник
+      у острого стыка) — след разреза, раздаётся как стена. Стена — соседям по слоям: треугольник — соседу с ближайшей нормалью, сначала через гладкие
+      стыки (≤ 30°): на сгибе — своей грани.
+   4. Обрезки (Р5): кусок площадью < sliver мм² — к соседу с самой длинной общей границей (по рёбрам треугольников). merged++ — только если их делит линия
+      (у какого-то ребра сети они по разные стороны); иначе это один кусок, расколотый стеной у острого стыка линий, — не в счёт.
+   5. Контуры куска — его граница по рёбрам треугольников (кусок слева, снаружи — против часовой), на ней — узлы сети по порядку: узел, у ребра которого
+      этот кусок с одной из сторон, и не дальше tol мм от границы (tol — не меньше 1,5 стороны треугольника у узла). Так в контуре все углы границы,
+      вместе с углами ломаных (Review Focus 2). Между соседними узлами нет ребра сети — вставить узлы с пути сети между ними (≤ 4 ребра, у границы) и
+      переставить близкие узлы, которые проекция поменяла местами. [0] — самый длинный (внешний), остальные — островки внутри (Г2). Внешний контур с < 3 узлами — к соседу,
+      как обрезок. Ребро сети с одним куском по обе стороны — линия там не делит (inner).
+   → {lab: Int32Array (кусок треугольника, −1 — нет), R: [{tris, area, loops}], merged, inner, miss: точек линий мимо модели,
+      open: контуров границы, которые не удалось обойти}. */
+function lpRegions(M,net,near,o={}){const sliver=o.sliver??300,step=o.step??1,DEP=o.depth??6,TOL=o.tol??6;
+  const V=M.V,F=M.F,nT=Math.floor(F.length/3),nV=Math.floor(V.length/3),N=net.N,E=net.E,nN=N.length;
+  // 1. сварка; сосед по каждому ребру треугольника
+  const W=new Int32Array(nV),key=new Map();
+  for(let i=0;i<nV;i++){const k=Math.round(V[i*3]*50)+','+Math.round(V[i*3+1]*50)+','+Math.round(V[i*3+2]*50);let id=key.get(k);if(id===undefined){id=key.size;key.set(k,id);}W[i]=id;}
+  const nW=key.size,em=new Map(),nbE=new Int32Array(nT*3).fill(-1),nb=Array.from({length:nT},()=>[]),eL=new Float64Array(nT*3);
+  for(let t=0;t<nT;t++)for(let e=0;e<3;e++){const ia=F[t*3+e],ib=F[t*3+(e+1)%3];eL[t*3+e]=Math.hypot(V[ia*3]-V[ib*3],V[ia*3+1]-V[ib*3+1],V[ia*3+2]-V[ib*3+2]);
+    let a=W[ia],c=W[ib];if(a===c)continue;if(a>c)[a,c]=[c,a];const k=a*nW+c,l=em.get(k);if(l===undefined){em.set(k,t*3+e);continue;}
+    if(l<0)continue;const u=Math.floor(l/3);nbE[t*3+e]=u;nbE[l]=t;nb[t].push(u);nb[u].push(t);em.set(k,-1);}
+  // площадь, центр, нормаль треугольника
+  const TA=new Float64Array(nT),TC=new Float64Array(nT*3),TN=new Float64Array(nT*3);
+  for(let t=0;t<nT;t++){const a=F[t*3]*3,b=F[t*3+1]*3,c=F[t*3+2]*3,u=[V[b]-V[a],V[b+1]-V[a+1],V[b+2]-V[a+2]],w=[V[c]-V[a],V[c+1]-V[a+1],V[c+2]-V[a+2]],
+    nn=[u[1]*w[2]-u[2]*w[1],u[2]*w[0]-u[0]*w[2],u[0]*w[1]-u[1]*w[0]],l=Math.hypot(nn[0],nn[1],nn[2]);TA[t]=l/2;
+    for(let k=0;k<3;k++){TC[t*3+k]=(V[a+k]+V[b+k]+V[c+k])/3;TN[t*3+k]=l?nn[k]/l:0;}}
+  const shareV=(s,t)=>{for(let i=0;i<3;i++)for(let j=0;j<3;j++)if(W[F[s*3+i]]===W[F[t*3+j]])return true;return false;};
+  // 2. стена и клочки
+  const wall=new Uint8Array(nT),hits=E.map(()=>[]);let miss=0;
+  const bridge=(s,t)=>{const prev=new Map([[s,-1]]);let fr=[s];for(let d=0;d<12&&fr.length;d++){const nx=[];for(const x of fr)for(const y of nb[x]){if(prev.has(y))continue;prev.set(y,x);
+      if(y===t){for(let z=prev.get(t);z>=0&&z!==s;z=prev.get(z))wall[z]=1;return;}nx.push(y);}fr=nx;}};
+  E.forEach((e,ei)=>{const A=N[e.a],B=N[e.b],m=Math.max(1,Math.ceil(dist(A,B)/step));let pt=-1;
+    for(let k=0;k<=m;k++){const q=[A[0]+(B[0]-A[0])*k/m,A[1]+(B[1]-A[1])*k/m,A[2]+(B[2]-A[2])*k/m],h=near(q);if(!h||h.tri===undefined||h.tri<0){miss++;continue;}
+      const t=h.tri;wall[t]=1;hits[ei].push([k/m,t]);if(pt>=0&&pt!==t&&!shareV(pt,t))bridge(pt,t);pt=t;}});
+  const lab0=new Int32Array(nT).fill(-1);let K=0;
+  for(let t=0;t<nT;t++){if(wall[t]||lab0[t]>=0)continue;const st=[t];lab0[t]=K;while(st.length){const x=st.pop();for(const y of nb[x])if(!wall[y]&&lab0[y]<0){lab0[y]=K;st.push(y);}}K++;}
+  // 3. стороны рёбер сети: [клочок слева, клочок справа] (−1 — нет)
+  const sides=E.map((e,ei)=>{const A=N[e.a],B=N[e.b],d=sub(B,A),dl=Math.hypot(d[0],d[1],d[2])||1,H=hits[ei];if(!H.length)return [-1,-1];
+    let seeds=H.filter(([f])=>f>=0.25&&f<=0.75).map(h=>h[1]);if(!seeds.length)seeds=[H.reduce((a,h)=>Math.abs(h[0]-0.5)<Math.abs(a[0]-0.5)?h:a)[1]];
+    const seen=new Set(),cand=[];let fr=[];seeds.forEach(t=>{if(seen.has(t))return;seen.add(t);if(wall[t])fr.push(t);else cand.push([t,1]);});
+    for(let dp=1;dp<=DEP&&fr.length;dp++){const nx=[];for(const x of fr)for(const y of nb[x]){if(seen.has(y))continue;seen.add(y);if(wall[y])nx.push(y);else cand.push([y,dp]);}fr=nx;}
+    const vote=strict=>{const L=new Map(),R=new Map();for(const [t,dp] of cand){const c=[TC[t*3],TC[t*3+1],TC[t*3+2]],tt=((c[0]-A[0])*d[0]+(c[1]-A[1])*d[1]+(c[2]-A[2])*d[2])/(dl*dl);
+        if(strict&&(tt<0||tt>1))continue;const f=Math.min(1,Math.max(0,tt)),q=[A[0]+d[0]*f,A[1]+d[1]*f,A[2]+d[2]*f],n=[TN[t*3],TN[t*3+1],TN[t*3+2]];
+        const s=[n[1]*d[2]-n[2]*d[1],n[2]*d[0]-n[0]*d[2],n[0]*d[1]-n[1]*d[0]],sg=(c[0]-q[0])*s[0]+(c[1]-q[1])*s[1]+(c[2]-q[2])*s[2];if(Math.abs(sg)<1e-9)continue;
+        const m=sg>0?L:R;m.set(lab0[t],(m.get(lab0[t])||0)+1/dp);}
+      const best=m=>{let b=-1,bw=0;[...m.keys()].sort((x,y)=>x-y).forEach(l=>{if(m.get(l)>bw+1e-12){bw=m.get(l);b=l;}});return b;};return [best(L),best(R)];};
+    const s1=vote(true),s0=s1[0]<0||s1[1]<0?vote(false):s1;return [s1[0]>=0?s1[0]:s0[0],s1[1]>=0?s1[1]:s0[1]];});
+  // клочок без голосов и меньше sliver — след разреза: раздаётся как стена
+  const ar0=new Float64Array(K),voted=new Uint8Array(K);for(let t=0;t<nT;t++)if(lab0[t]>=0)ar0[lab0[t]]+=TA[t];sides.forEach(s=>s.forEach(l=>{if(l>=0)voted[l]=1;}));
+  const lab=Int32Array.from(lab0,l=>l>=0&&!voted[l]&&ar0[l]<sliver?-1:l);
+  const nd=(y,u)=>TN[y*3]*TN[u*3]+TN[y*3+1]*TN[u*3+1]+TN[y*3+2]*TN[u*3+2];
+  for(const cmin of [Math.cos(Math.PI/6),-2]){const ok=(y,u)=>lab[u]>=0&&nd(y,u)>=cmin;
+    let fr=[];for(let t=0;t<nT;t++)if(lab[t]<0&&nb[t].some(u=>ok(t,u)))fr.push(t);
+    while(fr.length){const set=fr.map(y=>{let b=-1,bd=-1/0;for(const u of nb[y]){if(!ok(y,u))continue;const d=nd(y,u);if(d>bd+1e-12||(Math.abs(d-bd)<=1e-12&&lab[u]<b)){bd=d;b=lab[u];}}return b;});
+      fr.forEach((y,i)=>lab[y]=set[i]);const nx=new Set();for(const y of fr)for(const u of nb[y])if(lab[u]<0&&ok(u,y))nx.add(u);fr=[...nx].sort((a,b)=>a-b);}}
+  // общая граница клочков (длина рёбер треугольников), площади
+  const bord=new Map(),ar=new Float64Array(K);
+  for(let t=0;t<nT;t++){if(lab[t]<0)continue;ar[lab[t]]+=TA[t];for(let e=0;e<3;e++){const u=nbE[t*3+e];if(u<=t||lab[u]<0||lab[u]===lab[t])continue;
+    const a=Math.min(lab[t],lab[u]),b=Math.max(lab[t],lab[u]),k=a*K+b;bord.set(k,(bord.get(k)||0)+eL[t*3+e]);}}
+  const par=Int32Array.from({length:K},(_,i)=>i),find=x=>{while(par[x]!==x)x=par[x]=par[par[x]];return x;},fl=l=>l<0?-1:find(l);
+  const members=new Map();for(let t=0;t<nT;t++)if(lab[t]>=0){const l=lab[t];let m=members.get(l);if(!m)members.set(l,m=[]);m.push(t);}
+  // 5. контуры куска r: граница по рёбрам треугольников + узлы сети на ней
+  const vp=i=>[V[i*3],V[i*3+1],V[i*3+2]],nodeTol=new Map(),tolOf=v=>{if(!nodeTol.has(v)){const h=near(N[v]);const t=h&&h.tri>=0?h.tri:-1;
+      nodeTol.set(v,Math.max(TOL,t>=0?1.5*Math.max(eL[t*3],eL[t*3+1],eL[t*3+2]):0));}return nodeTol.get(v);};
+  const adj=Array.from({length:nN},()=>new Set());E.forEach(e=>{if(e.a!==e.b){adj[e.a].add(e.b);adj[e.b].add(e.a);}});
+  let open=0;
+  const loopsOf=(r,count)=>{const tris=[];members.forEach((m,l)=>{if(find(l)===r)tris.push(...m);});const inR=t=>t>=0&&lab[t]>=0&&find(lab[t])===r;
+    const used=new Set(),loops=[];
+    tris.sort((a,b)=>a-b).forEach(t=>{for(let e=0;e<3;e++){if(inR(nbE[t*3+e])||used.has(t*3+e))continue;
+      const P=[];let ct=t,ce=e,ok=false;
+      for(let g=0;g<4*nT;g++){used.add(ct*3+ce);P.push(vp(F[ct*3+ce]));const b=W[F[ct*3+(ce+1)%3]];
+        // следующее граничное ребро из b: поворот вокруг b по треугольникам куска
+        let x=ct,xe=(ce+1)%3,guard=0;while(inR(nbE[x*3+xe])&&guard++<64){const u=nbE[x*3+xe];let k=0;for(;k<3;k++)if(W[F[u*3+k]]===b)break;x=u;xe=k;}
+        if(guard>=64)break;ct=x;ce=xe;if(ct===t&&ce===e){ok=true;break;}if(used.has(ct*3+ce))break;}
+      if(ok&&P.length>=3)loops.push(P);else if(count)open++;}});
+    // узлы-кандидаты: у ребра узла этот кусок с одной из сторон
+    const cand=new Set();E.forEach((e,ei)=>{const [a,b]=sides[ei];if(fl(a)===r||fl(b)===r){cand.add(e.a);cand.add(e.b);}});
+    const per=P=>P.reduce((a,p,i)=>a+dist(p,P[(i+1)%P.length]),0),pos=loops.map(()=>[]);
+    [...cand].sort((a,b)=>a-b).forEach(v=>{let bl=-1,bs=0,bd=1/0;loops.forEach((P,li)=>{for(let i=0;i<P.length;i++){const r2=segNear(N[v],P[i],P[(i+1)%P.length]);if(r2.d<bd){bd=r2.d;bl=li;bs=i+r2.t;}}});
+      if(bl>=0&&bd<=tolOf(v))pos[bl].push([bs,v]);});
+    // соседние узлы контура, которые не соединены ребром сети, — вставить пропущенные узлы с пути сети между ними (≤ 4 ребра, каждый узел — у этой границы, ≤ 3·tol)
+    const dP=(v,P)=>{let bd=1/0;for(let i=0;i<P.length;i++){const r2=segNear(N[v],P[i],P[(i+1)%P.length]);if(r2.d<bd)bd=r2.d;}return bd;};
+    const fill=(lp,P)=>{if(lp.length<2)return lp;const inL=new Set(lp),out=[];
+      lp.forEach((v,i)=>{out.push(v);const w=lp[(i+1)%lp.length];if(adj[v].has(w))return;
+        const prev=new Map([[v,-1]]),dd=new Map([[v,0]]);let fr=[v],got=false;
+        for(let h=0;h<4&&fr.length&&!got;h++){const nx=[];for(const x of fr)for(const y of [...adj[x]].sort((p,q)=>p-q)){if(prev.has(y))continue;
+          if(y===w){prev.set(y,x);got=true;break;}if(inL.has(y)||dP(y,P)>3*tolOf(y))continue;prev.set(y,x);nx.push(y);}fr=got?[]:nx;}
+        if(!got)return;const path=[];for(let z=prev.get(w);z!==v;z=prev.get(z))path.unshift(z);path.forEach(z=>{out.push(z);inL.add(z);});});
+      return out;};
+    // близкие узлы проекция на границу может переставить: узел в ≤ 3 местах от пары, соединённый ребром с обоими, — переставить между ними,
+    // если от этого в контуре больше пар, соединённых ребром сети
+    const good=lp=>lp.reduce((a,v,i)=>a+(adj[v].has(lp[(i+1)%lp.length])?1:0),0);
+    const fix=lp=>{const m=lp.length;if(m<4)return lp;let cur=lp.slice(),gc=good(cur);
+      for(let pass=0;pass<3;pass++){let moved=false;
+        for(let i=0;i<cur.length;i++){const v=cur[i],w=cur[(i+1)%cur.length];if(adj[v].has(w))continue;
+          for(let dj=-3;dj<=4;dj++){if(dj===0||dj===1)continue;const j=(i+dj+cur.length)%cur.length,x=cur[j];if(x===v||x===w||!adj[v].has(x)||!adj[x].has(w))continue;
+            const t=cur.filter((_,k)=>k!==j),iv=t.indexOf(v);t.splice(iv+1,0,x);const gt=good(t);if(gt>gc){cur=t;gc=gt;moved=true;break;}}}
+        if(!moved)break;}
+      return cur;};
+    return loops.map((P,li)=>[per(P),fix(fill(pos[li].sort((x,y)=>x[0]-y[0]||x[1]-y[1]).map(x=>x[1]),P))]).sort((x,y)=>y[0]-x[0]).map(x=>x[1]).filter((lp,i)=>i===0||lp.length);};
+  // 4. обрезки — к соседу; потом внешний контур с < 3 узлами
+  let merged=0;const keep=new Uint8Array(K);
+  const glue=c=>{const nbL=new Map();bord.forEach((len,k)=>{const a=find(Math.floor(k/K)),b=find(k%K);if(a===b)return;if(a===c)nbL.set(b,(nbL.get(b)||0)+len);else if(b===c)nbL.set(a,(nbL.get(a)||0)+len);});
+    let to=-1,tl=0;[...nbL.keys()].sort((a,b)=>a-b).forEach(r=>{if(nbL.get(r)>tl+1e-12){tl=nbL.get(r);to=r;}});if(to<0){keep[c]=1;return false;}
+    const cut=sides.some(([l,r])=>{const a=fl(l),b=fl(r);return (a===c&&b===to)||(a===to&&b===c);});par[c]=to;if(cut)merged++;return true;};
+  const areaOf=()=>{const m=new Map();for(let l=0;l<K;l++){const r=find(l);m.set(r,(m.get(r)||0)+ar[l]);}return m;};
+  for(;;){const A=areaOf(),s=[...A.keys()].filter(r=>!keep[r]&&A.get(r)>0&&A.get(r)<sliver).sort((a,b)=>A.get(a)-A.get(b)||a-b);if(!s.length)break;glue(s[0]);}
+  const LC=new Map();
+  for(;;){const A=areaOf(),roots=[...A.keys()].filter(r=>A.get(r)>0&&!keep[r]).sort((a,b)=>A.get(a)-A.get(b)||a-b);let c=-1;
+    for(const r of roots){if(!LC.has(r))LC.set(r,loopsOf(r,false));const lp=LC.get(r);if(!lp.length||lp[0].length<3){c=r;break;}}
+    if(c<0)break;if(glue(c))LC.delete(find(c));}
+  // итог: куски по порядку первого треугольника
+  const idx=new Map(),R=[],out=new Int32Array(nT).fill(-1);
+  for(let t=0;t<nT;t++){if(lab[t]<0)continue;const r=find(lab[t]);let i=idx.get(r);if(i===undefined){i=R.length;idx.set(r,i);R.push({root:r,tris:[],area:0});}out[t]=i;R[i].tris.push(t);R[i].area+=TA[t];}
+  R.forEach(x=>{x.loops=loopsOf(x.root,true);delete x.root;});
+  const inner=E.reduce((a,e,ei)=>{const l=fl(sides[ei][0]),r=fl(sides[ei][1]);return a+(l>=0&&l===r?1:0);},0);
+  return {lab:out,R,merged,inner,miss,open};}
+
+module.exports={lpStrokes,lpMergeDup,lpNetwork,lpDrape,lpRegions};
