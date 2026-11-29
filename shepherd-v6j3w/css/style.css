@@ -402,7 +402,7 @@ body.og #stage{position:fixed!important;inset:0;width:100vw!important;height:100
 /* оригинал (вид), #146: только 3D и галочка «Текстура» — панели расчёта, вкладки и цифры скрыты */
 body.origview .controls .grp:not(#origBox),body.origview section.tabs,body.origview .hside,body.origview .angbtn,body.origview .angcard{display:none!important}
 /* оригинал для обводки, #175: расчёта нет — цифры, «Углы», вкладки и панели расчёта скрыты; «Редактор» виден, в нём — только «Симметрия», калька, галочка «Модель» (#184) и разметка (задача 2) */
-body.owview #stats,body.owview .hside,body.owview .angbtn,body.owview .angcard,body.owview section.tabs,body.owview .controls [data-g="size"],body.owview .controls [data-g="faces"],body.owview .controls [data-g="metal"],body.owview .controls [data-g="perf"],body.owview .controls [data-g="view"],body.owview #edBox>:not(#symRow):not(#mkBox):not(#traceRow):not(#traceSel):not(#modelRow),body.owview #bMkApply{display:none!important}
+body.owview #stats,body.owview .hside,body.owview .angbtn,body.owview .angcard,body.owview section.tabs,body.owview .controls [data-g="size"],body.owview .controls [data-g="faces"],body.owview .controls [data-g="metal"],body.owview .controls [data-g="perf"],body.owview .controls [data-g="view"],body.owview #edBox>:not(#symRow):not(#mkBox):not(#traceRow):not(#calkaRow):not(#modelRow),body.owview #bMkApply{display:none!important}
 body:not(.owview) #toneRow{display:none}   /* #188 «Тон гипса» — только мастерская: у вида оригинала #146 (тот же блок #origBox) строки нет */
 #edMore{margin:4px 0 8px;border:1px solid var(--line)}
 #edMore summary{font-size:13px;padding:7px 8px;cursor:pointer;user-select:none}
@@ -414,6 +414,13 @@ body:not(.owview) #toneRow{display:none}   /* #188 «Тон гипса» — т�
 #stage.editing canvas{cursor:crosshair}
 #stage.drawing canvas{cursor:copy}
 #mkBox{margin:4px 0 8px}
+/* #191: «Белые швы» — справа от выбора кальки; шпаргалка клавиш */
+#calkaRow{display:flex;gap:12px;align-items:center;margin-left:26px}
+#calkaRow>:not([hidden]){margin-bottom:8px}
+#traceSel{width:auto}
+#bKeys{font:inherit;font-size:14px;line-height:1;padding:2px 7px;margin-left:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+#bKeys:hover,#bKeys[aria-expanded="true"]{border-color:var(--accent)}
+#keysBox{margin:4px 0 8px;padding-left:18px}
 .mkwhy{font:500 12px var(--f-body);padding:2px 6px;background:#d01f1f;color:#fff;white-space:nowrap;transform:translate(8px,-50%)}
 .controls button:disabled{opacity:.45;cursor:default}
 /* чертежи и раскрой */

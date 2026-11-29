@@ -47,11 +47,52 @@ function mkDrape(list,V,P,FT){if(!list.length)return new Float32Array(0);const p
 function mkPush(h,list){if(!list||!list.length)return h;return {mk:h.mk.concat(list),cur:h.cur,und:h.und.concat([{add:list.length}]),red:[]};}
 // убрать: идёт линия — её последнюю точку (последняя — линия пропадает целиком; в «вернуть» точки не идут); иначе — последний законченный шаг, он уходит в «вернуть»
 function mkUndo(h){if(h.cur)return {mk:h.mk,cur:h.cur.pts.length>1?{...h.cur,pts:h.cur.pts.slice(0,-1)}:null,und:h.und,red:h.red};const u=h.und[h.und.length-1]||(h.mk.length?{add:1}:null);if(!u)return h;   // шагов нет, а штрихи есть (разметка из браузера) — по одному с конца
+  if(u.ins)return {mk:mkSwap(h.mk,u.at,u.ins.length,u.del),cur:h.cur,und:h.und.slice(0,-1),red:h.red.concat([u])};
   if(u.clear)return {mk:u.clear,cur:h.cur,und:h.und.slice(0,-1),red:h.red.concat([{clear:u.clear}])};const n=u.add;
   return {mk:h.mk.slice(0,h.mk.length-n),cur:h.cur,und:h.und.slice(0,-1),red:h.red.concat([{add:h.mk.slice(h.mk.length-n)}])};}
 // «Очистить разметку»: вся разметка — один шаг отмены; линия в процессе просто пропадает (она ещё не штрих)
 function mkClearAll(h){if(!h.mk.length)return h.cur?{mk:h.mk,cur:null,und:h.und,red:h.red}:h;return {mk:[],cur:null,und:h.und.concat([{clear:h.mk}]),red:[]};}
 // вернуть убранное
-function mkRedo(h){const r=h.red[h.red.length-1];if(!r)return h;if(r.clear)return {mk:[],cur:h.cur,und:h.und.concat([{clear:h.mk}]),red:h.red.slice(0,-1)};return {mk:h.mk.concat(r.add),cur:h.cur,und:h.und.concat([{add:r.add.length}]),red:h.red.slice(0,-1)};}
+function mkRedo(h){const r=h.red[h.red.length-1];if(!r)return h;if(r.ins)return {mk:mkSwap(h.mk,r.at,r.del.length,r.ins),cur:h.cur,und:h.und.concat([r]),red:h.red.slice(0,-1)};if(r.clear)return {mk:[],cur:h.cur,und:h.und.concat([{clear:h.mk}]),red:h.red.slice(0,-1)};return {mk:h.mk.concat(r.add),cur:h.cur,und:h.und.concat([{add:r.add.length}]),red:h.red.slice(0,-1)};}
+// замена штриха (#191: «Зачеркнуть» убрал сторону, «Точки» передвинули или добавили точку): шаг {at, del:[был], ins:[стали]} — ins может быть пустым
+const mkSwap=(mk,at,n,ins)=>mk.slice(0,at).concat(ins,mk.slice(at+n));
+function mkSplice(h,at,ins){if(at<0||at>=h.mk.length)return h;return {mk:mkSwap(h.mk,at,1,ins),cur:h.cur,und:h.und.concat([{at,del:[h.mk[at]],ins}]),red:[]};}
 // клавиши отмены → 'undo' | 'redo' | ''; русская раскладка: Я = Z, Н = Y
 function mkUndoKey(e){if(!(e.ctrlKey||e.metaKey)||typeof e.key!=='string')return '';const k=e.key.toLowerCase(),z=k==='z'||k==='я';if(z&&!e.shiftKey)return 'undo';return z||k==='y'||k==='н'?'redo':'';}
+/* ---------- #191 «Зачеркнуть» по своей линии и «Точки» ----------
+   drape(pts) — отрезки по поверхности (пары точек), как штрих виден на фигуре: mkDrape у плит, owDrape у оригинала. Черта и сторона «пересеклись», когда их отрезки ближе MK_CUT мм */
+const MK_CUT=3,MK_FAR=60,MK_SAME=1.5;   // MK_FAR — сторону, чей габарит дальше от черты, на поверхность не кладём; MK_SAME — концы ближе — одна точка
+const mkDist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);
+// стороны штриха: у линии из кликов — пары соседних точек (номер пары — номер стороны), у остальных штрих — один кусок
+function mkSides(s){const P=s.closed?[...s.pts,s.pts[0]]:s.pts;return s.k==='line'?P.slice(1).map((b,i)=>[P[i],b]):[P];}
+// ближайшие точки двух отрезков (a, b — начала в массивах пар A, B) → [расстояние, доля вдоль первого]
+function mkSegSeg(A,a,B,b){const d1=[0,1,2].map(k=>A[a+3+k]-A[a+k]),d2=[0,1,2].map(k=>B[b+3+k]-B[b+k]),r=[0,1,2].map(k=>A[a+k]-B[b+k]),D=(u,v)=>u[0]*v[0]+u[1]*v[1]+u[2]*v[2],cl=x=>Math.max(0,Math.min(1,x)),
+    l1=D(d1,d1),l2=D(d2,d2),f=D(d2,r),c=D(d1,r),e=D(d1,d2),den=l1*l2-e*e;
+  let s=l1?(l2?(den>1e-9?cl((e*f-c*l2)/den):0):cl(-c/l1)):0,t=l2?(e*s+f)/l2:0;if(t<0||t>1){t=cl(t);s=l1?cl((e*t-c)/l1):0;}
+  return [Math.hypot(...[0,1,2].map(k=>r[k]+d1[k]*s-d2[k]*t)),s];}
+// где черта X пересекает отрезки S: насколько это место далеко от середины черты (0…0,5); не пересекает — Infinity
+function mkCrossAt(X,S){const n=X.length/6;let best=Infinity;for(let i=0;i<n;i++)for(let j=0;j<S.length;j+=6){const [d,t]=mkSegSeg(X,i*6,S,j);if(d<=MK_CUT)best=Math.min(best,Math.abs((i+t)/n-.5));}return best;}
+// убрать сторону j линии → что осталось: замкнутая становится открытой («П»), разорванная посередине — две; из одной точки линии нет
+function mkDropSide(s,j){const P=s.pts,n=P.length,line=pts=>({k:'line',pts:pts.map(p=>p.slice())});
+  if(s.closed)return [line(P.slice(j+1).concat(P.slice(0,j+1)))];
+  if(mkClosed(P))return [line(P.slice(j+1).concat(P.slice(mkDist(P[0],P[n-1])<MK_SAME?1:0,j+1)))];
+  return [P.slice(0,j+1),P.slice(j+1)].filter(a=>a.length>1).map(line);}
+/* черта поперёк разметки → {at — какой штрих, ins — чем его заменить} или null (мимо). Убирается одно: то, что пересечено ближе к середине черты. У линии — сторона, штрих карандаша — целиком.
+   sym — черта по зеркальной (бледной) копии убирает то же у своей; marks — старые черты тоже цель (у оригинала швов нет, такая пометка ничего не значит), но только если линий под чертой нет */
+function mkCut(mk,x,drape,sym,marks){const X=drape(x.pts);if(!X.length)return null;
+  const lo=[0,1,2].map(k=>Math.min(...x.pts.map(p=>p[k]))-MK_FAR),hi=[0,1,2].map(k=>Math.max(...x.pts.map(p=>p[k]))+MK_FAR),near=q=>[0,1,2].every(k=>Math.min(...q.map(p=>p[k]))<=hi[k]&&Math.max(...q.map(p=>p[k]))>=lo[k]);
+  let best=null;mk.forEach((s,i)=>{const mark=s.k==='cross';if(mark&&!marks)return;mkSides(s).forEach((q,j)=>{const m=sym?mkMirror({k:s.k,pts:q}):null;
+    (m?[q,m.pts]:[q]).forEach(v=>{if(!near(v))return;const d=mkCrossAt(X,drape(v))+(mark?1:0);if(d<Infinity&&(!best||d<best.d))best={d,i,j};});});});
+  if(!best)return null;const s=mk[best.i];return {at:best.i,ins:s.k==='line'?mkDropSide(s,best.j):[]};}
+// «Точки»: новая копия линии с точкой i в p; у замкнутой повтором первой точки оба конца едут вместе
+function mkMovePoint(s,i,p){const o={k:s.k,pts:s.pts.map(q=>q.slice())},n=o.pts.length;if(s.closed)o.closed=true;
+  const both=!s.closed&&(i===0||i===n-1)&&n>2&&mkDist(s.pts[0],s.pts[n-1])<MK_SAME;o.pts[i]=p.slice();if(both){o.pts[0]=p.slice();o.pts[n-1]=p.slice();}return o;}
+// новая точка p на стороне j (между точками j и j+1)
+function mkAddPoint(s,j,p){const o={k:s.k,pts:s.pts.map(q=>q.slice())};if(s.closed)o.closed=true;o.pts.splice(j+1,0,p.slice());return o;}
+// расстояние от точки до отрезков (пары точек)
+function mkNearSeg(p,S){const A=[...p,...p];let d=Infinity;for(let j=0;j<S.length;j+=6)d=Math.min(d,mkSegSeg(S,j,A,0)[0]);return d;}
+/* горячие клавиши одним списком: из него и шпаргалка «⌨», и подсказка под холстом (строки с hint) */
+const MK_KEYS=[{t:'левая кнопка — рисовать',hint:true},{t:'правая — крутить',hint:true},{t:'Shift + правая — сдвиг (или Ctrl + правая)',hint:true},{t:'колесо — масштаб',hint:true},
+  {t:'Enter или двойной клик — закончить линию'},{t:'Esc — отменить текущую линию'},{t:'Ctrl+Z — убрать последнее (идёт линия — её последнюю точку)'},{t:'Ctrl+Y — вернуть'},
+  {t:'«Зачеркнуть» поперёк линии — убрать её сторону'},{t:'галочка «Точки»: тянуть кружок — двигать точку'},{t:'Alt + клик по стороне — новая точка (при «Точках»)'}];
+const mkHint=()=>'Разметка: '+MK_KEYS.filter(k=>k.hint).map(k=>k.t).join(', ');
