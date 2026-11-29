@@ -98,3 +98,51 @@ test('lpRegions: точки линии мимо модели — пропуск 
 test('lpRegions: детерминированно — тот же вход, тот же выход',()=>{ const S=[...cubeEdges(),{pts:[[30,30,100],[70,30,100],[70,70,100],[30,70,100]],closed:true},{pts:[[0,0,100],[100,100,100]]}];
   const a=L.lpRegions(CUBE,L.lpNetwork(S),nearCube),b=L.lpRegions(CUBE,L.lpNetwork(JSON.parse(JSON.stringify(S))),nearCube);
   assert.deepEqual(a.R,b.R); assert.deepEqual([...a.lab],[...b.lab]); assert.equal(a.merged,b.merged); });
+
+// --- Task 4: плоскости, узлы в 3D, симметрия → плиты {V,P} ---
+// ящик lo..hi, грани сеткой n×n (свои вершины у каждой грани), нормали наружу; f — сдвиг вершин (несимметричная модель)
+const boxMesh=(lo,hi,f=p=>p,n=10)=>{const V=[],F=[],d=[0,1,2].map(k=>hi[k]-lo[k]);
+  const faces=[[[lo[0],lo[1],hi[2]],[1,0,0],[0,1,0]],[[lo[0],lo[1],lo[2]],[0,1,0],[1,0,0]],[[hi[0],lo[1],lo[2]],[0,1,0],[0,0,1]],[[lo[0],lo[1],lo[2]],[0,0,1],[0,1,0]],[[lo[0],hi[1],lo[2]],[0,0,1],[1,0,0]],[[lo[0],lo[1],lo[2]],[1,0,0],[0,0,1]]];
+  faces.forEach(([o,u,v])=>{const b=V.length/3;for(let j=0;j<=n;j++)for(let i=0;i<=n;i++){const p=[0,1,2].map(k=>o[k]+(u[k]*i+v[k]*j)*d[k]/n);V.push(...f(p));}
+    const id=(i,j)=>b+j*(n+1)+i;for(let j=0;j<n;j++)for(let i=0;i<n;i++)F.push(id(i,j),id(i+1,j),id(i+1,j+1),id(i,j),id(i+1,j+1),id(i,j+1));});
+  return {V:new Float32Array(V),F:new Uint32Array(F)};};
+const boxEdges=(lo,hi,f=p=>p)=>{const c=[[lo[0],lo[1],lo[2]],[hi[0],lo[1],lo[2]],[hi[0],hi[1],lo[2]],[lo[0],hi[1],lo[2]],[lo[0],lo[1],hi[2]],[hi[0],lo[1],hi[2]],[hi[0],hi[1],hi[2]],[lo[0],hi[1],hi[2]]].map(f);
+  return [[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]].map(([a,b])=>({pts:[c[a],c[b]]}));};
+const plates=(M,S,near,o)=>{const n=L.lpNetwork(S);return {n,p:L.lpPlates(M,n,L.lpRegions(M,n,near),o)};};
+const CLO=[-50,0,0],CHI=[50,100,100],CUBEC=boxMesh(CLO,CHI),nearCubeC=nearOf(CUBEC),cubeEdgesC=()=>boxEdges(CLO,CHI);
+// пологая открытая пирамида: основание 100 × 100, вершина на 0,5 мм; у каждой грани свой бугорок (внутренние точки, до 0,3 мм) —
+// плоскости граней почти параллельны и не сходятся в вершине (Review Focus 3)
+const FLATPYR=(()=>{const V=[],F=[],n=10,A=[50,50,0.5],C=[[0,0,0],[100,0,0],[100,100,0],[0,100,0]];
+  C.forEach((P,f)=>{const Q=C[(f+1)%4],b=V.length/3,id=new Map();
+    for(let i=0;i<=n;i++)for(let j=0;i+j<=n;j++){const k=n-i-j,p=[0,1,2].map(c=>(P[c]*k+Q[c]*i+A[c]*j)/n);
+      if(i>0&&j>0&&k>0)p[2]+=0.3*(f%2?1:-1)*Math.sin(Math.PI*i/n)*Math.sin(Math.PI*j/(n-i||1))*(i/n);id.set(i+','+j,V.length/3);V.push(...p);}
+    for(let i=0;i<n;i++)for(let j=0;i+j<n;j++){F.push(id.get(i+','+j),id.get((i+1)+','+j),id.get(i+','+(j+1)));
+      if(i+j+2<=n)F.push(id.get((i+1)+','+j),id.get((i+1)+','+(j+1)),id.get(i+','+(j+1)));}});
+  return {V:new Float32Array(V),F:new Uint32Array(F)};})();
+const nearPyr=nearOf(FLATPYR),pyrEdges=()=>{const A=[50,50,0.5],C=[[0,0,0],[100,0,0],[100,100,0],[0,100,0]];return [...C.map((p,i)=>({pts:[p,C[(i+1)%4]]})),...C.map(p=>({pts:[p,A]}))];};
+test('lpPlates: куб по рёбрам — 6 плит, углы в углах куба (≤ 0,5 мм), dev ≈ 0',()=>{ const {p}=plates(CUBE,cubeEdges(),nearCube);
+  assert.equal(p.P.length,6); assert.equal(p.V.length,8); p.P.forEach(x=>assert.equal(x.length,4)); assert.ok(p.edgeOff<=0.5); assert.ok(Math.max(...p.dev)<0.01);
+  assert.equal(p.plane.length,6); assert.equal(p.stat.fly,0); assert.equal(p.stat.bridges,0); });
+test('lpPlates: кусок через x = 0 без линии по середине — одна симметричная плита (Г8)',()=>{ const {p}=plates(CUBEC,cubeEdgesC(),nearCubeC);
+  assert.equal(p.P.length,6); assert.ok(L.lpSym(p.V,p.P)); assert.equal(p.plane.filter(q=>Math.abs(q.n[0])<1e-12).length,4); });
+test('lpPlates: модель чуть несимметрична (бок на 0,5 мм, верх с наклоном по x) — итог всё равно строго симметричен',()=>{
+  const f=p=>[p[0]<0?p[0]*1.01:p[0],p[1],p[2]+(p[2]>=100?0.002*p[0]:0)],M=boxMesh(CLO,CHI,f),{p}=plates(M,boxEdges(CLO,CHI,f),nearOf(M));
+  assert.equal(p.P.length,6); assert.ok(L.lpSym(p.V,p.P)); assert.ok(p.V.every(v=>Math.abs(Math.abs(v[0])-50.25)<0.01)); });
+test('lpPlates: 4 почти параллельные плоскости в узле — узел не дальше 10 мм, stat.fly учтён',()=>{ const {p}=plates(FLATPYR,pyrEdges(),nearPyr);
+  assert.equal(p.P.length,4); assert.ok(p.edgeOff<=10,'edgeOff '+p.edgeOff); assert.ok(p.stat.fly>=1,'fly '+p.stat.fly); });
+test('lpPlates: угол ломаной на линии между двумя плитами — на линии пересечения их плоскостей',()=>{
+  const S=cubeEdges();S[4]={pts:[[0,0,100],[50,0,101],[100,0,100]]};const {n,p}=plates(CUBE,S,nearCube);
+  assert.equal(p.P.length,6); assert.ok(p.V.some(v=>Math.hypot(v[0]-50,v[1],v[2]-100)<1e-6)); assert.ok(Math.abs(p.edgeOff-1)<1e-6,'edgeOff '+p.edgeOff); });
+test('lpPlates: островок — своя плита, внешняя с вырезом-мостиком (одна плита, без отверстия)',()=>{
+  const {n,p}=plates(CUBE,[...cubeEdges(),{pts:[[30,30,100],[70,30,100],[70,70,100],[30,70,100]],closed:true}],nearCube);
+  assert.equal(p.P.length,7); assert.equal(p.stat.bridges,1); const k=p.P.find(x=>x.length===10); assert.ok(k,'плита с мостиком 4+1+4+1');
+  assert.equal(new Set(k).size,8); assert.equal(p.stat.fly,0); assert.ok(p.P.some(x=>x.length===4&&x.every(i=>Math.abs(p.V[i][2]-100)<1e-6&&p.V[i][0]>=30-1e-6&&p.V[i][0]<=70+1e-6))); });
+test('lpPlates: детерминированно — тот же вход, тот же выход',()=>{ const a=plates(CUBEC,cubeEdgesC(),nearCubeC).p,b=plates(CUBEC,JSON.parse(JSON.stringify(cubeEdgesC())),nearCubeC).p;
+  assert.deepEqual(a,b); });
+test('lpSym: зеркальная пара и симметричная плита — да; сдвиг на 0,1 мм — нет',()=>{
+  const V=[[10,0,0],[20,0,0],[20,10,0],[-10,0,0],[-20,0,0],[-20,10,0],[-5,0,5],[5,0,5],[0,9,5]],P=[[0,1,2],[3,5,4],[6,7,8]];
+  assert.ok(L.lpSym(V,P)); const W=V.map(v=>v.slice());W[2][1]+=0.1; assert.ok(!L.lpSym(W,P)); });
+test('lpPlates: левый бок разбит иначе (линия только справа) — левый бок = зеркало правого, итог симметричен',()=>{
+  const {p}=plates(CUBEC,[...cubeEdgesC(),{pts:[[50,0,0],[50,100,100]]}],nearCubeC);
+  assert.equal(p.P.length,8); assert.ok(L.lpSym(p.V,p.P)); assert.equal(p.stat.left,1); assert.equal(p.mir.filter(Boolean).length,2);
+  assert.ok(p.P.every(x=>x.length>=3)); });
