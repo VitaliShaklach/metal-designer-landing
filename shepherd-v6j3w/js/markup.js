@@ -37,6 +37,24 @@ function mkDP(l,eps){if(l.length<3)return l;const keep=new Uint8Array(l.length);
   return l.filter((_,i)=>keep[i]);}
 // штрих карандаша из точек руки: сгладить → магнит по каждой точке → замкнутость
 function mkPen(raw,seg,magnet){const closed=mkClosed(raw),p=mkSmooth(raw).map(q=>mkSnap(q,seg,magnet)),o={k:'pen',pts:p};if(closed)o.closed=true;return o;}
+/* #192 «Магнит» к своей разметке: p — точка под курсором, T — цели [{pts — углы, segs — отрезки линии по поверхности (пары точек)}], r — радиус, мм (MK_PX px на экране),
+   seam — отрезки шва кальки (mkSnap, свои MK_SNAP мм). view — направление взгляда в p: расстояние тогда — поперёк взгляда, как на экране (на склоне 7 px — это и 20 мм в глубину);
+   цель берётся, только если seen(точка) — видна, а не с обратной стороны (тонкое ухо). Главнее угол, потом линия, потом шов → {p, kind:'point'|'line'|'seam'} | null */
+const MK_PX=10;
+function mkSnapAt(p,T,r,seam,view,seen){const [x,y,z]=p,[vx,vy,vz]=view||[0,0,0],r2=r*r;let best=null,bd=r2;
+  // q — кандидат: ближе лучшего на экране и виден
+  const take=(qx,qy,qz)=>{const dx=qx-x,dy=qy-y,dz=qz-z,w=dx*vx+dy*vy+dz*vz,d=dx*dx+dy*dy+dz*dz-w*w;if(d>bd)return;if(seen&&!seen([qx,qy,qz]))return;bd=d;best=[qx,qy,qz];};
+  for(const t of T)for(const q of t.pts)take(q[0],q[1],q[2]);
+  if(best)return {p:best,kind:'point'};
+  for(const t of T)for(const S of t.segs)for(let i=0;i<S.length;i+=6){const ux=S[i+3]-S[i],uy=S[i+4]-S[i+1],uz=S[i+5]-S[i+2],ax=S[i]-x,ay=S[i+1]-y,az=S[i+2]-z,
+    au=ax*vx+ay*vy+az*vz,uu=ux*vx+uy*vy+uz*vz,l2=ux*ux+uy*uy+uz*uz-uu*uu,k=l2>1e-12?Math.max(0,Math.min(1,-(ax*ux+ay*uy+az*uz-au*uu)/l2)):0;
+    take(S[i]+ux*k,S[i+1]+uy*k,S[i+2]+uz*k);}
+  if(best)return {p:best,kind:'line'};
+  if(!seam)return null;const s=mkSnap(p,seam);return s===p?null:{p:s,kind:'seam'};}
+// отрезки штриха на фигуре подняты над поверхностью на TL_LIFT по нормали (S.nrm) — для магнита обратно на поверхность
+function mkUnlift(S){return S.nrm?Float32Array.from(S,(v,i)=>v-S.nrm[i]*TL_LIFT):S;}
+// концы штриха пера — в цель «Магнита» по точкам руки: end(p) → точка | null; замкнутый штрих концов не имеет
+function mkEnds(s,raw,end){if(s.closed||!end)return s;const a=end(raw[0]),b=end(raw[raw.length-1]);if(a)s.pts[0]=a;if(b)s.pts[s.pts.length-1]=b;return s;}
 // штрихи → отрезки на поверхности фигуры: прямая между точками штриха — по поверхности (через 2 мм на ближайшую грань, подъём 0,6 мм), как линии кальки
 function mkDrape(list,V,P,FT){if(!list.length)return new Float32Array(0);const pts=[],S=[];list.forEach(s=>{S.push(pts.length/3);const q=s.closed?[...s.pts,s.pts[0]]:s.pts;(q.length===1?[q[0],q[0]]:q).forEach(p=>pts.push(...p));});S.push(pts.length/3);
   const ID=p=>p;ID.inv=p=>p;return tlinesOnFigure({n:list.length,S:Uint32Array.from(S),P:Float32Array.from(pts)},ID,V,P,40,FT);}

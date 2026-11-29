@@ -68,6 +68,11 @@ function owFreeEnds(mk,eps=6){const L=mk.filter(s=>(s.k==='line'||s.k==='pen')&&
       if((cx1-cx0+1)*(cy1-cy0+1)*(cz1-cz0+1)>ne){for(let k=0;k<ne;k++)test(k,ia,ib,i,a0,a1);continue;}   // длинный отрезок через много клеток — проще все концы
       for(let x=cx0;x<=cx1;x++)for(let y=cy0;y<=cy1;y++)for(let z=cz0;z<=cz1;z++){const B=H.get(key(x,y,z));if(B)for(let q=0;q<B.length;q++)test(B[q],ia,ib,i,a0,a1);}}}
   const out=[];for(let k=0;k<ne;k++)if(!on[k]){const o=EP[k]*3;out.push([X[o],X[o+1],X[o+2]]);}return out;}
+/* #192 из свободных концов ends убрать те, что лежат на нарисованной линии: owFreeEnds меряет по хордам между точками клика, а «Магнит» сажает конец на линию по поверхности,
+   и у длинной стороны хорда уходит под модель дальше eps. drapes[i] — отрезки штриха mk[i] на поверхности (owDrape) или null; свой штрих конца не снимает */
+function owOffDrawn(ends,mk,drapes,eps=6){const same=(a,b)=>a[0]===b[0]&&a[1]===b[1]&&a[2]===b[2];
+  return ends.filter(p=>!mk.some((s,i)=>{const S=drapes[i];if(!S||s.k==='cross'||same(s.pts[0],p)||same(s.pts[s.pts.length-1],p))return false;
+    return mkSnapAt(p,[{pts:[],segs:[S]}],eps)!==null;}));}
 /* ближайшая точка модели к p в радиусе r мм — по той же сетке клеток, что луч (owGrid), ближайшая точка треугольника — tlClosest (tlines.js).
    → {p:[x,y,z], n — нормаль грани (по обходу треугольника: у модели Meshy наружу — она замкнута, обход согласован), d — расстояние, tri} или null */
 function owNear(G,p,r){const {V,F,min,n,cs,start,list,stamp}=G,lo=[0,0,0],hi=[0,0,0];
@@ -92,7 +97,7 @@ function owDrape(G,list){const seg=[],nrm=[];
   const out=new Float32Array(seg);out.nrm=new Float32Array(nrm);return out;}
 /* путь пера на оригинале: точки руки (owPick, уже на модели) → куски по скачкам (owSplit) → каждый кусок из ≥ 3 точек — mkPen (сглаживание, магнит к seg, замкнутость),
    сглаженные точки — обратно на поверхность (хорды сглаживания срезают выпуклость). → штрихи {k:'pen', pts, closed?} */
-function owStrokes(raw,G,seg,magnet){return owSplit(raw).filter(q=>q.length>=3).map(q=>{const s=mkPen(q,seg,magnet);s.pts=s.pts.map(p=>{const h=owNear(G,p,20);return h?h.p:p;});return s;});}
+function owStrokes(raw,G,seg,magnet,end){return owSplit(raw).filter(q=>q.length>=3).map(q=>{const s=mkPen(q,seg,magnet);s.pts=s.pts.map(p=>{const h=owNear(G,p,20);return h?h.p:p;});return mkEnds(s,q,end);});}   // end (#192) — концы в свою разметку, уже после посадки на модель: угол — ровно
 /* ---------- #177 калька «Текстура»: облако швов для магнита ----------
    Швы сваренной модели Meshy на текстуре — светлые (белые на сером). Облако — точки поверхности (кадр фигуры, мм) под светлыми пикселями: каждый треугольник обходится в uv,
    для каждого пикселя внутри (центр пикселя, край — внутри) со светлотой max(r,g,b) ≥ thr — точка по барицентрическим. Линии из картинки не вытаскиваем — только точки для магнита.
