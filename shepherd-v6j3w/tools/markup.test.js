@@ -97,3 +97,22 @@ test('mkCut: старая черта — цель только при marks, и 
   assert.strictEqual(run('mkCut(MK1,Y,flat,false,true).at'),1);c.X={k:'cross',pts:[[40,0,0],[60,0,0]]};assert.strictEqual(run('mkCut([MK1[0]],X,flat,false,false)'),null);});
 test('mkHint и MK_KEYS: подсказка собрана из того же списка и называет «Shift + правая — сдвиг»',()=>{const h=run('mkHint()');assert.ok(h.includes('Shift + правая — сдвиг'),h);
   J(run('MK_KEYS')).filter(k=>k.hint).forEach(k=>assert.ok(h.includes(k.t)));});
+// #192 «Магнит» к своей разметке: цели {pts — углы, segs — отрезки линии по поверхности}, r — радиус в мм (10 px под курсором)
+const aim=(p,r,seam)=>{c.AP=p;c.AR=r;c.AS=seam||null;const a=run('mkSnapAt(AP,AT,AR,AS)');return a&&{kind:a.kind,p:J(a.p).map(x=>+x.toFixed(4))};};
+const targets=()=>run('AT=[{pts:[[0,0,0],[100,0,0]],segs:[new Float32Array([0,0,0, 100,0,0])]}]');
+test('mkSnapAt: рядом с концом своей линии — ровно в него, даже если до самой линии ближе',()=>{targets();assert.deepStrictEqual(aim([93,1,0],10),{kind:'point',p:[100,0,0]});});
+test('mkSnapAt: рядом со стороной — ближайшее место линии; дальше радиуса — null',()=>{targets();assert.deepStrictEqual(aim([40,6,0],10),{kind:'line',p:[40,0,0]});assert.strictEqual(aim([40,12,0],10),null);});
+test('mkSnapAt: угол, потом сторона, потом шов',()=>{targets();c.SM=new Float32Array([40,5,0,40,5,0, 96,3,0,96,3,0, 40,30,0,40,30,0]);
+  assert.strictEqual(aim([96,3,0],10,c.SM).kind,'point');assert.strictEqual(aim([40,5,0],10,c.SM).kind,'line');assert.deepStrictEqual(aim([40,28,0],10,c.SM),{kind:'seam',p:[40,30,0]});});
+test('mkSnapAt: из двух углов — ближний; своей разметки нет и шва нет — null',()=>{targets();run('AT.push({pts:[[100,4,0]],segs:[]})');assert.deepStrictEqual(aim([100,3,0],10).p,[100,4,0]);run('AT=[]');assert.strictEqual(aim([1,1,1],10),null);});
+test('mkUnlift: отрезки, поднятые над поверхностью на TL_LIFT, — обратно на поверхность',()=>{run('LF=new Float32Array([0,0,.6, 10,0,.6]);LF.nrm=new Float32Array([0,0,1, 0,0,1])');J(run('Array.from(mkUnlift(LF))')).forEach((x,i)=>assert.ok(Math.abs(x-[0,0,0,10,0,0][i])<1e-5,i+': '+x));});
+test('mkEnds: концы штриха пера встают в цель по точке руки; замкнутый — не трогаем',()=>{c.RW=[[1,1,0],[50,1,0],[99,1,0]];run('AT=[{pts:[[0,0,0],[100,0,0]],segs:[]}];end=p=>{const a=mkSnapAt(p,AT,5);return a&&a.p;}');
+  assert.deepStrictEqual(J(run("mkEnds({k:'pen',pts:[[2,2,0],[50,2,0],[98,2,0]]},RW,end)")).pts,[[0,0,0],[50,2,0],[100,0,0]]);
+  assert.deepStrictEqual(J(run("mkEnds({k:'pen',pts:[[2,2,0],[50,2,0],[98,2,0]],closed:true},RW,end)")).pts,[[2,2,0],[50,2,0],[98,2,0]]);});
+// радиус — на экране: на склоне 8 мм поперёк взгляда и 22 мм в глубину — всё ещё «рядом»; невидимую (за фигурой) так далеко не берём
+test('mkSnapAt: view — расстояние поперёк взгляда; цель — только видимая',()=>{targets();c.V=[0,0,-1];
+  const go=seen=>{c.SEEN=seen;const a=run('mkSnapAt([92,0,22],AT,10,null,V,SEEN)');return a&&J(a);};
+  assert.deepStrictEqual(go(()=>true),{p:[100,0,0],kind:'point'});assert.strictEqual(go(()=>false),null);
+  assert.strictEqual(run('mkSnapAt([92,0,22],AT,10)'),null,'без view — по прямой');
+  assert.deepStrictEqual(J(run('mkSnapAt([40,6,22],AT,10,null,V,()=>true)')),{p:[40,0,0],kind:'line'});
+  assert.strictEqual(run('mkSnapAt([93,1,0],AT,10,null,V,()=>false)'),null,'невидимую не берём и вплотную');});

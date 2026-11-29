@@ -188,7 +188,8 @@ function owMkDrop(){const m=OW.mk3;if(!m)return;OW.mk3=null;if(typeof root!=='un
 // разметка на сцену: свои штрихи, зеркальные (симметрия), свободные концы, точки текущей линии; пересборка — когда поменялась разметка или симметрия
 function owMk3D(){if(!ok||!OW.on||!OW.G)return;if(!ST.edit){owMkDrop();OW.free=[];return;}mkSync();const key=MK.key+'|'+MK.ver+'|'+ST.sym;if(OW.mk3&&OW.mk3.key===key)return;owMkDrop();
   const own=ST.mk.concat(ST.mkCur?[ST.mkCur]:[]),done=ST.sym?ST.mk.concat(ST.mk.map(mkMirror).filter(Boolean)):ST.mk,g=new THREE.Group();
-  OW.free=owFreeEnds(done);   // текущая (ещё не законченная) линия концов не даёт
+  const drawn=ST.mk.map(s=>owDrapeOf(s,false)).concat(ST.sym?ST.mk.filter(s=>mkMirror(s)).map(s=>owDrapeOf(s,true)):[]);   // в порядке done
+  OW.free=owOffDrawn(owFreeEnds(done),done,drawn);   // текущая (ещё не законченная) линия концов не даёт
   const add=o=>{o.renderOrder=3;g.add(o);},
     lines=(S,c,w)=>{if(S.length)add(rbMesh(S,rbTlMat(c,w)));},   // #181: лентой w px — подтяжка, отсечение по nrm и глубина как у кальки
     dots=(pts,c,size)=>{const P=[],N=[];pts.forEach(p=>{const h=owNear(OW.G,p,8);if(!h)return;P.push(...h.p.map((x,k)=>x+h.n[k]*TL_LIFT));N.push(...h.n);});if(!P.length)return;
@@ -196,11 +197,11 @@ function owMk3D(){if(!ok||!OW.on||!OW.G)return;if(!ST.edit){owMkDrop();OW.free=[
   lines(owCat(own.map(s=>owDrapeOf(s,false))),OW_PEN,MK_W);if(ST.sym)lines(owCat(own.map(s=>owDrapeOf(s,true))),OW_PEN_MIR,MK_W_MIR);
   dots(OW.free,OW_FREE,10);if(ST.mkCur)dots(ST.mkCur.pts,OW_PEN,6);
   root.add(g);OW.mk3={g,key};}
-// магнит пера и линии: к своим штрихам (и их зеркалу при симметрии) — отрезки парами точек, как линии кальки для mkSnap; выключен — null
+// магнит точек пера по пути: к своим штрихам (и их зеркалу при симметрии) — отрезки парами точек, как линии кальки для mkSnap; выключен — null.
+// Клики «Линии», «Точки» и концы пера — mkAim в ui.js (#192): конец без цели остаётся, где была рука
 // #177: калька «Текстура» на модели — ещё и к шву (облако швов, его сетка не пересобирается: owSnapJoin)
-// skip (#191) — номер штриха, чью точку тянут: сам к себе он не липнет
-function owSnapSeg(skip=-1){if(!ST.magnet)return null;mkSync();const sm=owSeamOn()&&OW.seam,k=MK.key+'|'+MK.ver+'|'+ST.sym+'|'+(sm?1:0)+'|'+skip;if(OW.snapK===k)return OW.snap;
-  const L=ST.mk.concat(ST.mkCur?[ST.mkCur]:[]).filter((s,i)=>i!==skip&&s.k!=='cross'),all=ST.sym?L.concat(L.map(mkMirror).filter(Boolean)):L,a=[];
+function owSnapSeg(){if(!ST.magnet)return null;mkSync();const sm=owSeamOn()&&OW.seam,k=MK.key+'|'+MK.ver+'|'+ST.sym+'|'+(sm?1:0);if(OW.snapK===k)return OW.snap;
+  const L=ST.mk.concat(ST.mkCur?[ST.mkCur]:[]).filter(s=>s.k!=='cross'),all=ST.sym?L.concat(L.map(mkMirror).filter(Boolean)):L,a=[];
   all.forEach(s=>{const P=s.closed?[...s.pts,s.pts[0]]:s.pts;if(P.length===1)a.push(...P[0],...P[0]);for(let i=0;i+1<P.length;i++)a.push(...P[i],...P[i+1]);});
   OW.snapK=k;return OW.snap=sm?owSnapJoin(OW.seam.seg,new Float32Array(a)):a.length?new Float32Array(a):null;}
 // точка под курсором → [x,y,z] | null; точка (после магнита) → на поверхность модели

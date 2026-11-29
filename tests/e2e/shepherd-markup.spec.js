@@ -352,3 +352,168 @@ test('«Точки»: Ctrl+Z, пока тянут кружок, ничего н�
   expect(same(c1.t, c0.t), 'цель на месте').toBeLessThan(1);
   expect(errs).toEqual([]);
 });
+
+/* ---------- #192 «Магнит» к своей разметке и камера без доворота ---------- */
+// курсор в точку p со сдвигом d (px)
+async function at(page, p, d = [0, 0], doClick = true) {
+  const [[x, y]] = await project(page, [p]);
+  await page.mouse.move(x + d[0], y + d[1], {steps: 2});
+  await page.waitForTimeout(60);
+  if (doClick) { await page.mouse.click(x + d[0], y + d[1]); await page.waitForTimeout(60); }
+}
+const aimKind = page => page.evaluate(() => $('mkAim').hidden ? '' : $('mkAim').dataset.kind);
+// расстояние от точки до штриха i, как он нарисован на модели
+const toDrawn = (page, i, p) => page.evaluate(([i, p]) => mkNearSeg(p, mkUnlift(owDrapeOf(ST.mk[i], false))), [i, p]);
+
+test('«Магнит»: в 7 px от угла — ровно в угол, от стороны — на линию (и крупно); метка до клика; свободных концов 0; выключен — как кликнули', async ({page}) => {
+  test.slow();
+  const errs = await open(page);
+  const a = await rect(page);
+  await set(page, 'cMagnet', true);
+  const side = await mid(page, a[1], a[2]);
+  await at(page, a[0], [-6, -4], false);
+  expect(await aimKind(page), 'у угла — квадратик').toBe('point');
+  await at(page, side, [7, 0], false);
+  expect(await aimKind(page), 'у стороны — кружок').toBe('line');
+  // вторая линия: «довёл чуть мимо» до стороны первой и до угла
+  await at(page, side, [7, 0]);
+  await at(page, (await onFront(page, [[70, 540]]))[0]);
+  await page.keyboard.press('Enter');
+  await at(page, (await onFront(page, [[70, 540]]))[0], [5, 5]);
+  await at(page, a[2], [6, 4]);
+  await page.keyboard.press('Enter');
+  let m = await mk(page);
+  expect(m.length).toBe(3);
+  expect(await toDrawn(page, 0, m[1].pts[0]), 'начало — на стороне').toBeLessThanOrEqual(.5);
+  expect(same(m[2].pts[0], m[1].pts[1]), 'в конец второй линии').toBe(0);
+  expect(same(m[2].pts[1], a[2]), 'в угол прямоугольника').toBe(0);
+  expect(await page.evaluate(() => OW.free.length), 'красных концов нет').toBe(0);
+  // крупно: те же 7 px — это уже доли мм
+  await page.evaluate(() => { camO.zoom = 5; camO.updateProjectionMatrix(); req3D(); });
+  await page.waitForTimeout(150);
+  const top = await mid(page, a[0], a[1]);
+  const seen = await page.evaluate(p => { const [x, y] = mkScr(p), r = renderer.domElement.getBoundingClientRect(); return x > r.left + 20 && x < r.right - 20 && y > r.top + 20 && y < r.bottom - 20; }, top);
+  expect(seen, 'сторона на экране при увеличении').toBe(true);
+  await at(page, top, [0, -7]);
+  expect(await page.evaluate(() => ST.mkCur && ST.mkCur.pts.length)).toBe(1);
+  expect(await toDrawn(page, 0, await page.evaluate(() => ST.mkCur.pts[0]))).toBeLessThanOrEqual(.5);
+  await page.keyboard.press('Escape');
+  // двойной клик после короткой стороны: второй клик не прилипает к прежней точке «шпорой»
+  await page.evaluate(() => { camO.zoom = 1; camO.updateProjectionMatrix(); req3D(); });
+  await page.waitForTimeout(600);
+  const [s0] = await onFront(page, [[-90, 600]]), [[qx, qy]] = await project(page, [s0]);
+  await page.mouse.click(qx, qy);
+  await page.waitForTimeout(600);
+  await page.mouse.dblclick(qx + 8, qy);
+  await page.waitForTimeout(150);
+  expect((await mk(page)).at(-1).pts.length, 'две точки, без «шпоры»').toBeLessThanOrEqual(2);
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => { camO.zoom = 5; camO.updateProjectionMatrix(); req3D(); });
+  await page.waitForTimeout(150);
+  // «Магнит» выключен
+  await set(page, 'cMagnet', false);
+  await at(page, top, [0, -7]);
+  expect(await aimKind(page)).toBe('');
+  expect(await toDrawn(page, 0, await page.evaluate(() => ST.mkCur.pts[0]))).toBeGreaterThan(1);
+  expect(errs).toEqual([]);
+});
+
+test('«Магнит»: перетаскивание «Точками» и конец «Карандаша» прилипают к углу', async ({page}) => {
+  test.slow();
+  const errs = await open(page);
+  const a = await rect(page), b = await rect(page, [[-45, 540], [45, 540], [45, 500], [-45, 500]]);
+  await set(page, 'cMagnet', true);
+  await page.click('#mk_pen');
+  const [A, B] = await project(page, [a[3], b[0]]);
+  await page.mouse.move(A[0] - 6, A[1] + 4);
+  await page.mouse.down();
+  await page.mouse.move(B[0] - 6, B[1] - 4, {steps: 20});
+  await page.mouse.up();
+  await page.waitForTimeout(100);
+  let m = await mk(page);
+  expect(m[2].k).toBe('pen');
+  expect(same(m[2].pts[0], a[3]), 'начало штриха — в угол').toBeLessThan(.02);
+  expect(same(m[2].pts.at(-1), b[0]), 'конец штриха — в угол').toBeLessThan(.02);
+  await page.click('#mk_pen');   // инструмент выключен
+  await set(page, 'cPoints', true);
+  const [[x, y]] = await project(page, [b[1]]), [[u, v]] = await project(page, [a[2]]);
+  await page.mouse.move(x, y, {steps: 3});
+  await page.waitForTimeout(80);
+  await page.mouse.down();
+  await page.mouse.move(u + 5, v + 5, {steps: 8});
+  await page.waitForTimeout(150);
+  expect(await aimKind(page), 'метка во время перетаскивания').toBe('point');
+  await page.mouse.up();
+  await page.waitForTimeout(100);
+  m = await mk(page);
+  expect(same(m[1].pts[1], a[2])).toBeLessThan(.02);
+  // открытую линию замыкаем на саму себя: конец — в её же начало
+  await set(page, 'cPoints', false);
+  await page.click('#mk_line');
+  const P = await onFront(page, [[60, 640], [100, 640], [100, 590]]);
+  for (const p of P) await click(page, p);
+  await page.keyboard.press('Enter');
+  await page.click('#mk_line');
+  await set(page, 'cPoints', true);
+  const [[sx, sy], [ex, ey]] = await project(page, [P[0], P[2]]);
+  await page.mouse.move(ex, ey, {steps: 3});
+  await page.waitForTimeout(80);
+  await page.mouse.down();
+  await page.mouse.move(sx - 5, sy + 4, {steps: 8});
+  await page.mouse.up();
+  await page.waitForTimeout(100);
+  m = await mk(page);
+  expect(same(m.at(-1).pts[2], m.at(-1).pts[0]), 'замкнута на себя').toBe(0);
+  expect(errs).toEqual([]);
+});
+
+test('обычная фигура: «Магнит» — в конец своей линии ровно', async ({page}) => {
+  test.slow();
+  const errs = await open(page, 'shepherd6');
+  const F = await faces(page);
+  await page.click('#mk_line');
+  for (const p of F.line) await click(page, p);
+  await page.keyboard.press('Enter');
+  const [a] = await mk(page);
+  await set(page, 'cMagnet', true);
+  await at(page, a.pts[1], [5, -4]);
+  expect(await page.evaluate(() => ST.mkCur.pts[0])).toEqual(await page.evaluate(() => ST.mk[0].pts[1]));
+  expect(errs).toEqual([]);
+});
+
+// поворот или сдвиг правой кнопкой: камера сразу после отпускания и через несколько кадров
+async function release(page, shift) {
+  const bb = await (await page.$('#stage canvas')).boundingBox(), x = bb.x + 60, y = bb.y + bb.height / 2;
+  if (shift) await page.keyboard.down('Shift');
+  await page.mouse.move(x, y);
+  await page.mouse.down({button: 'right'});
+  await page.mouse.move(x + 90, y + 20, {steps: 8});
+  await page.mouse.up({button: 'right'});
+  if (shift) await page.keyboard.up('Shift');
+  return page.evaluate(async () => {
+    const get = () => [...curCam().position.toArray(), ...controls.target.toArray()], a = get();
+    for (let i = 0; i < 5; i++) await new Promise(r => requestAnimationFrame(r));
+    return {moved: Math.max(...get().map((v, i) => Math.abs(v - a[i]))), ortho: VIEW.ortho, damping: controls.enableDamping};
+  });
+}
+
+for (const f of ['shepherd7_orig', 'shepherd6']) {
+  test(`камера без доворота при «Править фигуру», без неё — с доворотом (${f})`, async ({page}) => {
+    test.slow();
+    const errs = await open(page, f);
+    if (f === 'shepherd7_orig') {
+      const pan = await release(page, false);   // правая без инструмента — сдвиг
+      expect(pan.ortho, '«Спереди» после сдвига — орто остаётся').toBe(true);
+      expect(pan.moved).toBeLessThan(1e-6);
+    }
+    await page.click('#mk_line');
+    const turn = await release(page, false);   // с инструментом правая крутит
+    expect(turn.damping).toBe(false);
+    expect(turn.moved).toBeLessThan(1e-6);
+    await set(page, 'cEdit', false);
+    const free = await release(page, false);
+    expect(free.damping).toBe(true);
+    expect(free.moved, 'доворот как раньше').toBeGreaterThan(.01);
+    expect(errs).toEqual([]);
+  });
+}
