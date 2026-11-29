@@ -327,7 +327,7 @@ function planeOf(M,tris){const V=M.V,F=M.F,S=[[0,0,0],[0,0,0],[0,0,0]],m=[0,0,0]
    1. Плоскость куска — МНК по его треугольникам (planeOf).
    2. Пары зеркала (Г3, Г8). Узлы — по net.N0 (узлы до lpDrape, симметричны по построению; o.N0 — то же) или по net.N: узел v и узел u,
       у которого |зеркало(v) − u| ≤ pair мм (1), жадно по расстоянию; оставшиеся — вторым проходом до pair2 мм (3, без «сам себе»); сам себе пара —
-      узел на оси (x = 0, stat.axis); пара, у которой оба узла в axis мм (1) от x = 0 (штрих и его зеркало у хребта), — один узел на оси.
+      узел на оси (x = 0, stat.axis); узлы у хребта (|x| ≤ pair2/2) ближе pair2 мм друг к другу — один узел на оси (п. 5).
       Куски — по треугольникам: зеркала центров треугольников куска r (до центра треугольника модели ≤ mirR мм, 15: модель Meshy несимметрична
       до 10–12 мм) — ≥ 50 % площади в куске s, и взаимно. Кусок сам себе пара или заходит за ось
       (через x = 0 без линии по середине) — одна симметричная плита (Г8).
@@ -352,7 +352,8 @@ function planeOf(M,tris){const V=M.V,F=M.F,S=[[0,0,0],[0,0,0],[0,0,0]],m=[0,0,0]
       src: кусок reg.R плиты, mir: плита — зеркало куска src, edgeOff: мм, макс. отход вершины от исходной точки линии, lineP: исходная точка линии
       каждой вершины (net.N; у левой вершины — зеркало точки правой, у точки на оси — точка на ребре), node: номер узла сети для каждой вершины V
       (точка на оси — ≥ N.length, зеркальная вершина — < 0), stat: {fly, bridges, axis, virt, asym, left, unpaired: узлов без пары,
-      unpairedR: кусков без пары, flat: мм, макс. отход вершины плиты от её плоскости, pinch, cross, weld, dropped}}. */
+      unpairedR: кусков без пары, flat: мм, макс. отход вершины плиты от её плоскости, asym: островков на оси (без мостика), lost: плит без положения
+      вершины (выброшены), pinch, cross, weld, dropped}}. */
 function lpPlates(M,net,reg,o={}){const fly=o.fly??10,ptol=o.pair??1,ptol2=o.pair2??3,atol=o.axis??1,w=o.w??1e-3,N=net.N,Q=o.N0||net.N0||N,R=reg.R,nR=R.length,MV=M.V,MF=M.F;
   const plane=R.map(r=>planeOf(M,r.tris));
   // узлы в контурах
@@ -394,7 +395,7 @@ function lpPlates(M,net,reg,o={}){const fly=o.fly??10,ptol=o.pair??1,ptol2=o.pai
   const aT=area.reduce((x,y)=>x+y,0),aM=area.reduce((x,y,ri)=>x+(mirA[ri]>=0.5*y?y:0),0),symMode=o.sym??(aT>0&&aM>=0.5*aT);
   const mirP=({n,d})=>({n:[-n[0],n[1],n[2]],d}),avgP=(a,b)=>{const n=[(a.n[0]+b.n[0])/2,(a.n[1]+b.n[1])/2,(a.n[2]+b.n[2])/2],l=Math.hypot(...n);return l>1e-9?{n:n.map(x=>x/l),d:(a.d+b.d)/2/l}:a;};
   const symP=q=>Math.abs(q.n[0])>0.7?{n:[Math.sign(q.n[0]),0,0],d:0}:avgP(q,mirP(q));
-  const stat={fly:0,bridges:0,axis:0,virt:0,asym:0,unpaired:U.filter(v=>!mate.has(v)).length,unpairedR:rmate.filter(x=>x<0).length,left:0,flat:0,pinch:0,cross:0};
+  const stat={fly:0,bridges:0,axis:0,virt:0,asym:0,lost:0,unpaired:U.filter(v=>!mate.has(v)).length,unpairedR:rmate.filter(x=>x<0).length,left:0,flat:0,pinch:0,cross:0};
   // точки пересечения оси ребром контура (узлы по разные стороны x = 0): одна на ребро — общая для обоих кусков у ребра; номера — после узлов сети
   const nN=N.length,XN=[],XQ=[],xk=new Map(),np=v=>v<nN?N[v]:XN[v-nN];
   const sgn=v=>{if(v>=nN)return 0;const x=Q[v][0];return Math.abs(x)<=atol?0:x>0?1:-1;};
@@ -449,7 +450,7 @@ function lpPlates(M,net,reg,o={}){const fly=o.fly??10,ptol=o.pair??1,ptol2=o.pai
   if(symMode)plOf.forEach((_,v)=>{if(pos.has(v))return;const p=pos.get(v<0?vsrc.get(v):mate.get(v));if(p)pos.set(v,[-p[0],p[1],p[2]]);});
   // вершины: узлы сети по номеру, точки на оси за ними, зеркальные вершины — в конце
   const used=[...plOf.keys()].filter(v=>pos.has(v)).sort((a,b)=>(a<0)-(b<0)||(a<0?b-a:a-b)),vi=new Map(used.map((v,i)=>[v,i])),V=used.map(v=>pos.get(v));
-  const keep=outS.filter(x=>x[0].every(v=>vi.has(v))),P=keep.map(x=>x[0].map(v=>vi.get(v)));stat.asym+=outS.length-keep.length;
+  const keep=outS.filter(x=>x[0].every(v=>vi.has(v))),P=keep.map(x=>x[0].map(v=>vi.get(v)));stat.lost=outS.length-keep.length;
   // отход формы от плиты (по треугольникам, по которым считана её плоскость), неплоскость, отход вершины от исходной точки линии
   const devOf=(ri,{n,d})=>{let m=0;for(const t of (symMode&&half[ri].length?half[ri]:R[ri].tris))for(let k=0;k<3;k++){const i=MF[t*3+k]*3;m=Math.max(m,Math.abs(n[0]*MV[i]+n[1]*MV[i+1]+n[2]*MV[i+2]-d));}return m;};
   const pl=keep.map(x=>x[3]),dev=keep.map(x=>devOf(x[1],x[2]?mirP(x[3]):x[3]));

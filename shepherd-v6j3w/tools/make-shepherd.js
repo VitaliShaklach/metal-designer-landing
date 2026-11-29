@@ -37,7 +37,7 @@ VARIANTS.shepherd6={src:'from-dev/art/tools/plates/out/plates_s6.json',plates:tr
 const LPD=path.join(__dirname,'lineplates');
 if(fs.existsSync(LPD))fs.readdirSync(LPD).filter(f=>/^shepherd7p\d+\.json$/.test(f)).sort().forEach(f=>{const id=f.slice(0,-5),J=JSON.parse(fs.readFileSync(path.join(LPD,f),'utf8'));
   VARIANTS[id]={src:`shepherd-v6j3w/tools/lineplates/${id}.json`,plates:true,clean:false,flat:0,nose:false,ticket:J.ticket||194,xf:`shepherd-v6j3w/tools/lineplates/${id}-xf.json`,
-    xfFrom:'кадр модели оригинала (ORIG.shepherd5, мм; линии разметки — в нём же)',head:'Плиты — по линиям обводки Виталия (сборщик `tools/line-plates.js`), без чистки.',post:'Плиты сборщика уже плоские: выравнивание в плоскость (`clean.js` solve, с симметрией) — в `tools/line-plates.js`.',about:J.about};});
+    xfFrom:'кадр модели оригинала (ORIG.shepherd5, мм; линии разметки — в нём же)',head:'Плиты — по линиям обводки Виталия (сборщик `tools/line-plates.js`), без чистки.',post:'Плиты сборщика уже плоские: выравнивание в плоскость (`lpLevel` в `tools/lp-core.js`, с симметрией) — в `tools/line-plates.js`.',about:J.about};});
 if(require.main===module&&args.some(a=>/^shepherd7p\d+$/.test(a)&&!VARIANTS[a]))throw new Error('нет плит '+args.find(a=>/^shepherd7p\d+$/.test(a))+' — сначала node shepherd-v6j3w/tools/line-plates.js <N> "<разметка.json>"');
 const ARG_ID=require.main===module&&args.find(a=>VARIANTS[a]||a==='all'),ARG_SRC=require.main===module&&args.find(a=>/\.obj$/i.test(a));
 let ID=ARG_ID&&ARG_ID!=='all'?ARG_ID:'shepherd',SRC=ARG_SRC||path.join(ROOT,VARIANTS[ID].src);

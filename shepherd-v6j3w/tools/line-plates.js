@@ -1,18 +1,19 @@
 /* ---------- сборщик плит по линиям обводки: CLI (#194, спека docs/superpowers/specs/2026-11-29-shepherd7-line-plates-design.md, план docs/superpowers/plans/2026-11-29-shepherd7-line-plates.md, задача 5) ----------
-   node shepherd-v6j3w/tools/line-plates.js <N> "<разметка.json>" [snap=6 ext=25 sliver=300 small=1500 simp=3 dup=4]
+   node shepherd-v6j3w/tools/line-plates.js <N> "<разметка.json>" [snap=6 ext=25 sliver=300 small=1500 simp=3 dup=4 ticket=194]
    Вход — файл разметки мастерской (линии Виталия на «Овчарка 7 — оригинал»); модель — ORIG.shepherd5 (js/orig-shepherd5.js, кадр фигуры, мм).
    штрихи (lpStrokes, зеркало) → дубли (lpMergeDup) → сеть (lpNetwork) → узлы на модель (lpDrape) → куски (lpRegions) → плиты (lpPlates) → выравнивание в плоскость
    → tools/lineplates/shepherd7p<N>.json → node tools/make-shepherd.js shepherd7p<N> → js/plates-shepherd7p<N>.js, tools/report-shepherd7p<N>.md, tools/img/shepherd7p<N>_*.png.
    Копия входа — tools/lineplates/marks/shepherd7p<N>.json. Детерминированно: тот же файл → те же файлы (байт в байт).
    Плита = ровно кусок между линиями: по кривизне сборщик не режет (Р1). Не тот файл (Review Focus 5) — понятная ошибка, выход с кодом 1. */
 const fs=require('fs'),path=require('path'),vm=require('vm'),cp=require('child_process'),L=require('./lp-core.js');
-const JS=path.join(__dirname,'..','js'),OUT=path.join(__dirname,'lineplates'),TICKET=194;
+const JS=path.join(__dirname,'..','js'),OUT=path.join(__dirname,'lineplates');
 const AV=process.argv.slice(2),POS=AV.filter(a=>!/^[a-z]+=/.test(a)),NA=Object.fromEntries(AV.filter(a=>/^[a-z]+=/.test(a)).map(a=>a.split('=')));
 const [NS,FILE]=POS,num=(k,d)=>{const v=NA[k]===undefined?d:+NA[k];if(!(v>0))fail(`${k}= — нужно число больше 0, а не «${NA[k]}»`);return v;};
 function fail(t){console.error('line-plates: '+t);process.exit(1);}
-if(!/^[1-9]\d*$/.test(NS||'')||!FILE)fail('node shepherd-v6j3w/tools/line-plates.js <N — номер круга> "<разметка.json>" [snap=6 ext=25 sliver=300 small=1500 simp=3 dup=4]');
+if(!/^[1-9]\d*$/.test(NS||'')||!FILE)fail('node shepherd-v6j3w/tools/line-plates.js <N — номер круга> "<разметка.json>" [snap=6 ext=25 sliver=300 small=1500 simp=3 dup=4 ticket=194]');
 // пороги спеки (Р2, Р5, Г1, Г6) — параметры с этими значениями по умолчанию; small — мелкая плита, мм² (для отчёта)
 const O={snap:num('snap',6),ext:num('ext',25),sliver:num('sliver',300),small:num('small',1500),simp:num('simp',3),dup:num('dup',4)};
+const TICKET=num('ticket',194);   // тикет круга (Г7: круги после первого — в своём тикете), пишется в плиты и в отчёт
 const ID='shepherd7p'+NS;
 // движок сайта — в vm (как make-shepherd.js): подписи фигур для ошибки, выравнивание в плоскость (tools/plates/clean.js); модель и поиск ближайшей точки (ow-core.js)
 const ctx={console,Math,TextDecoder,Buffer};ctx.window=ctx;vm.createContext(ctx);
@@ -43,13 +44,13 @@ const ec=new Map();E.P.forEach(Q=>Q.forEach((a,k)=>{const b=Q[(k+1)%Q.length],ke
 const e1=[...ec.values()].filter(c=>c===1).length,e3=[...ec.values()].filter(c=>c>2).length;
 const r2=x=>Math.round(x*100)/100,ms=Date.now()-t0;
 const stat={strokes:(j.mk||[]).filter(s=>s&&s.k!=='cross').length,cross:(j.mk||[]).filter(s=>s&&s.k==='cross').length,withMirror:S0.length,dup:D.merged,nodes:n.N.length,edges:n.E.length,
-  ext:n.ext.map(x=>({at:x.at.map(r2),len:r2(x.len)})),hang:n.hang.map(x=>({at:x.at.map(r2),gap:r2(x.gap)})),miss:dr.miss+reg.miss,regions:reg.R.length,sliver:reg.merged,inner:reg.inner,open:reg.open,
-  plates:E.P.length,small:W.pk.map(i=>p.src[i]).filter(r=>reg.R[r].area<O.small).length,weld:p.stat.weld+W.merged,fly:p.stat.fly,bridges:p.stat.bridges,axis:p.stat.axis,virt:p.stat.virt,asym:p.stat.asym,
-  dev:W.pk.map(i=>r2(p.dev[i])),flat0:r2(flat0),flat:r2(dev(E)),moved:r2(moved),edgeOff:r2(edgeOff),edgeOff3:off3,offMed:r2(qt(off,.5)),offP90:r2(qt(off,.9)),off0Med:r2(qt(off0,.5)),off0P90:r2(qt(off0,.9)),levelIt:lv.it,edgesOne:e1,edgesMany:e3,sym:L.lpSym(E.V,E.P,0.02),opts:O};
+  ext:n.ext.map(x=>({at:x.at.map(r2),len:r2(x.len)})),hang:n.hang.map(x=>({at:x.at.map(r2),gap:r2(x.gap)})),miss:dr.miss+reg.miss,regions:reg.R.length,glued:reg.merged,inner:reg.inner,open:reg.open,
+  plates:E.P.length,small:W.pk.map(i=>p.src[i]).filter(r=>reg.R[r].area<O.small).length,weld:p.stat.weld+W.merged,fly:p.stat.fly,bridges:p.stat.bridges,axis:p.stat.axis,virt:p.stat.virt,asym:p.stat.asym,lost:p.stat.lost,
+  dev:W.pk.map(i=>r2(p.dev[i])),flat0:r2(flat0),flat:r2(dev(E)),moved:r2(moved),edgeOff:r2(edgeOff),edgeOff3:off3,offMed:r2(qt(off,.5)),offP90:r2(qt(off,.9)),off0Med:r2(qt(off0,.5)),off0P90:r2(qt(off0,.9)),levelIt:lv.it,edgesOne:e1,edgesMany:e3,sym:L.lpSym(E.V,E.P),opts:O};
 const about=`плиты сборщика \`tools/line-plates.js ${NS}\` по линиям обводки Виталия (\`${path.basename(FILE)}\`: ${stat.strokes} линий) на модели Meshy 7.1 \`Meshy_AI_welded_adult_shepherd_final_20261122\` (158 336 треугольников, «Овчарка 7 — оригинал»), плита = кусок между линиями, высота 1000 мм, морда на +Z, симметричная`;
 const r4=x=>{const r=Math.sign(x)*Math.round(Math.abs(x)*1e4)/1e4;return Object.is(r,-0)?0:r;};   // по модулю: зеркальные точки остаются зеркальными
 fs.writeFileSync(path.join(OUT,ID+'.json'),JSON.stringify({V:E.V.map(v=>v.map(r4)),P:E.P,lab:[],L:[],eye:[],about,ticket:TICKET,marks:'shepherd-v6j3w/tools/lineplates/marks/'+ID+'.json',stat})+'\n');
 console.log(`${ID}: штрихов ${stat.strokes} (+ cross ${stat.cross} — пропущены), с зеркалом ${stat.withMirror}, слито дублей ${stat.dup}; узлов ${stat.nodes}, рёбер ${stat.edges}; продлено ${stat.ext.length}, висячих ${stat.hang.length}, не легло точек ${stat.miss}`);
-console.log(`${ID}: кусков ${stat.regions}, обрезков приклеено ${stat.sliver}, линий внутри куска ${stat.inner}; плит ${stat.plates} (мелких < ${O.small/100} см² — ${stat.small}), узлов «улетело» ${stat.fly}, мостиков ${stat.bridges}, на оси ${stat.axis}`);
+console.log(`${ID}: кусков ${stat.regions}, обрезков приклеено ${stat.glued}, линий внутри куска ${stat.inner}; плит ${stat.plates} (мелких < ${O.small/100} см² — ${stat.small}), узлов «улетело» ${stat.fly}, мостиков ${stat.bridges}, на оси ${stat.axis}`);
 console.log(`${ID}: неплоскость ${stat.flat0} → ${stat.flat} мм (сдвиг до ${stat.moved} мм), край от линии макс. ${stat.edgeOff} мм, медиана ${stat.offMed}, p90 ${stat.offP90} (до выравнивания ${stat.off0Med} / ${stat.off0P90}; > 3 мм — ${off3} из ${off.length}), шагов выравнивания ${lv.it}, рёбер у одной плиты ${e1}, у трёх и больше ${e3}, симметрия ${stat.sym?'да':'НЕТ'}; ${(ms/1000).toFixed(1)} с`);
 cp.execFileSync(process.execPath,[path.join(__dirname,'make-shepherd.js'),ID],{stdio:'inherit'});
