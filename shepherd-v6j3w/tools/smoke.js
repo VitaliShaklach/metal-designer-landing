@@ -4,6 +4,7 @@ vm.runInContext(['mesh','edit','models-poly','figures','plates-shepherd','prod',
 // #142: файлы Овчарки 2 на странице грузятся лениво (по выбору); здесь — сразу, чтобы общие проверки шли по всем фигурам
 vm.runInContext(['1000','700','500','350'].map(n=>fs.readFileSync(P+'plates-shepherd2_'+n+'.js','utf8')).join('\n;\n'),c);
 ['plates-shepherd3','plates-shepherd5','plates-shepherd6r','plates-shepherd6'].forEach(f=>vm.runInContext(fs.readFileSync(P+f+'.js','utf8'),c));   // #142 Овчарка 3 и 5, #170 Овчарка 6 — на странице тоже ленивые
+vm.runInContext('S7P',c).forEach(n=>vm.runInContext(fs.readFileSync(P+'plates-shepherd7p'+n+'.js','utf8'),c));   // #194 Овчарка 7 — плиты N (круги S7P), на странице тоже ленивые
 const run=s=>vm.runInContext(s,c);let bad=0;// Известные расхождения на овчарке (реальные, названы в tools/report.md): печатаются как ПРЕДУПР и не валят проверку
 // Крайние случаи движка, которые вылезли на овчарке (острый шов 17° у уха, мелкие детали кончика уха 8–12 мм, один сгиб с перепутанным V/m в окне,
 // подписи одной зеркальной пары) — движок общий с конём и собакой, чинить отдельными тикетами; список и цифры — tools/report.md, «Известные расхождения»
@@ -32,7 +33,8 @@ run(`E7=delPoly(E0,top,true)`);ok(run("E7.P.length")===5,"удалили гра�
 run(`S0=blankSphere();mS=mirrorMap(S0.V)`);ok(run("S0.P.length")===80&&run("mS.every(j=>j!==-1)"),"шар: 80 граней, симметричный");
 // грани, протыкающие другие: крест из плит — обе; общее ребро — не пересечение; у встроенных поли-фигур — ни одной
 ok(run(`piercePolys({V:[[-50,0,0],[50,0,0],[50,100,0],[-50,100,0],[0,0,-50],[0,0,50],[0,100,50],[0,100,-50]],P:[[0,1,2,3],[4,5,6,7]]}).join()`)==='0,1'&&run(`piercePolys({V:[[0,0,0],[100,0,0],[100,100,0],[0,100,0],[0,0,100],[0,100,100]],P:[[0,1,2,3],[0,3,5,4]]}).length`)===0&&run(`piercePolys({V:[[0,0,0],[100,0,0],[100,100,0],[0,100,0],[0,0,0],[0,100,0],[0,100,100],[0,0,100]],P:[[0,1,2,3],[4,5,6,7]]}).length`)===0,"протыкание: плиты крест-накрест — обе в списке, с общим ребром (и ребро из своих точек) — пусто");
-{const PF=run("Object.keys(FIGURES).filter(k=>FIGURES[k].poly)"),PX=PF.map(id=>[id,run(`(M=>piercePolys({V:M.V,P:M.P}).length)(figureMesh('${id}'))`)]);
+// круги «Овчарка 7 — плиты N» (#194) сюда не входят: их протыкания — от кривых кусков без линий Виталия, печатаются в блоке #194 и в отчёте круга
+{const PF=run("Object.keys(FIGURES).filter(k=>FIGURES[k].poly&&!/^shepherd7p[0-9]+$/.test(k))"),PX=PF.map(id=>[id,run(`(M=>piercePolys({V:M.V,P:M.P}).length)(figureMesh('${id}'))`)]);
   ok(PF.length>=1&&PX.every(x=>x[1]===0),"протыкание: у всех поли-фигур ("+PF.length+") ни одна грань не протыкает другую"+(PX.some(x=>x[1])?" — "+PX.filter(x=>x[1]).map(x=>x.join(':')).join(', '):""));
   const BIG=run("(()=>{let b=null;Object.keys(FIGURES).filter(k=>!FIGURES[k].view&&!FIGURES[k].ow).forEach(k=>{const M=figureMesh(k);if(!b||M.F.length>b.F.length)b={id:k,V:M.V,F:M.F};});return b;})()");
   const t0=Date.now();const nb=c.piercePolys({V:BIG.V,P:BIG.F}).length,dt=Date.now()-t0,n3=Math.min(3000,BIG.F.length),t1=Date.now();c.piercePolys({V:BIG.V,P:BIG.F.slice(0,n3)});const dt3=Date.now()-t1;
@@ -380,10 +382,10 @@ ok(run("nestGap('laser')===5&&nestGap('plasma')===7&&ngapAfterCut(5,false,'plasm
     "телефон/iPad: поля 16 px, галочки 24, «?» 32×32, «Перейти к листу/карте» 44 px, вкладки — столбцом, как в мангале");}
 {const sel=/<select id="figSel">([\s\S]*?)<\/select>/.exec(HT)[1],O=[...sel.matchAll(/<option value="([^"]*)"[^>]*>([^<]*)</g)].map(m=>({v:m[1],t:m[2]}));
   const SELD=/<option value="([^"]*)"[^>]*\sselected[\s>]/.exec(sel);
-  const S2=['shepherd2_1000','shepherd2_700','shepherd2_500','shepherd2_350'],IDS=['shepherd',...S2,'shepherd3','shepherd5','shepherd6r','shepherd6'];
+  const S2=['shepherd2_1000','shepherd2_700','shepherd2_500','shepherd2_350'],IDS=['shepherd',...S2,'shepherd3','shepherd5','shepherd6r','shepherd6'],S7=run('S7P').map(n=>'shepherd7p'+n);
   ok(O.map(o=>o.v).join()===[...IDS.slice(0,-2),'shepherd5_orig','shepherd6r','shepherd6','shepherd7_orig'].join()&&O[0].t==='Овчарка'&&O.every(o=>o.t===run(`FIGURES.${o.v}.name`))&&S2.every(id=>/^Овчарка 2 \(\d+\)$/.test(run(`FIGURES.${id}.name`)))&&run('FIGURES.shepherd3.name')==='Овчарка 3'&&run('FIGURES.shepherd5.name')==='Овчарка 5'&&run('FIGURES.shepherd6r.name')==='Овчарка 6 — оригинал'&&run('FIGURES.shepherd6.name')==='Овчарка 6 (как доберман)'&&run('FIGURES.shepherd7_orig.name')==='Овчарка 7 — оригинал'&&SELD&&SELD[1]==='shepherd'
-     &&run("Object.keys(FIGURES).filter(k=>!FIGURES[k].view&&!FIGURES[k].ow).sort().join()")===IDS.slice().sort().join()&&IDS.every(id=>run(`FIGURES.${id}.H===1000`)),
-     "список «Фигура»: Овчарка (выбрана), Овчарка 2 (N) ×4, Овчарка 3, Овчарка 5, «Овчарка 5 — оригинал (вид)», «Овчарка 6 — оригинал» (#170), «Овчарка 6 (как доберман)» (#171), «Овчарка 7 — оригинал» (#174), подписи как в FIGURES; других фигур в коде нет; высота по умолчанию 1000 мм");}
+     &&run("Object.keys(FIGURES).filter(k=>!FIGURES[k].view&&!FIGURES[k].ow).sort().join()")===IDS.concat(S7).sort().join()&&IDS.concat(S7).every(id=>run(`FIGURES.${id}.H===1000`)),
+     "список «Фигура»: Овчарка (выбрана), Овчарка 2 (N) ×4, Овчарка 3, Овчарка 5, «Овчарка 5 — оригинал (вид)», «Овчарка 6 — оригинал» (#170), «Овчарка 6 (как доберман)» (#171), «Овчарка 7 — оригинал» (#174), подписи как в FIGURES; других фигур в коде нет, кроме кругов «Овчарка 7 — плиты N» (#194, их пункты ставит figures.js); высота по умолчанию 1000 мм");}
 // стартовая фигура: #f= из адреса, иначе запомненная (свой ключ shepherd-fig), иначе Овчарка; неизвестный id, запомненные собака и конь — тоже Овчарка
 {const src=/\nfunction startFig\([^\n]*/.exec(UI),sb={FIGURES:run('FIGURES')};if(src)vm.createContext(sb),vm.runInContext(src[0],sb);const SF=(h,s)=>vm.runInContext(`startFig(${JSON.stringify(h)},${JSON.stringify(s)})`,sb);
   ok(!!src&&SF('','')==='shepherd'&&SF('#f=shepherd',null)==='shepherd'&&SF('#f=shepherd2_700',null)==='shepherd2_700'&&SF('#f=shepherd3&edit&trace',null)==='shepherd3'&&SF('','shepherd2_350')==='shepherd2_350'&&SF('#f=horse100',null)==='shepherd'&&SF('#f=doberman11',null)==='shepherd'&&SF('#f=zzz','doberman11')==='shepherd'&&SF('','shepherd')==='shepherd'&&SF('','horse100')==='shepherd'
@@ -562,6 +564,28 @@ ok(run("HN.every(h=>h.pieces>0&&h.items===h.pieces&&h.too===0&&h.cut>=h.items&&h
       ok(T.drawn>=.9,`${fid}, калька ${w[1]}: ломаных ${T.n}, на фигуре нарисовано ${(T.drawn*100).toFixed(1)} % из ${T.pts} точек`);}
     for(const [k,t] of SRC){const C=vm.runInContext(`(()=>{const t=traceLoad(TRACE.shepherd6${k}),b=modelPoly('shepherd6'),bx=meshBox(b.V);return {seams:t.seams,all:traceAtlas(b.V,b.P,b.F,b.T,traceMap(bx,bx),t).cover};})()`,tc);
       ok(C.seams>1000&&C.all>=.95,`Овчарка 6, облако кальки ${t} (сверка): швов ${C.seams}, атлас находит облако на ${(C.all*100).toFixed(1)} % граней`);}}}
+// #194 Овчарка 7 — плиты N (S7P в js/figures.js): плиты сборщика по линиям обводки Виталия (tools/line-plates.js N → make-shepherd.js shepherd7pN) — ленивый файл; пункт выпадашки
+// за «Овчарка 7 — оригинал» ставит figures.js; замкнутая, симметричная (lpSym), плиты плоские, грани наружу, вырожденных нет; раскрой и DXF; кальки — набор Овчарки 6 (S6REFS).
+// Самопересечения и протыкания печатаются: их убирают линии Виталия на кривых кусках (отчёт круга); в проверку «у всех поли-фигур ни одна грань не протыкает» круги не входят
+{const S7=run('S7P').map(n=>'shepherd7p'+n),HT7=fs.readFileSync(__dirname+'/../index.html','utf8'),{checkFigure,broken}=require('./check.js')(run),{lpSym}=require('./lp-core.js');
+  {const mk=(v,t)=>({value:v,textContent:t,after(o){L7.splice(L7.indexOf(this)+1,0,o);}}),L7=[mk('shepherd6',''),mk('shepherd7_orig',''),mk('x','')];
+    const sel={querySelector:q=>L7.find(o=>q.includes('"'+o.value+'"'))||null},dc={console,Math,document:{getElementById:id=>id==='figSel'?sel:null,createElement:()=>mk('',''),currentScript:null}};vm.createContext(dc);
+    vm.runInContext(['mesh','models-poly','figures'].map(f=>fs.readFileSync(P+f+'.js','utf8')).join('\n;\n'),dc);
+    ok(S7.length>=1&&L7.map(o=>o.value).join()===['shepherd6','shepherd7_orig',...S7,'x'].join()&&S7.every((id,i)=>L7[2+i].textContent==='Овчарка 7 — плиты '+id.slice(10)),
+      'Овчарка 7 — плиты (#194): круги '+S7.join(', ')+' — в выпадашке сразу за «Овчарка 7 — оригинал», подписи «Овчарка 7 — плиты N»');}
+  for(const id of S7){const NM=run(`FIGURES.${id}.name`),UI7=fs.readFileSync(P+'ui.js','utf8');
+    ok(run(`FIGURES.${id}.need`)==='plates-'+id&&fs.existsSync(P+'plates-'+id+'.js')&&!HT7.includes('plates-'+id+'.js')&&run(`LAZY[FIGURES.${id}.need].ok()&&figureReady('${id}')`)===true&&run(`FIGURES.${id}.plaster===true&&FIGURES.${id}.H===1000`)
+      &&run(`FIGURES.${id}.ref`)===id&&run(`FIGURES.${id}.refs===S6REFS`)&&UI7.includes('TRC.b0=meshBox(modelPoly(ST.refId).V)'),NM+': файл фигуры есть, на странице не подключён — грузится по выбору; в гипсе; кальки — набор Овчарки 6, кадр — сама фигура (её файл уже загружен)');
+    const m=run(`modelPoly('${id}')`),R=checkFigure({V:m.V,P:m.P,S:m.S},{sym:true}),B=run(`meshBox(modelPoly('${id}').V).size`),MUST=['open','planar','sym','flipped','degenerate'],hb=MUST.filter(k=>R[k].length);
+    ok(hb.length===0&&lpSym(m.V,m.P,0.02)&&Math.abs(B[1]-1000)<.01&&m.P.length>=100,NM+`: замкнутая, симметричная (lpSym), плиты плоские (≤ 0,1 мм), грани наружу, вырожденных нет; высота 1000, плит ${m.P.length}, деталей ${R.parts}`+(hb.length?' — нарушено '+hb.map(k=>k+' '+R[k].length).join(', '):''));
+    console.log('     '+NM+`: самопересечений ${R.selfX.length}, протыканий ${R.pierce.length}; остальные правила: `+(broken(R).filter(k=>!MUST.includes(k)&&k!=='selfX'&&k!=='pierce').map(k=>k+' '+R[k].length).join(', ')||'нет')+` (кандидаты на линии Виталия, report-${id}.md)`);
+    const h=run(`(()=>{const C=PG('${id}'),PC=C.R.parts.filter(p=>!C.BL.some(b=>b.parts.includes(p.id))).map(p=>{const c=cutContour(p,2,.5,true);return c.bad?null:{id:p.id,no:p.no,pts:c.pts};}).filter(Boolean).concat(C.BL.map((b,i)=>({id:'b'+i,no:'Г'+b.no,pts:b.pts}))),
+      N=nest(PC,2500,1250,5,10,2.5,2,true);CUR.N=N;CUR.BL=C.BL;const NL=String.fromCharCode(13,10),tx=dxfNest(),lay=L=>tx.split(NL+'8'+NL+L+NL).length-1,items=N.sheets.reduce((a,s)=>a+s.items.length,0);
+      return {parts:C.R.parts.length,blanks:C.BL.length,pieces:PC.length,items,too:N.too.length,sheets:N.sheets.length,cut:lay('CUT'),perf:lay('PERF')};})()`);
+    ok(h.pieces>0&&h.items===h.pieces&&h.too===0&&h.cut>=h.items,NM+`: деталей ${h.parts}, заготовок со сгибами ${h.blanks}, позиций ${h.pieces} — все на листах 1250 × 2500 (${h.sheets} л.), у каждой контур CUT в DXF, PERF ${h.perf}`);
+    const tc={console,Math,Buffer};tc.window=tc;vm.createContext(tc);vm.runInContext(['mesh','edit','models-poly','figures','trace','tlines','plates-'+id,'trace-shepherd6m2'].map(f=>fs.readFileSync(P+f+'.js','utf8')).join('\n;\n'),tc);
+    const T=vm.runInContext(`(()=>{const L=tlinesLoad(TRACE_L.shepherd6m2),b=modelPoly('${id}'),bx=meshBox(b.V),S=tlinesOnFigure(L,traceMap(bx,bx),b.V,b.P,12,{F:b.F,T:b.T});return {n:L.n,pts:S.pts,drawn:S.drawn};})()`,tc);
+    ok(T.n>300&&T.drawn>0,NM+`, калька «с модели, без мусора» (по умолчанию) строится на фигуре: ломаных ${T.n}, нарисовано ${(T.drawn*100).toFixed(1)} % из ${T.pts} точек (плита дальше 12 мм — точка не рисуется; у Овчарки 6 — ≥ 90 %)`);}}
 // #150 разметка: кнопки «Линия», «Зачеркнуть», «Очистить разметку», галочка «Магнит» (вкл.); по умолчанию инструмент выключен; хранение по id фигуры; левая кнопка рисует, крутит правая;
 // на телефоне (нет точного указателя) блок скрыт; разметка рисуется только в правке и фигуру не трогает (в build3D отдельной опцией)
 {const HT=fs.readFileSync(__dirname+'/../index.html','utf8'),UI=fs.readFileSync(P+'ui.js','utf8'),V3S=fs.readFileSync(P+'view3d.js','utf8'),mc={console,Math};vm.createContext(mc);

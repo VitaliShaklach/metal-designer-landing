@@ -67,3 +67,12 @@ FIGURES.shepherd7_orig={name:'Овчарка 7 — оригинал',ow:'shepher
 // #178 фото-кальки: photos — ключ в PHOTOS (js/photos-<ключ>.js, собирает tools/photo-fit.js): файл грузится при входе в фигуру (в нём только матрицы), картинки — по выбору кальки
 LAZY['photos-shepherd7']={ok:()=>typeof PHOTOS!=='undefined'&&!!PHOTOS.shepherd7,wait:null};
 LAZY['orig-shepherd5']={ok:()=>typeof ORIG!=='undefined'&&!!ORIG.shepherd5,wait:null};
+/* ---------- Овчарка 7 — плиты N (#194, план docs/superpowers/plans/2026-11-29-shepherd7-line-plates.md): плиты по линиям обводки Виталия на «Овчарка 7 — оригинал» ----------
+   Собирает tools/line-plates.js N "<разметка.json>" (дальше tools/make-shepherd.js shepherd7pN). S7P — круги сборки: новый круг — дописать номер, прошлые остаются.
+   Пункт выпадашки — сразу после «Овчарка 7 — оригинал», добавляется отсюда (index.html на каждый круг не правим). Кальки — набор Овчарки 6 (S6REFS, швы текстуры той же модели).
+   ref — сама фигура: калька в кадре фигуры той же модели (1000 мм, низ y = 0, зад z = 0); ссылка на другую фигуру требует её загруженный файл (modelPoly в traceLoadFor) */
+const S7P=[1];
+S7P.forEach(n=>{const id='shepherd7p'+n,file='plates-'+id;FIGURES[id]={name:'Овчарка 7 — плиты '+n,H:1000,poly:true,plaster:true,need:file,build:()=>modelPoly(id),ref:id,refs:S6REFS};
+  LAZY[file]={ok:()=>typeof MODELS_POLY!=='undefined'&&!!MODELS_POLY[id],wait:null};});
+(()=>{const sel=typeof document!=='undefined'&&document.getElementById?document.getElementById('figSel'):null;let at=sel&&sel.querySelector('option[value="shepherd7_orig"]');if(!at)return;
+  S7P.forEach(n=>{const id='shepherd7p'+n;if(sel.querySelector('option[value="'+id+'"]'))return;const o=document.createElement('option');o.value=id;o.textContent=FIGURES[id].name;at.after(o);at=o;});})();

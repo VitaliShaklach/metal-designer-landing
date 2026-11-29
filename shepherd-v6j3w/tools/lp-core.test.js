@@ -146,3 +146,47 @@ test('lpPlates: левый бок разбит иначе (линия тольк
   const {p}=plates(CUBEC,[...cubeEdgesC(),{pts:[[50,0,0],[50,100,100]]}],nearCubeC);
   assert.equal(p.P.length,8); assert.ok(L.lpSym(p.V,p.P)); assert.equal(p.stat.left,1); assert.equal(p.mir.filter(Boolean).length,2);
   assert.ok(p.P.every(x=>x.length>=3)); });
+
+// --- Task 5: вход CLI (Review Focus 5) ---
+test('lpCheckInput: файл не той фигуры — понятная ошибка; разметка Овчарки 7 — null',()=>{
+  const e=L.lpCheckInput({type:'md-art',ow:{src:'file'},mk:[]}); assert.equal(typeof e,'string'); assert.match(e,/Овчарка 7 — оригинал/);
+  assert.match(L.lpCheckInput({type:'md-art',ow:{src:'fig',id:'shepherd6r'},mk:[]}),/«shepherd6r»/);
+  assert.equal(typeof L.lpCheckInput({type:'other',ow:{src:'fig',id:'shepherd7_orig'},mk:[]}),'string');
+  assert.equal(typeof L.lpCheckInput({type:'md-art',ow:{src:'fig',id:'shepherd7_orig'}}),'string');
+  assert.equal(typeof L.lpCheckInput(null),'string');
+  assert.equal(L.lpCheckInput({type:'md-art',ow:{src:'fig',id:'shepherd7_orig'},mk:[]}),null); });
+
+// --- замкнутость (#194, шаг 4: на .14 рёбра плит у одной плиты — 456, у трёх и больше — 149): соседние куски сходятся по общей линии ---
+// у каждого ребра контура ровно два куска, и обходят его они в разные стороны (кусок слева)
+const loopEdges=r=>{const und=new Map(),dir=new Map();r.R.forEach(x=>x.loops.forEach(lp=>lp.forEach((v,i)=>{const w=lp[(i+1)%lp.length],k=Math.min(v,w)+','+Math.max(v,w);
+  und.set(k,(und.get(k)||0)+1);dir.set(v+'>'+w,(dir.get(v+'>'+w)||0)+1);})));return {not2:[...und.values()].filter(c=>c!==2).length,same:[...dir.values()].filter(c=>c>1).length,n:und.size};};
+const plateEdges=P=>{const m=new Map();P.forEach(Q=>Q.forEach((a,i)=>{const b=Q[(i+1)%Q.length],k=Math.min(a,b)+','+Math.max(a,b);m.set(k,(m.get(k)||0)+1);}));return [...m.values()].filter(c=>c!==2).length;};
+const NET3=[[...cubeEdges(),{pts:[[0,30,100],[40,37,100],[100,30,100]]},{pts:[[50,0,100],[50,36,100]]},{pts:[[20,0,0],[20,0,100],[20,32,100]]}],
+  [...cubeEdges(),{pts:[[0,0,100],[100,100,100]]},{pts:[[100,0,100],[0,100,100]]},{pts:[[0,50,100],[33,50,100]]},{pts:[[73,0,100],[73,0,40],[100,0,40]]},{pts:[[13,0,100],[13,100,100]]}],
+  [...cubeEdges(),{pts:[[0,23,100],[17,41,100],[56,47,100],[100,23,100]]},{pts:[[27,0,100],[31,44,100]]},{pts:[[63,100,100],[61,46,100]]},{pts:[[100,23,100],[100,64,37],[100,100,37]]}]];
+// сетка 5 мм: куски между линиями — не меньше трёх клеток в ширину (на сетке 10 мм полоса в две клетки почти вся под стеной)
+const CUBE5=boxMesh([0,0,0],[100,100,100],p=>p,20),nearCube5=nearOf(CUBE5);
+test('lpRegions: Т-стыки, углы ломаных, линия через ребро куба — у каждого ребра контура ровно два куска, обход в разные стороны',()=>{
+  NET3.forEach((S,i)=>{const r=L.lpRegions(CUBE5,L.lpNetwork(S),nearCube5),e=loopEdges(r);assert.ok(e.n>12,'сеть '+i);assert.equal(e.not2,0,'сеть '+i+': рёбер контура не у двух кусков');
+    assert.equal(e.same,0,'сеть '+i+': ребро в одну сторону у двух кусков');}); });
+test('lpPlates: симметричный куб с линиями на правом боку (зеркало — lpStrokes) — замкнутая: у каждого ребра плит ровно две плиты, симметрична',()=>{
+  const S=L.lpStrokes([...cubeEdgesC().map(s=>({k:'line',pts:s.pts})),{k:'line',pts:[[20,0,100],[20,47,100],[50,41,100]]},{k:'line',pts:[[50,30,63],[20,30,100]]},{k:'line',pts:[[35,0,100],[35,0,0]]}]);
+  const {p}=plates(CUBEC,L.lpMergeDup(S).S,nearCubeC);assert.equal(plateEdges(p.P),0);assert.ok(L.lpSym(p.V,p.P)); });
+
+// --- выравнивание в плоскость (спека «Как устроено» п. 5: остаточная неплоскость → выровнять): плиты плоские, симметрия та же, точки — недалеко ---
+const pdev=(V,Q)=>{const c=[0,1,2].map(k=>Q.reduce((a,i)=>a+V[i][k],0)/Q.length);let n=[0,0,0];Q.forEach((i,k)=>{const a=V[i],b=V[Q[(k+1)%Q.length]];n=[n[0]+(a[1]-b[1])*(a[2]+b[2]),n[1]+(a[2]-b[2])*(a[0]+b[0]),n[2]+(a[0]-b[0])*(a[1]+b[1])];});
+  const l=Math.hypot(...n);n=n.map(x=>x/l);return Math.max(...Q.map(i=>Math.abs((V[i][0]-c[0])*n[0]+(V[i][1]-c[1])*n[1]+(V[i][2]-c[2])*n[2])));};
+test('lpLevel: куб с углами, сдвинутыми на 2–4 мм (симметрично), — грани плоские (≤ 0,01 мм), симметрия та же, сдвиг меньше 5 мм, детерминированно',()=>{
+  const V0=[[-50,0,0],[50,0,0],[50,100,0],[-50,100,0],[-50,0,100],[50,0,100],[50,100,100],[-50,100,100]],sh=[[0,0,0],[4,1,4],[0,3,0],[-3,-2,-3]];
+  const V=V0.map((p,i)=>{const s=sh[Math.floor(i/2)];return [p[0]+(p[0]>0?s[0]:-s[0]),p[1]+s[1],p[2]+s[2]];});
+  const P=[[0,3,2,1],[4,5,6,7],[0,1,5,4],[2,3,7,6],[1,2,6,5],[0,4,7,3]];
+  assert.ok(P.some(Q=>pdev(V,Q)>0.5));const r=L.lpLevel(V,P);
+  P.forEach(Q=>assert.ok(pdev(r.V,Q)<=0.01,'неплоско '+pdev(r.V,Q)));assert.ok(L.lpSym(r.V,P));assert.ok(r.moved<5,'сдвиг '+r.moved);
+  assert.deepEqual(L.lpLevel(JSON.parse(JSON.stringify(V)),P),r); });
+test('lpLevel: узел только двух плит не уезжает вдоль их общей линии (якорь — исходная точка)',()=>{
+  // две плиты-домиком с общей линией, у линии лишний узел в середине; линия чуть изогнута — выравнивание выпрямляет, но узел остаётся у своей точки по длине
+  const V=[[0,0,0],[0,50,1.5],[0,100,0],[60,0,-30],[60,100,-30],[-60,0,-30],[-60,100,-30]],P=[[0,1,2,4,3],[0,5,6,2,1]];
+  const r=L.lpLevel(V,P);P.forEach(Q=>assert.ok(pdev(r.V,Q)<=0.01));assert.ok(Math.abs(r.V[1][1]-50)<1,'по длине '+r.V[1][1]); });
+test('lpWeld: две вершины в одной точке (три плоскости сошлись) — одна вершина, у плит без повтора; плита, ставшая отрезком, — вон',()=>{
+  const V=[[0,0,0],[10,0,0],[10,0,0],[20,0,0],[0,10,0],[20,10,0],[10,-10,0]],P=[[0,1,2,3,5,4],[3,2,1,6],[1,2,6]];
+  const r=L.lpWeld(V,P);assert.equal(r.V.length,6);assert.equal(r.P.length,2);assert.ok(r.P.every(Q=>new Set(Q).size===Q.length&&Q.length>=3));assert.equal(r.merged,1); });

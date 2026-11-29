@@ -124,6 +124,13 @@ function lpNetwork(S,o={}){const snap=o.snap??6,ext=o.ext??25,own=3*snap,hmax=4*
 /* Узлы сети — на модель: near(p) → {p,n,tri} | null (в CLI — owNear(G,p,8)||owNear(G,p,40)). Мимо модели — узел как был, miss++. */
 function lpDrape(N,near){let miss=0;const N2=N.map(p=>{const r=near(p);if(!r||!r.p){miss++;return p.slice();}return [r.p[0],r.p[1],r.p[2]];});return {N2,miss};}
 
+/* Контур из узлов (по кругу): повторы подряд — один узел; «шип» a, b, a (два стыка короткой цепочки легли на один узел) — только a:
+   ребро a–b у этого куска туда и обратно, у соседа так же. */
+function unspike(q0){let q=q0.filter((v,i)=>v!==q0[(i+1)%q0.length]);for(let ch=true;ch&&q.length>2;){ch=false;
+    for(let i=0;i<q.length&&q.length>2;i++){const n=q.length;if(q[(i-1+n)%n]===q[(i+1)%n]){q.splice(i,1);q.splice(i%q.length,1);ch=true;break;}}
+    q=q.filter((v,i)=>v!==q[(i+1)%q.length]);}
+  return q.length===1?q:q.filter((v,i)=>q.length<2||v!==q[(i+1)%q.length]);}
+
 /* Куски поверхности: модель режется сетью линий (узлы уже на модели, lpDrape). Плита = ровно кусок между линиями: по кривизне куски не режутся (Р1).
    M = {V, F} — модель (мм, кадр фигуры, грани наружу), near(p) → {p, n, tri} | null — ближайшая точка модели (в CLI — owNear(G,p,8)||owNear(G,p,40)).
    Правда о кусках — сама поверхность после разреза (заливка), а не порядок рёбер в узлах: так контур всегда замкнут и совпадает с треугольниками куска.
@@ -142,8 +149,12 @@ function lpDrape(N,near){let miss=0;const N2=N.map(p=>{const r=near(p);if(!r||!r
       вместе с углами ломаных (Review Focus 2). Между соседними узлами нет ребра сети — вставить узлы с пути сети между ними (≤ 4 ребра, у границы) и
       переставить близкие узлы, которые проекция поменяла местами. [0] — самый длинный (внешний), остальные — островки внутри (Г2). Внешний контур с < 3 узлами — к соседу,
       как обрезок. Ребро сети с одним куском по обе стороны — линия там не делит (inner).
+   6. Итоговые контуры (замкнутость, #194 шаг 4) — по общим границам кусков: граница двух кусков — цепочка рёбер треугольников между стыками
+      (вершина модели, где граница ветвится); узлы сети на цепочке — одни на оба куска (у соседа — в обратном порядке; узел — на одну, ближайшую
+      цепочку в tol), узел стыка — ближайший к нему узел сети, один на все куски стыка (дальше tol — far). Так у каждого ребра контура ровно
+      два куска, и обходят его они в разные стороны. Повторы подряд и «шипы» a, b, a — убраны (unspike).
    → {lab: Int32Array (кусок треугольника, −1 — нет), R: [{tris, area, loops}], merged, inner, miss: точек линий мимо модели,
-      open: контуров границы, которые не удалось обойти}. */
+      open: контуров границы, которые не удалось обойти, side: [кусок слева, кусок справа] у каждого ребра сети (−1 — нет), far: стыков без узла в tol}. */
 function lpRegions(M,net,near,o={}){const sliver=o.sliver??300,step=o.step??1,DEP=o.depth??6,TOL=o.tol??6;
   const V=M.V,F=M.F,nT=Math.floor(F.length/3),nV=Math.floor(V.length/3),N=net.N,E=net.E,nN=N.length;
   // 1. сварка; сосед по каждому ребру треугольника
@@ -246,9 +257,48 @@ function lpRegions(M,net,near,o={}){const sliver=o.sliver??300,step=o.step??1,DE
   // итог: куски по порядку первого треугольника
   const idx=new Map(),R=[],out=new Int32Array(nT).fill(-1);
   for(let t=0;t<nT;t++){if(lab[t]<0)continue;const r=find(lab[t]);let i=idx.get(r);if(i===undefined){i=R.length;idx.set(r,i);R.push({root:r,tris:[],area:0});}out[t]=i;R[i].tris.push(t);R[i].area+=TA[t];}
-  R.forEach(x=>{x.loops=loopsOf(x.root,true);delete x.root;});
+  R.forEach(x=>delete x.root);
+  // 6. итоговые контуры — по общим границам (замкнутость: соседние плиты сходятся по общей линии). Граница двух кусков — цепочка рёбер треугольников
+  //    между стыками (вершина, где граница ветвится: сходятся ≥ 3 куска); узлы сети на цепочке — одни на оба куска (у соседа — в обратном порядке),
+  //    узел стыка — ближайший к нему узел сети, один на все куски стыка. Так у каждого ребра контура ровно два куска, и обходят его они в разные стороны.
+  const side=sides.map(([l,r])=>[l>=0&&idx.has(fl(l))?idx.get(fl(l)):-1,r>=0&&idx.has(fl(r))?idx.get(fl(r)):-1]);
+  const walk=ri=>{const inR=t=>t>=0&&out[t]===ri,used=new Set(),res=[];
+    R[ri].tris.forEach(t=>{for(let e=0;e<3;e++){if(inR(nbE[t*3+e])||used.has(t*3+e))continue;const H=[];let ct=t,ce=e,ok=false;
+      for(let g=0;g<4*nT;g++){used.add(ct*3+ce);const u=nbE[ct*3+ce],b=W[F[ct*3+(ce+1)%3]];H.push({w:W[F[ct*3+ce]],w2:b,p:vp(F[ct*3+ce]),nb:u>=0?out[u]:-1});
+        let x=ct,xe=(ce+1)%3,guard=0;while(inR(nbE[x*3+xe])&&guard++<64){const u2=nbE[x*3+xe];let k=0;for(;k<3;k++)if(W[F[u2*3+k]]===b)break;x=u2;xe=k;}
+        if(guard>=64)break;ct=x;ce=xe;if(ct===t&&ce===e){ok=true;break;}if(used.has(ct*3+ce))break;}
+      if(ok&&H.length>=3)res.push(H);else open++;}});return res;};
+  const WL=R.map((_,ri)=>walk(ri)),ek2=(a,b)=>a<b?a*nW+b:b*nW+a,bdeg=new Map(),bseen=new Set(),wpos=new Map();
+  WL.forEach(Ls=>Ls.forEach(H=>H.forEach(h=>{wpos.set(h.w,h.p);const k=ek2(h.w,h.w2);if(bseen.has(k))return;bseen.add(k);[h.w,h.w2].forEach(w=>bdeg.set(w,(bdeg.get(w)||0)+1));})));
+  const junc=w=>bdeg.get(w)!==2;
+  // кандидаты куска — узлы рёбер сети, у которых этот кусок с одной из сторон
+  const candR=R.map(()=>new Set());E.forEach((e,ei)=>side[ei].forEach(r=>{if(r>=0){candR[r].add(e.a);candR[r].add(e.b);}}));
+  // прогоны контура: от стыка до стыка (контур без стыков — один замкнутый прогон); цепочка — общая для двух кусков, ключ — наименьшее её ребро
+  const CH=new Map(),runs=WL.map((Ls,ri)=>Ls.map(H=>{const n=H.length,st=[];for(let i=0;i<n;i++)if(junc(H[i].w))st.push(i);
+    const parts=st.length?st.map((s0,q)=>{const s1=q+1<st.length?st[q+1]:st[0]+n,hs=[];for(let i=s0;i<s1;i++)hs.push(H[i%n]);return hs;}):[H];
+    return parts.map(hs=>{let km=1/0,im=0;hs.forEach((h,i)=>{const k=ek2(h.w,h.w2);if(k<km){km=k;im=i;}});let c=CH.get(km);
+      if(!c){const seq=st.length?hs:hs.slice(im).concat(hs.slice(0,im));c={regs:[ri,hs[0].nb],P:seq.map(h=>h.p).concat([wpos.get(seq[seq.length-1].w2)]),nodes:[]};
+        c.first=seq[st.length?im:0];CH.set(km,c);return {c,fwd:true,j:st.length?hs[0].w:-1};}
+      const h=hs[im];return {c,fwd:h.w===c.first.w&&h.w2===c.first.w2,j:st.length?hs[0].w:-1};});}));
+  const dSeg=(v,P)=>{let bd=1/0,bs=0,acc=0;for(let i=0;i+1<P.length;i++){const r2=segNear(N[v],P[i],P[i+1]),l=dist(P[i],P[i+1]);if(r2.d<bd){bd=r2.d;bs=acc+r2.t*l;}acc+=l;}return {d:bd,s:bs};};
+  // узлы стыков: ближайший к вершине стыка узел из кандидатов его кусков (нет в tol — ближайший вообще, far++)
+  let far=0;const JN=new Map(),jregs=new Map();runs.forEach((Ls,ri)=>Ls.forEach(rs=>rs.forEach(x=>{if(x.j<0)return;let s=jregs.get(x.j);if(!s)jregs.set(x.j,s=new Set());s.add(ri);x.c.regs.forEach(r=>{if(r>=0)s.add(r);});})));
+  [...jregs.keys()].sort((a,b)=>a-b).forEach(w=>{const P0=wpos.get(w),cs=new Set();[...jregs.get(w)].forEach(r=>candR[r].forEach(v=>cs.add(v)));let bv=-1,bd=1/0;
+    [...cs].sort((a,b)=>a-b).forEach(v=>{const d=dist(N[v],P0);if(d<bd){bd=d;bv=v;}});if(bv<0)for(let v=0;v<nN;v++){const d=dist(N[v],P0);if(d<bd){bd=d;bv=v;}}
+    if(bv>=0&&bd>tolOf(bv))far++;JN.set(w,bv);});
+  const used=new Set(JN.values());
+  // узел — на одну цепочку (ближайшую из тех, где он кандидат, в tol), по длине цепочки
+  const chains=[...CH.values()],best=new Map();
+  chains.forEach((c,ci)=>{const cs=new Set();c.regs.forEach(r=>{if(r>=0)candR[r].forEach(v=>cs.add(v));});
+    [...cs].sort((a,b)=>a-b).forEach(v=>{if(used.has(v))return;const q=dSeg(v,c.P);if(q.d>tolOf(v))return;const b=best.get(v);if(!b||q.d<b.d-1e-12)best.set(v,{d:q.d,ci,s:q.s});});});
+  [...best.keys()].sort((a,b)=>a-b).forEach(v=>{const b=best.get(v);chains[b.ci].nodes.push([b.s,v]);});
+  chains.forEach(c=>{c.nodes=c.nodes.sort((x,y)=>x[0]-y[0]||x[1]-y[1]).map(x=>x[1]);});
+  const per=P=>P.reduce((a,p,i)=>a+dist(p,P[(i+1)%P.length]),0);
+  R.forEach((x,ri)=>{x.loops=WL[ri].map((H,li)=>{const q=[];runs[ri][li].forEach(rn=>{if(rn.j>=0)q.push(JN.get(rn.j));(rn.fwd?rn.c.nodes:rn.c.nodes.slice().reverse()).forEach(v=>q.push(v));});
+      return [per(H.map(h=>h.p)),unspike(q)];})
+    .sort((a,b)=>b[0]-a[0]).map(a=>a[1]).filter((lp,i)=>i===0||lp.length);});
   const inner=E.reduce((a,e,ei)=>{const l=fl(sides[ei][0]),r=fl(sides[ei][1]);return a+(l>=0&&l===r?1:0);},0);
-  return {lab:out,R,merged,inner,miss,open};}
+  return {lab:out,R,merged,inner,miss,open,side,far};}
 
 // собственный вектор симметричной 3×3 при наименьшем собственном числе (Якоби)
 function eigMin3(A){const a=A.map(r=>r.slice()),v=[[1,0,0],[0,1,0],[0,0,1]];
@@ -286,17 +336,23 @@ function planeOf(M,tris){const V=M.V,F=M.F,S=[[0,0,0],[0,0,0],[0,0,0]],m=[0,0,0]
       (МНК, вес исходной точки w = 1e-3); k = 2 — на линии пересечения, ближайшая к исходному; k = 1 — проекция; плоскости совпадают (островок
       в плите той же плоскости) — среднее проекций. Дальше fly мм от исходного (плоскости почти параллельны, МНК плохо обусловлен —
       Review Focus 3) — среднее проекций на его плоскости, stat.fly++. Пары узлов — среднее зеркально, узлы на оси — x = 0.
-   5. Правая половина + зеркало (спека, «Как устроено» п. 7): контуры кусков на двух боках модели (она чуть несимметрична) выходят разными, поэтому
-      куски правого бока (центр x > 0) — плита + её зеркало (узлы — зеркальные пары; узла без пары — зеркальная вершина, stat.virt), куски левого бока
-      не берутся — их место занимают зеркала правых (stat.left). Симметричная плита — правая половина контура (между узлами на оси) + её зеркало
-      (у правого бока несколько заходов за ось — левая половина); не вышло (островок, заходы с обоих боков) — как есть, stat.asym.
-      Кусок, у которого нет зеркальной поверхности модели (≥ 50 % площади), — своя плита как есть (так несимметричная модель, например куб x ∈ [0, 100], остаётся собой).
+   5. Правая половина + зеркало (спека, «Как устроено» п. 7; #194 шаг 4 — замкнутость): у симметричной модели (у ≥ половины площади кусков есть
+      зеркальная поверхность) берётся правая половина сети кусков (контуры шага 6 lpRegions согласованы: у ребра ровно два куска) и отражается.
+      Сторона узла — по net.N0: |x| ≤ axis — на оси. Контур, который за ось не заходит, — плита + зеркальная (узел без пары — зеркальная вершина,
+      stat.virt); контур только из узлов на оси — плита в плоскости x = 0. Контур, который заходит за ось, режется по ней: ребро через ось
+      получает точку на оси (одну на ребро — общую для соседей, stat.cross; ребро между зеркальной парой — без точки), каждый правый кусок
+      между заходами — одна симметричная плита (Г8): кусок + его зеркало, концы — на оси. Кусок только с левой стороны — не берётся (stat.left).
+      Узлы у хребта (|x| ≤ pair2/2) ближе pair2 мм друг к другу (среди них узел на оси или зеркальная пара) — один узел на оси.
+      Кусок касается себя в узле — две плиты (stat.pinch). Плоскость: у куска, который сам себе пара, — по всему куску; иначе — по правой половине,
+      у пары кусков — среднее с зеркалом пары. Несимметричная модель (куб x ∈ [0, 100]) — куски как есть.
+      Вершины в одной точке (≤ 0,01 мм) — одна (lpWeld, stat.weld).
    6. Островок (Г2) — своя плита; формат P отверстий не держит: внешняя плита с вырезом — контур идёт мостиком от ближайшего к островку своего узла
       к ближайшему узлу островка, обходит островок и возвращается тем же мостиком (stat.bridges, по всем плитам).
    → {V: вершины плит, P: контуры плит (индексы V), plane: [{n,d}] плиты, dev: мм, макс. отход вершин треугольников куска от плоскости плиты,
-      src: кусок reg.R плиты, mir: плита — зеркало куска src, edgeOff: мм, макс. отход вершины от исходной точки линии (net.N; у зеркальной
-      вершины — зеркало точки), node: номер узла сети для каждой вершины V (зеркальная вершина — номер ≥ N.length), stat: {fly, bridges, axis, virt, asym, left, unpaired: узлов без пары,
-      unpairedR: кусков без пары, flat: мм, макс. отход вершины плиты от её плоскости}}. */
+      src: кусок reg.R плиты, mir: плита — зеркало куска src, edgeOff: мм, макс. отход вершины от исходной точки линии, lineP: исходная точка линии
+      каждой вершины (net.N; у левой вершины — зеркало точки правой, у точки на оси — точка на ребре), node: номер узла сети для каждой вершины V
+      (точка на оси — ≥ N.length, зеркальная вершина — < 0), stat: {fly, bridges, axis, virt, asym, left, unpaired: узлов без пары,
+      unpairedR: кусков без пары, flat: мм, макс. отход вершины плиты от её плоскости, pinch, cross, weld, dropped}}. */
 function lpPlates(M,net,reg,o={}){const fly=o.fly??10,ptol=o.pair??1,ptol2=o.pair2??3,atol=o.axis??1,w=o.w??1e-3,N=net.N,Q=o.N0||net.N0||N,R=reg.R,nR=R.length,MV=M.V,MF=M.F;
   const plane=R.map(r=>planeOf(M,r.tris));
   // узлы в контурах
@@ -310,10 +366,14 @@ function lpPlates(M,net,reg,o={}){const fly=o.fly??10,ptol=o.pair??1,ptol2=o.pai
     cand.sort((a,b)=>a[0]-b[0]||a[1]-b[1]||a[2]-b[2]);cand.forEach(([,v,u])=>{if(mate.has(v)||mate.has(u))return;mate.set(v,u);mate.set(u,v);});};
   pass(ptol,true);if(ptol2>ptol)pass(ptol2,false);
   // пара у оси (оба узла в axis мм от x = 0, штрих и его зеркало у хребта) — один узел на оси; контуры — без повторов подряд
-  const alias=new Map();U0.forEach(v=>{const u=mate.get(v);if(u===undefined||u<=v)return;
-    if(Math.abs(Q[v][0])<=atol&&Math.abs(Q[u][0])<=atol){alias.set(u,v);mate.set(v,v);mate.delete(u);}});
-  const LP=R.map(r=>(r.loops||[]).map(lp=>{const q=[];lp.forEach(v=>{const a=alias.has(v)?alias.get(v):v;if(q[q.length-1]!==a)q.push(a);});
-    while(q.length>1&&q[0]===q[q.length-1])q.pop();return q;}).filter((lp,i)=>i===0||lp.length>=3));
+  // узлы у хребта (|x| ≤ pair2/2) ближе pair2 мм друг к другу, если среди них есть узел на оси или зеркальная пара (штрих и его зеркало сходятся
+  // у середины), — один узел на оси; так контур не ходит зигзагом через ось на 1–3 мм. Пара, у которой оба в axis мм от оси, — тоже сюда
+  const alias=new Map();{const C=U0.filter(v=>Math.abs(Q[v][0])<=ptol2/2),par=new Map(C.map(v=>[v,v])),fd=v=>{while(par.get(v)!==v)v=par.get(v);return v;};
+    for(let i=0;i<C.length;i++)for(let j=i+1;j<C.length;j++)if(dist(Q[C[i]],Q[C[j]])<=ptol2){const a=fd(C[i]),b=fd(C[j]);if(a!==b)par.set(Math.max(a,b),Math.min(a,b));}
+    const G=new Map();C.forEach(v=>{const r=fd(v);let l=G.get(r);if(!l)G.set(r,l=[]);l.push(v);});
+    G.forEach(l=>{if(l.length<2)return;const s=new Set(l);if(!l.some(v=>Math.abs(Q[v][0])<=atol||(mate.has(v)&&mate.get(v)!==v&&s.has(mate.get(v)))))return;
+      const r=Math.min(...l);l.forEach(v=>{if(v!==r){alias.set(v,r);if(mate.has(v)&&!s.has(mate.get(v)))mate.delete(mate.get(v));mate.delete(v);}});mate.set(r,r);});}
+  const LP=R.map(r=>(r.loops||[]).map(lp=>unspike(lp.map(v=>alias.has(v)?alias.get(v):v))).filter((lp,i)=>i===0||lp.length>=3));
   // плиты узла
   const regsOf=new Map();LP.forEach((L,ri)=>L.forEach(lp=>lp.forEach(v=>{let s=regsOf.get(v);if(!s)regsOf.set(v,s=new Set());s.add(ri);})));
   const U=[...regsOf.keys()].sort((a,b)=>a-b);
@@ -326,61 +386,79 @@ function lpPlates(M,net,reg,o={}){const fly=o.fly??10,ptol=o.pair??1,ptol2=o.pai
   const mirTri=t=>{const p=[-TC[t*3],TC[t*3+1],TC[t*3+2]],c=p.map(x=>Math.floor(x/CS));let b=-1,bd=CS*CS;
     for(let x=c[0]-1;x<=c[0]+1;x++)for(let y=c[1]-1;y<=c[1]+1;y++)for(let z=c[2]-1;z<=c[2]+1;z++)for(const s of H.get(ck(x,y,z))||[]){
       const d=(TC[s*3]-p[0])**2+(TC[s*3+1]-p[1])**2+(TC[s*3+2]-p[2])**2;if(d<bd||(d===bd&&s<b)){bd=d;b=s;}}return b;};
-  const area=R.map(r=>r.tris.reduce((a,t)=>a+TA[t],0)),cx=R.map((r,ri)=>r.tris.reduce((a,t)=>a+TA[t]*TC[t*3],0)/(area[ri]||1));
+  const area=R.map(r=>r.tris.reduce((a,t)=>a+TA[t],0));
   const mirA=new Float64Array(nR),best=R.map((r,ri)=>{const cnt=new Map();r.tris.forEach(t=>{const q=mirTri(t);if(q<0)return;mirA[ri]+=TA[t];const l=lab[q];if(l>=0)cnt.set(l,(cnt.get(l)||0)+TA[t]);});
     let b=-1,bc=0;[...cnt.keys()].sort((x,y)=>x-y).forEach(q=>{if(cnt.get(q)>bc){bc=cnt.get(q);b=q;}});return b>=0&&bc>=0.5*area[ri]?b:-1;});
   const rmate=best.map((b,ri)=>b>=0&&best[b]===ri?b:-1);
-  // класс куска: own — зеркальной поверхности нет (несимметричная часть модели), axis — сам себе пара или заходит за ось (узлы по обе стороны дальше pair мм),
-  // right / left — по центру куска
-  const straddle=LP.map(L=>{let lo=0,hi=0;L.forEach(lp=>lp.forEach(v=>{lo=Math.min(lo,Q[v][0]);hi=Math.max(hi,Q[v][0]);}));return lo<-ptol&&hi>ptol;});
-  const cls=R.map((r,ri)=>mirA[ri]<0.5*area[ri]?'own':rmate[ri]===ri||straddle[ri]?'axis':cx[ri]>1e-9?'right':cx[ri]<-1e-9?'left':'own');
-  // плоскости пар — зеркально усреднены; симметричная плита — нормаль с x = 0
-  const mirP=({n,d})=>({n:[-n[0],n[1],n[2]],d}),avgP=(a,b)=>{const n=[(a.n[0]+b.n[0])/2,(a.n[1]+b.n[1])/2,(a.n[2]+b.n[2])/2],l=Math.hypot(...n);return l>1e-9?{n:n.map(x=>x/l),d:(a.d+b.d)/2/l}:null;};
-  for(let r=0;r<nR;r++){const s=rmate[r];
-    if(cls[r]==='axis'){const q=plane[r];plane[r]=Math.abs(q.n[0])>0.7?{n:[Math.sign(q.n[0]),0,0],d:0}:avgP(q,mirP(q));continue;}
-    if(!(s>r)||cls[s]==='axis')continue;const q=avgP(plane[r],mirP(plane[s]));if(!q)continue;plane[r]=q;plane[s]=mirP(q);}
-  // узлы в 3D
+  // режим: модель симметрична (у ≥ половины площади кусков есть зеркальная поверхность) — правая половина + зеркало; иначе (куб x ∈ [0, 100]) — куски как есть
+  const aT=area.reduce((x,y)=>x+y,0),aM=area.reduce((x,y,ri)=>x+(mirA[ri]>=0.5*y?y:0),0),symMode=o.sym??(aT>0&&aM>=0.5*aT);
+  const mirP=({n,d})=>({n:[-n[0],n[1],n[2]],d}),avgP=(a,b)=>{const n=[(a.n[0]+b.n[0])/2,(a.n[1]+b.n[1])/2,(a.n[2]+b.n[2])/2],l=Math.hypot(...n);return l>1e-9?{n:n.map(x=>x/l),d:(a.d+b.d)/2/l}:a;};
+  const symP=q=>Math.abs(q.n[0])>0.7?{n:[Math.sign(q.n[0]),0,0],d:0}:avgP(q,mirP(q));
+  const stat={fly:0,bridges:0,axis:0,virt:0,asym:0,unpaired:U.filter(v=>!mate.has(v)).length,unpairedR:rmate.filter(x=>x<0).length,left:0,flat:0,pinch:0,cross:0};
+  // точки пересечения оси ребром контура (узлы по разные стороны x = 0): одна на ребро — общая для обоих кусков у ребра; номера — после узлов сети
+  const nN=N.length,XN=[],XQ=[],xk=new Map(),np=v=>v<nN?N[v]:XN[v-nN];
+  const sgn=v=>{if(v>=nN)return 0;const x=Q[v][0];return Math.abs(x)<=atol?0:x>0?1:-1;};
+  const cross=(a,b)=>{const k=a<b?a+','+b:b+','+a;let id=xk.get(k);if(id!==undefined)return id;const t=Q[a][0]/(Q[a][0]-Q[b][0]),lerp=(A,B)=>[0,1,2].map(i=>A[i]+(B[i]-A[i])*t);
+    const pp=lerp(N[a],N[b]),qq=lerp(Q[a],Q[b]);pp[0]=0;qq[0]=0;id=nN+XN.length;XN.push(pp);XQ.push(qq);xk.set(k,id);stat.cross++;return id;};
+  // зеркальный узел: на оси — сам; пара — её узел сети; без пары — зеркальная вершина (отрицательный номер, в V — в конце)
+  const virt=new Map(),vsrc=new Map(),mirId=v=>{if(v>=nN||sgn(v)===0)return v;const u=mate.get(v);if(u!==undefined&&u!==v)return u;let z=virt.get(v);
+    if(z===undefined){z=-1-virt.size;virt.set(v,z);vsrc.set(z,v);stat.virt++;}return z;};
+  // правая половина контура, который заходит за ось: куски между заходами, каждый — от точки на оси до точки на оси (ребро между зеркальной парой узлов
+  // точку не получает: оно и так своё зеркало); null — контур за ось не заходит
+  const clip=lp=>{const n=lp.length,s=lp.map(sgn);if(!s.some(x=>x<0))return null;let i0=-1;for(let i=0;i<n;i++)if(s[i]>=0&&s[(i-1+n)%n]<0){i0=i;break;}if(i0<0)return [];
+    const pcs=[];let cur=null;for(let k=0;k<n;k++){const i=(i0+k)%n,pv=(i-1+n)%n,j=(i+1)%n;if(s[i]<0)continue;
+      if(s[pv]<0){cur=[];if(s[i]>0&&mirId(lp[i])!==lp[pv])cur.push(cross(lp[pv],lp[i]));}cur.push(lp[i]);
+      if(s[j]<0){if(s[i]>0&&mirId(lp[i])!==lp[j])cur.push(cross(lp[i],lp[j]));pcs.push(cur);cur=null;}}
+    return pcs.filter(pc=>pc.some(v=>sgn(v)>0));};
+  // островок — мостиком: от ближайшего узла контура (у куска с осью — не с концов) к ближайшему узлу островка, обход и обратно тем же путём
+  const bridgeIn=(poly,isl,lock)=>{let bi=-1,bj=0,bd=1/0;poly.forEach((a,i)=>{if(lock&&(i===0||i===poly.length-1))return;isl.forEach((b,j)=>{const d=dist(np(a),np(b));if(d<bd-1e-12){bd=d;bi=i;bj=j;}});});
+    if(bi<0)return null;stat.bridges++;return [...poly.slice(0,bi+1),...isl.slice(bj),...isl.slice(0,bj+1),...poly.slice(bi)];};
+  // плиты: [контур (номера узлов), кусок, зеркало?, плоскость]. Плоскость у симметричной модели — по треугольникам правой половины куска
+  // (кусок сам себе пара — по всему куску; у пары кусков — среднее с зеркалом пары, как шаг 3: модель Meshy чуть несимметрична)
+  const half=symMode?R.map((r,ri)=>rmate[ri]===ri?r.tris:r.tris.filter(t=>TC[t*3]>=0)):null;
+  const planeH=symMode?R.map((r,ri)=>{const q=half[ri].length?planeOf(M,half[ri]):plane[ri],s=rmate[ri];return s>=0&&s!==ri&&half[ri].length===r.tris.length?avgP(q,mirP(plane[s])):q;}):plane;
+  const out=[];
+  R.forEach((r,ri)=>{const L=LP[ri];if(!L.length||L[0].length<3)return;
+    if(!symMode){let poly=L[0].slice();for(let h=1;h<L.length;h++)if(L[h].length>=3)poly=bridgeIn(poly,L[h],false)||poly;out.push([poly,ri,false,plane[ri]]);return;}
+    const isl=L.slice(1).filter(lp=>lp.length>=3),side=lp=>lp.every(v=>sgn(v)>0)?1:lp.some(v=>sgn(v)>0)?0:-1,pcs=clip(L[0]);
+    if(pcs===null){if(L[0].every(v=>sgn(v)===0)){out.push([L[0].slice(),ri,false,symP(planeH[ri])]);return;}   // кусок в самой плоскости x = 0
+      let poly=L[0].slice();isl.forEach(lp=>{const sd=side(lp);if(sd>0)poly=bridgeIn(poly,lp,false)||poly;else if(sd===0)stat.asym++;});
+      out.push([poly,ri,false,planeH[ri]]);out.push([poly.map(mirId).reverse(),ri,true,mirP(planeH[ri])]);return;}
+    if(!pcs.length){stat.left++;return;}
+    // через ось без линии по середине — одна симметричная плита (Г8): правая половина + её зеркало, концы — на оси
+    pcs.forEach((pc,k)=>{let q=pc;if(k===0)isl.forEach(lp=>{const sd=side(lp);if(sd>0)q=bridgeIn(q,lp,true)||q;else if(sd===0)stat.asym++;});
+      // кусок начинается и кончается в одном узле на оси — касается оси, а не переходит её: плита + зеркальная
+      if(q.length>3&&q[0]===q[q.length-1]){const z=q.slice(0,-1);out.push([z,ri,false,planeH[ri]]);out.push([z.map(mirId).reverse(),ri,true,mirP(planeH[ri])]);return;}
+      const ax=v=>v>=nN||sgn(v)===0,h=ax(q[0])?[q[0]]:[],t=q.length>1&&ax(q[q.length-1])&&q[q.length-1]!==q[0]?[q[q.length-1]]:[],mid=q.slice(h.length,q.length-(ax(q[q.length-1])?1:0));
+      out.push([[...h,...mid,...t,...mid.slice().reverse().map(mirId)],ri,false,symP(planeH[ri])]);});});
+  // кусок касается себя в узле (не мостик островка) — две плиты в одной плоскости, иначе плита вырожденная
+  const outS=[];out.forEach(x=>{const isl=LP[x[1]].length>1,st=[isl?x[0]:unspike(x[0])];while(st.length){const q=st.pop(),seen=new Map();let cut=null;if(q.length<3)continue;
+      if(!isl)for(let i=0;i<q.length;i++){const v=q[i];if(seen.has(v)){cut=[seen.get(v),i];break;}seen.set(v,i);}
+      if(!cut){outS.push([q,x[1],x[2],x[3]]);continue;}stat.pinch++;const [i,j]=cut,A=q.slice(i,j),B=[...q.slice(j),...q.slice(0,i)];[B,A].forEach(z=>{z=unspike(z);if(z.length>=3)st.push(z);});}});
+  // узлы в 3D: правая половина и ось — из плоскостей своих плит; на оси — x = 0; левые — зеркало правых
   const proj=(p,{n,d})=>{const e=dot(n,p)-d;return [p[0]-e*n[0],p[1]-e*n[1],p[2]-e*n[2]];};
-  const stat={fly:0,bridges:0,axis:0,virt:0,asym:0,unpaired:U.filter(v=>!mate.has(v)).length,unpairedR:rmate.filter(x=>x<0).length,left:0,flat:0};
-  const pos=new Map();
-  U.forEach(v=>{const p0=N[v],pl=[...regsOf.get(v)].sort((a,b)=>a-b).map(r=>plane[r]),k=pl.length;let p=null;
+  const plOf=new Map();outS.forEach(x=>x[0].forEach(v=>{let l=plOf.get(v);if(!l)plOf.set(v,l=new Map());l.set(x[1]+(x[2]?'m':''),x[3]);}));
+  const pos=new Map(),isLeft=v=>v<0||(symMode&&v<nN&&sgn(v)<0);
+  [...plOf.keys()].sort((a,b)=>a-b).forEach(v=>{if(isLeft(v))return;const p0=np(v),m=plOf.get(v),pl=[...m.keys()].sort().map(k=>m.get(k)),k=pl.length;let p=null;
     if(k===1)p=proj(p0,pl[0]);
     else if(k===2){const [a,b]=pl,c=dot(a.n,b.n),det=1-c*c;if(det>1e-9){const ea=a.d-dot(a.n,p0),eb=b.d-dot(b.n,p0),x=(ea-c*eb)/det,y=(eb-c*ea)/det;
         p=[p0[0]+x*a.n[0]+y*b.n[0],p0[1]+x*a.n[1]+y*b.n[1],p0[2]+x*a.n[2]+y*b.n[2]];}}
     else{const A=[[w,0,0],[0,w,0],[0,0,w]],b=[w*p0[0],w*p0[1],w*p0[2]];pl.forEach(({n,d})=>{for(let i=0;i<3;i++){b[i]+=n[i]*d;for(let j=0;j<3;j++)A[i][j]+=n[i]*n[j];}});p=solve3(A,b);}
     if(!p||!(dist(p,p0)<=fly)){if(p)stat.fly++;const s=[0,0,0];pl.forEach(q=>{const r=proj(p0,q);for(let i=0;i<3;i++)s[i]+=r[i]/k;});p=s;}
-    pos.set(v,p);});
-  // симметрия узлов
-  U.forEach(v=>{const u=mate.get(v);if(u===undefined||u<v)return;
-    if(u===v){pos.get(v)[0]=0;stat.axis++;return;}const a=pos.get(v),b=pos.get(u),m=[(a[0]-b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2];pos.set(v,m);pos.set(u,[-m[0],m[1],m[2]]);});
-  // зеркальный узел: пара, узел на оси — сам; без пары — зеркальная вершина (номер ≥ N.length)
-  const virt=new Map(),vsrc=new Map(),mirId=v=>{const u=mate.get(v);if(u!==undefined)return u;if(vsrc.has(v))return vsrc.get(v);let z=virt.get(v);
-    if(z===undefined){z=N.length+virt.size;virt.set(v,z);vsrc.set(z,v);const p=pos.get(v);pos.set(z,[-p[0],p[1],p[2]]);stat.virt++;}return z;};
-  // контуры: островки — мостиком
-  let nb=0;const keyhole=L=>{let poly=L[0].slice();nb=0;
-    for(let h=1;h<L.length;h++){const isl=L[h];if(isl.length<3)continue;let bi=0,bj=0,bd=1/0;
-      poly.forEach((a,i)=>isl.forEach((b,j)=>{const d=dist(pos.get(a),pos.get(b));if(d<bd-1e-12){bd=d;bi=i;bj=j;}}));
-      poly=[...poly.slice(0,bi+1),...isl.slice(bj),...isl.slice(0,bj+1),...poly.slice(bi)];nb++;}stat.bridges+=nb;return poly;};
-  // симметричная плита: половина контура одного бока (правого; там несколько заходов за ось — левого) с узлами на оси по краям + её зеркало
-  const symLoop=lp=>{const n=lp.length,sd=lp.map(v=>{const x=pos.get(v)[0];return x>1e-9?1:x<-1e-9?-1:0;});
-    for(const D of [1,-1]){const st=[];for(let i=0;i<n;i++)if(sd[i]===D&&sd[(i-1+n)%n]!==D)st.push(i);if(st.length!==1)continue;
-      const i0=st[0],run=[];for(let i=i0;sd[i%n]===D&&run.length<n;i++)run.push(lp[i%n]);
-      const a=lp[(i0-1+n)%n],b=lp[(i0+run.length)%n],A=sd[(i0-1+n)%n]===0?[a]:[],B=sd[(i0+run.length)%n]===0&&b!==a?[b]:[];
-      return [...A,...run,...B,...run.slice().reverse().map(mirId)];}
-    return null;};
-  const out=[];R.forEach((r,ri)=>{const L=LP[ri],c=cls[ri];if(!L.length||L[0].length<3)return;
-    if(c==='left'){stat.left++;return;}
-    if(c==='axis'){const q=L.length===1?symLoop(L[0]):null;if(q){out.push([q,ri,false]);return;}if(L[0].some(v=>Math.abs(pos.get(v)[0])>1e-9))stat.asym++;}
-    const poly=keyhole(L);out.push([poly,ri,false]);if(c==='right'){out.push([poly.map(mirId).reverse(),ri,true]);stat.bridges+=nb;}});
-  // вершины: использованные узлы по номеру, зеркальные — за ними
-  const used=[...new Set(out.flatMap(x=>x[0]))].sort((a,b)=>a-b),vi=new Map(used.map((v,i)=>[v,i])),V=used.map(v=>pos.get(v)),P=out.map(x=>x[0].map(v=>vi.get(v)));
-  // плоскость плиты, отход формы от плиты (по треугольникам куска), неплоскость, отход вершины от линии
-  const devR=R.map((r,ri)=>{const {n,d}=plane[ri];let m=0;for(const t of r.tris)for(let k=0;k<3;k++){const i=MF[t*3+k]*3;m=Math.max(m,Math.abs(n[0]*MV[i]+n[1]*MV[i+1]+n[2]*MV[i+2]-d));}return m;});
-  const pl=out.map(([,ri,m])=>m?mirP(plane[ri]):plane[ri]),dev=out.map(x=>devR[x[1]]);
+    if(symMode&&sgn(v)===0){p[0]=0;stat.axis++;}pos.set(v,p);});
+  if(symMode)plOf.forEach((_,v)=>{if(pos.has(v))return;const p=pos.get(v<0?vsrc.get(v):mate.get(v));if(p)pos.set(v,[-p[0],p[1],p[2]]);});
+  // вершины: узлы сети по номеру, точки на оси за ними, зеркальные вершины — в конце
+  const used=[...plOf.keys()].filter(v=>pos.has(v)).sort((a,b)=>(a<0)-(b<0)||(a<0?b-a:a-b)),vi=new Map(used.map((v,i)=>[v,i])),V=used.map(v=>pos.get(v));
+  const keep=outS.filter(x=>x[0].every(v=>vi.has(v))),P=keep.map(x=>x[0].map(v=>vi.get(v)));stat.asym+=outS.length-keep.length;
+  // отход формы от плиты (по треугольникам, по которым считана её плоскость), неплоскость, отход вершины от исходной точки линии
+  const devOf=(ri,{n,d})=>{let m=0;for(const t of (symMode&&half[ri].length?half[ri]:R[ri].tris))for(let k=0;k<3;k++){const i=MF[t*3+k]*3;m=Math.max(m,Math.abs(n[0]*MV[i]+n[1]*MV[i+1]+n[2]*MV[i+2]-d));}return m;};
+  const pl=keep.map(x=>x[3]),dev=keep.map(x=>devOf(x[1],x[2]?mirP(x[3]):x[3]));
   P.forEach((poly,i)=>poly.forEach(j=>{stat.flat=Math.max(stat.flat,Math.abs(dot(pl[i].n,V[j])-pl[i].d));}));
-  const line=v=>{if(v<N.length)return N[v];const p=N[vsrc.get(v)];return [-p[0],p[1],p[2]];};
-  const edgeOff=used.reduce((m,v)=>Math.max(m,dist(pos.get(v),line(v))),0);
-  return {V,P,plane:pl,dev,edgeOff,src:out.map(x=>x[1]),mir:out.map(x=>x[2]),node:used,stat};}
+  const lineP0=used.map(v=>{const p=np(v<0?vsrc.get(v):isLeft(v)?mate.get(v):v);return isLeft(v)?[-p[0],p[1],p[2]]:p.slice();});
+  // вершины в одной точке (два узла легли на пересечение тех же трёх плоскостей) — одна
+  const Wd=lpWeld(V,P);stat.weld=Wd.merged;stat.dropped=Wd.dropped;const lineP=Wd.old.map(i=>lineP0[i]);
+  const edgeOff=Wd.V.reduce((m,p,i)=>Math.max(m,dist(p,lineP[i])),0);
+  return {V:Wd.V,P:Wd.P,plane:Wd.pk.map(i=>pl[i]),dev:Wd.pk.map(i=>dev[i]),edgeOff,src:Wd.pk.map(i=>keep[i][1]),mir:Wd.pk.map(i=>keep[i][2]),node:Wd.old.map(i=>used[i]),lineP,stat};}
 
 /* Симметрия плит: у каждой плиты есть зеркальная (x → −x) или она симметрична сама — тот же набор вершин с точностью tol мм (0,01). */
 function lpSym(V,P,tol=0.01){const cen=P.map(p=>{const c=[0,0,0];p.forEach(i=>{for(let k=0;k<3;k++)c[k]+=V[i][k]/p.length;});return c;});
@@ -388,4 +466,44 @@ function lpSym(V,P,tol=0.01){const cen=P.map(p=>{const c=[0,0,0];p.forEach(i=>{f
   return P.every((p,i)=>{const m=p.map(j=>[-V[j][0],V[j][1],V[j][2]]),mc=[-cen[i][0],cen[i][1],cen[i][2]];
     return P.some((q,j)=>dist(mc,cen[j])<=tol*2&&same(m,q.map(k=>V[k])));});}
 
-module.exports={lpStrokes,lpMergeDup,lpNetwork,lpDrape,lpRegions,lpPlates,lpSym};
+/* Вход сборщика (Review Focus 5): файл разметки мастерской owJSON — {type:'md-art', ow:{src:'fig', id:'shepherd7_orig'}, mk:[…]}.
+   Не тот файл — текст ошибки (CLI печатает его и выходит с кодом 1), тот — null. names — подписи фигур по id (FIGURES[id].name), для понятного текста. */
+function lpCheckInput(j,names={}){const want='Овчарка 7 — оригинал';
+  if(!j||typeof j!=='object'||j.type!=='md-art')return `Это не файл разметки мастерской (ждали type «md-art»), а сборщик — для «${want}».`;
+  if(!Array.isArray(j.mk))return `В файле разметки нет линий (mk), а сборщик — для «${want}».`;
+  const ow=j.ow||{};if(ow.src==='file')return `Разметка для своей модели${ow.name?' «'+ow.name+'»':''} (открыта из файла), а сборщик — для «${want}».`;
+  if(ow.src!=='fig'||ow.id!=='shepherd7_orig')return `Разметка для «${names[ow.id]||ow.id||'неизвестной фигуры'}», а сборщик — для «${want}».`;
+  return null;}
+
+/* Выравнивание в плоскость (спека «Как устроено» п. 5): узел — общий для k плит, их плоскости в одной точке не сходятся — плиты чуть неплоские.
+   Попеременно: плоскость плиты — МНК по её вершинам (нормаль в ту же сторону, что была); вершина — точка, ближайшая к плоскостям её плит и к якорю
+   (o.anchor, иначе исходное положение; вес lam: от lam0 вниз до lmin, ×dec за шаг). Вершина двух плит держится якорем на своём месте вдоль их общей линии.
+   Симметрия: пары (x → −x, 1e-6 мм) — среднее зеркально, на оси — x = 0. Стоп — когда у всех плит отход вершин от плоскости ≤ tol мм (0,01) или it шагов.
+   → {V, it: шагов, dev: мм, макс. неплоскость после, moved: мм, макс. сдвиг вершины}. */
+function lpLevel(V0,P,o={}){const tol=o.tol??0.01,IT=o.it??20000,lam0=o.lam??1,lmin=o.lmin??1e-6,dec=o.dec??0.995,n=V0.length;
+  const key=p=>p.map(x=>Math.round(x*1e6)).join(','),at=new Map(V0.map((p,i)=>[key(p),i])),mir=V0.map((p,i)=>Math.abs(p[0])<1e-9?i:at.has(key([-p[0],p[1],p[2]]))?at.get(key([-p[0],p[1],p[2]])):-1);
+  const VP=V0.map(()=>[]);P.forEach((Q,f)=>Q.forEach(i=>{if(!VP[i].includes(f))VP[i].push(f);}));
+  const newell=(V,Q)=>{let m=[0,0,0];Q.forEach((i,k)=>{const a=V[i],b=V[Q[(k+1)%Q.length]];m=[m[0]+(a[1]-b[1])*(a[2]+b[2]),m[1]+(a[2]-b[2])*(a[0]+b[0]),m[2]+(a[0]-b[0])*(a[1]+b[1])];});return m;};
+  const fit=(V,Q,prev)=>{const c=[0,0,0];Q.forEach(i=>{for(let k=0;k<3;k++)c[k]+=V[i][k]/Q.length;});const C=[[0,0,0],[0,0,0],[0,0,0]];
+    Q.forEach(i=>{const d=sub(V[i],c);for(let a=0;a<3;a++)for(let b=0;b<3;b++)C[a][b]+=d[a]*d[b];});let nn=eigMin3(C);if(dot(nn,prev)<0)nn=nn.map(x=>-x);const l=Math.hypot(...nn)||1;nn=nn.map(x=>x/l);
+    return {n:nn,d:dot(nn,c),dev:Math.max(...Q.map(i=>Math.abs(dot(nn,V[i])-dot(nn,c))))};};
+  const AN=o.anchor||V0;let V=V0.map(p=>p.slice()),PL=P.map(Q=>fit(V,Q,newell(V,Q))),lam=lam0,it=0;
+  const worst=()=>Math.max(0,...PL.map(x=>x.dev));
+  for(;it<IT&&worst()>tol;it++){
+    V=V.map((p,i)=>{const A=[[lam,0,0],[0,lam,0],[0,0,lam]],b=AN[i].map(x=>x*lam);VP[i].forEach(f=>{const {n:nn,d}=PL[f];for(let a=0;a<3;a++){b[a]+=nn[a]*d;for(let c=0;c<3;c++)A[a][c]+=nn[a]*nn[c];}});return solve3(A,b)||p;});
+    V=V.map((p,i)=>{const j=mir[i];if(j<0)return p;if(j===i)return [0,p[1],p[2]];const q=V[j];return [(p[0]-q[0])/2,(p[1]+q[1])/2,(p[2]+q[2])/2];});
+    PL=P.map((Q,f)=>fit(V,Q,PL[f].n));lam=Math.max(lmin,lam*dec);}
+  return {V,it,dev:worst(),moved:V.reduce((m,p,i)=>Math.max(m,dist(p,V0[i])),0)};}
+
+/* Вершины в одной точке (≤ tol мм; три плоскости сошлись в одной точке у двух узлов) — одна вершина; контуры без повторов подряд и «шипов»,
+   плита, ставшая отрезком или точкой, — вон. → {V, P, map: старый номер → новый (−1 — вершины нет), pk: номера оставшихся плит, old: новый номер → старый,
+   merged: сколько вершин слито, dropped: сколько плит ушло}. */
+function lpWeld(V,P,tol=0.01){const n=V.length,par=Int32Array.from({length:n},(_,i)=>i),fd=x=>{while(par[x]!==x)x=par[x]=par[par[x]];return x;},G=new Map(),ck=p=>p.map(x=>Math.floor(x/tol));
+  for(let i=0;i<n;i++){const c=ck(V[i]);for(let x=c[0]-1;x<=c[0]+1;x++)for(let y=c[1]-1;y<=c[1]+1;y++)for(let z=c[2]-1;z<=c[2]+1;z++)for(const j of G.get(x+','+y+','+z)||[])
+      if(dist(V[i],V[j])<=tol){const a=fd(i),b=fd(j);if(a!==b)par[Math.max(a,b)]=Math.min(a,b);}
+    const k=c.join(',');let l=G.get(k);if(!l)G.set(k,l=[]);l.push(i);}
+  let merged=0;for(let i=0;i<n;i++)if(fd(i)!==i)merged++;
+  const PA=P.map(Q=>unspike(Q.map(fd))),pk=PA.map((Q,i)=>Q.length>=3?i:-1).filter(i=>i>=0),P2=pk.map(i=>PA[i]),used=[...new Set(P2.flat())].sort((a,b)=>a-b),nw=new Map(used.map((v,i)=>[v,i]));
+  return {V:used.map(i=>V[i].slice()),P:P2.map(Q=>Q.map(v=>nw.get(v))),map:V.map((_,i)=>nw.has(fd(i))?nw.get(fd(i)):-1),pk,old:used,merged,dropped:P.length-P2.length};}
+
+module.exports={lpStrokes,lpMergeDup,lpNetwork,lpDrape,lpRegions,lpPlates,lpSym,lpCheckInput,lpLevel,lpWeld};
