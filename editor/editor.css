@@ -8,12 +8,19 @@
 .edbar .edbar-back:hover,.edbar .edbar-back:focus-visible{background:#a33a08;text-decoration:none}
 .edbar .edbar-back:focus-visible{outline:3px solid #ffb98f;outline-offset:2px}
 
-/* Главная editor/: в стиле лендинга (калька, Oswald/Golos), без скриптов */
+/* Главная editor/: в стиле лендинга (калька, Oswald/Golos) */
 .home{--paper:#f6f7f3;--ink:#1c2a40;--blue:#2a3d5e;--muted:#4b5a70;--rule:rgba(42,61,94,.28);--accent:#c4480c;--accent-dark:#a33a08;--stage:#e3e7e1;margin:0;color:var(--ink);background-color:var(--paper);font:16px/1.5 "Golos Text",system-ui,-apple-system,"Segoe UI",sans-serif;background-image:linear-gradient(rgba(42,61,94,.11) 1px,transparent 1px),linear-gradient(90deg,rgba(42,61,94,.11) 1px,transparent 1px),linear-gradient(rgba(42,61,94,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(42,61,94,.05) 1px,transparent 1px);background-size:40px 40px,40px 40px,8px 8px,8px 8px}
 .home *,.home *::before,.home *::after{box-sizing:border-box}
 .home .wrap{max-width:1120px;margin:0 auto;padding:0 16px}
-.home .top{display:flex;justify-content:space-between;align-items:center;gap:12px;padding-top:12px;padding-bottom:12px;border-bottom:1px solid var(--blue);font:13px/1.5 "JetBrains Mono",ui-monospace,Consolas,monospace}
-.home .top .brand{font-weight:500;white-space:nowrap}
+.home .top{position:relative;display:flex;justify-content:space-between;align-items:center;gap:12px;padding-top:12px;padding-bottom:12px;border-bottom:1px solid var(--blue);font:13px/1.5 "JetBrains Mono",ui-monospace,Consolas,monospace}
+.home .top .brand{font-weight:500;white-space:nowrap;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+/* пасхалка (#197): меню скрытых страниц под надписью */
+.home .egg{position:absolute;top:100%;left:16px;z-index:1;display:flex;flex-direction:column;min-width:200px;background:#fff;border:1px solid var(--blue);box-shadow:0 8px 20px rgba(28,42,64,.14)}
+.home .egg[hidden]{display:none}
+.home .egg a{display:flex;align-items:center;min-height:44px;padding:0 16px;color:var(--ink);font:500 15px/1.2 "Golos Text",system-ui,sans-serif;text-decoration:none}
+.home .egg a+a{border-top:1px solid var(--rule)}
+.home .egg a:hover{background:var(--paper);color:var(--accent)}
+.home .egg a:focus-visible{outline:3px solid var(--blue);outline-offset:-3px}
 .home .top-tg{display:inline-flex;align-items:center;min-height:40px;padding:0 16px;background:var(--accent);color:#fff;font:500 14px/1.2 "Golos Text",system-ui,sans-serif;text-decoration:none;white-space:nowrap}
 .home .top-tg:hover{background:var(--accent-dark)}
 .home .top-tg:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
