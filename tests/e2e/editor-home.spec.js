@@ -59,7 +59,7 @@ test('home: на телефоне без горизонтальной прокр
   expect(sw).toBeLessThanOrEqual(iw);
 });
 
-// Пасхалка (#197): 5 быстрых кликов (тапов) по надписи — меню скрытых страниц
+// Пасхалка (#197): 2 быстрых клика (тапа) по надписи — меню скрытых страниц
 const HIDDEN = [['Доберман', 'dog-k7q2m'], ['Овчарка', 'shepherd-v6j3w'], ['Конь', 'horse-r4t9p'], ['Каркас', 'karkas-w5n8x'], ['Дровокол', 'drovokol-q7m4z']];
 
 async function tapBrand(page, info, times) {
@@ -67,20 +67,20 @@ async function tapBrand(page, info, times) {
   for (let i = 0; i < times; i++) await (info.project.name === 'phone' ? brand.tap() : brand.click());
 }
 
-test('home: 5 быстрых кликов по надписи открывают меню из 5 ссылок', async ({page}, info) => {
+test('home: 2 быстрых клика по надписи открывают меню из 5 ссылок', async ({page}, info) => {
   await openEditor(page, '/editor/');
   const menu = page.locator('.egg');
   await expect(menu).toBeHidden();
-  await tapBrand(page, info, 5);
+  await tapBrand(page, info, 2);
   await expect(menu).toBeVisible();
   const links = await menu.locator('a').evaluateAll(as => as.map(a => [a.textContent.trim(), a.getAttribute('href')]));
   expect(links).toEqual(HIDDEN.map(([name, dir]) => [name, `../${dir}/`]));
 });
 
-test('home: 4 клика или медленные клики меню не открывают', async ({page}, info) => {
+test('home: 1 клик или медленные клики меню не открывают', async ({page}, info) => {
   await openEditor(page, '/editor/');
   const menu = page.locator('.egg');
-  await tapBrand(page, info, 4);
+  await tapBrand(page, info, 1);
   await expect(menu).toBeHidden();
   await openEditor(page, '/editor/'); // счёт с нуля
   for (let i = 0; i < 6; i++) {
@@ -93,7 +93,7 @@ test('home: 4 клика или медленные клики меню не от
 
 test('home: паузы по полсекунды ещё считаются быстрыми', async ({page}, info) => {
   await openEditor(page, '/editor/');
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < 2; i++) {
     await page.waitForTimeout(500);
     await tapBrand(page, info, 1);
   }
@@ -110,7 +110,7 @@ test('home: меню закрывают Esc, клик мимо и клик по 
     () => tapBrand(page, info, 1),
   ];
   for (const close of ways) {
-    await tapBrand(page, info, 5);
+    await tapBrand(page, info, 2);
     await expect(menu).toBeVisible();
     await close();
     await expect(menu).toBeHidden();
@@ -119,7 +119,7 @@ test('home: меню закрывают Esc, клик мимо и клик по 
 
 test('home: меню целиком на экране, надпись не выделяется и не зумит', async ({page}, info) => {
   await openEditor(page, '/editor/');
-  await tapBrand(page, info, 5);
+  await tapBrand(page, info, 2);
   const box = await page.locator('.egg').boundingBox();
   const [sw, iw] = await page.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth]);
   expect(box.x).toBeGreaterThanOrEqual(0);

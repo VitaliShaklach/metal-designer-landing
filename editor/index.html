@@ -49,7 +49,7 @@
 
 </main>
 <script>
-// пасхалка (#197): 5 быстрых кликов по надписи (пауза не больше 0,7 с) — меню скрытых страниц
+// пасхалка (#197): 2 быстрых клика по надписи (пауза не больше 0,7 с) — меню скрытых страниц
 (() => {
   const brand = document.querySelector('.brand'), menu = document.querySelector('.egg');
   let count = 0, last = 0;
@@ -57,7 +57,7 @@
     if (!menu.hidden) { menu.hidden = true; return; }
     count = e.timeStamp - last <= 700 ? count + 1 : 1;
     last = e.timeStamp;
-    if (count === 5) { menu.hidden = false; count = 0; }
+    if (count === 2) { menu.hidden = false; count = 0; }
   });
   // pointerdown, а не click: iOS Safari не доводит click по обычному тексту до document
   document.addEventListener('pointerdown', e => { if (e.target !== brand && !menu.contains(e.target)) menu.hidden = true; });
