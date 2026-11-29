@@ -7,12 +7,19 @@
 <meta name="description" content="Готовые проекты из листового металла: мангал с печью под казан и рысь. Двигайте размеры, смотрите раскрой, скачивайте DXF и чертежи.">
 <link rel="icon" href="mangal/img/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="../fonts/fonts.css?v=2026-11-02s">
-<link rel="stylesheet" href="editor.css?v=2026-11-19a">
+<link rel="stylesheet" href="editor.css?v=2026-11-29a">
 </head>
 <body class="home">
 <header class="top wrap">
   <span class="brand">Metal Designer · Редактор</span>
   <a class="top-tg" href="https://t.me/SHVA_1984" target="_blank" rel="noopener">Написать в Telegram</a>
+  <nav class="egg" aria-label="Скрытые страницы" hidden>
+    <a href="../dog-k7q2m/">Доберман</a>
+    <a href="../shepherd-v6j3w/">Овчарка</a>
+    <a href="../horse-r4t9p/">Конь</a>
+    <a href="../karkas-w5n8x/">Каркас</a>
+    <a href="../drovokol-q7m4z/">Дровокол</a>
+  </nav>
 </header>
 
 <main class="wrap">
@@ -41,5 +48,23 @@
   </div>
 
 </main>
+<script>
+// пасхалка (#197): 5 быстрых кликов по надписи (пауза не больше 0,7 с) — меню скрытых страниц
+(() => {
+  const brand = document.querySelector('.brand'), menu = document.querySelector('.egg');
+  let count = 0, last = 0;
+  brand.addEventListener('click', e => {
+    if (!menu.hidden) { menu.hidden = true; return; }
+    count = e.timeStamp - last <= 700 ? count + 1 : 1;
+    last = e.timeStamp;
+    if (count === 5) { menu.hidden = false; count = 0; }
+  });
+  // pointerdown, а не click: iOS Safari не доводит click по обычному тексту до document
+  document.addEventListener('pointerdown', e => { if (e.target !== brand && !menu.contains(e.target)) menu.hidden = true; });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') menu.hidden = true; });
+  // «Назад» из скрытой страницы может вернуть главную из кеша вместе с открытым меню
+  window.addEventListener('pageshow', () => { menu.hidden = true; });
+})();
+</script>
 </body>
 </html>
