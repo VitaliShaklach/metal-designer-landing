@@ -1,6 +1,6 @@
 /* ---------- 3D: грани-детали, швы, номера, выбор ---------- */
 const stage=document.getElementById('stage');
-let renderer,scene,camera,camO=null,controls,labels,root,ok=true,camAnim=null,need=3;
+let renderer,scene,camera,camO=null,controls,labels,root,GRID=null,ok=true,camAnim=null,need=3;
 // #184 ортокамера: VIEW.ortho — активна camO (только «Спереди» / «Сбоку» у фигур режима обводки), key — 'front' | 'side' в орто, иначе ''; want — вид, в который войти в конце полёта камеры;
 // half — полувысота кадра camO при zoom 1; axis — ось вида при входе (повернули дальше 1° — выход в перспективу). Все лучи, проекции и рендер — от curCam()
 const VIEW={ortho:false,key:'',want:'',half:1,axis:null};
@@ -11,6 +11,7 @@ function curCam(){return VIEW.ortho?camO:camera;}
 const LIGHT_SCENE=[],LIGHT_CAM={hemi:null,key:null,fill:null,rig:null};
 function lightRig(on){if(!ok||!LIGHT_CAM.key)return;LIGHT_SCENE.forEach(l=>{l.visible=!on;});[LIGHT_CAM.hemi,LIGHT_CAM.key,LIGHT_CAM.fill].forEach(l=>{l.visible=!!on;});req3D();}
 function req3D(){need=Math.max(need,3);}
+function gridShow(on){if(GRID){GRID.visible=!!on;req3D();}}   // #201 сетка пола — галочка «Сетка пола» (ui.js); без 3D сетки нет
 try{renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.domElement.setAttribute('role','img');renderer.domElement.setAttribute('aria-label','3D-модель фигуры');stage.appendChild(renderer.domElement);}catch(e){ok=false;}
 if(ok){scene=new THREE.Scene();camera=new THREE.PerspectiveCamera(35,1,5,30000);camera.position.set(700,600,1400);camO=new THREE.OrthographicCamera(-1,1,1,-1,5,30000);
   labels=new THREE.CSS2DRenderer();labels.domElement.style.cssText='position:absolute;inset:0;pointer-events:none';labels.domElement.setAttribute('aria-hidden','true');stage.appendChild(labels.domElement);
@@ -25,7 +26,7 @@ if(ok){scene=new THREE.Scene();camera=new THREE.PerspectiveCamera(35,1,5,30000);
     t.position.set(0,0,-1);L.key.position.set(0,1,.35);L.fill.position.set(0,0,1);L.key.target=L.fill.target=t;L.rig.add(t,L.key,L.fill);[L.hemi,L.key,L.fill].forEach(l=>{l.visible=false;});scene.add(L.hemi,L.rig);
     scene.onBeforeRender=(r,s,c)=>{if(!L.key.visible)return;L.rig.position.setFromMatrixPosition(c.matrixWorld);L.rig.quaternion.setFromRotationMatrix(c.matrixWorld);L.rig.updateMatrixWorld(true);};}
   root=new THREE.Group();scene.add(root);
-  const grid=new THREE.GridHelper(6000,60,0xb9c0bd,0xd5dad7);grid.material.transparent=true;grid.material.opacity=.5;scene.add(grid);}
+  GRID=new THREE.GridHelper(6000,60,0xb9c0bd,0xd5dad7);GRID.material.transparent=true;GRID.material.opacity=.5;scene.add(GRID);}
 const COL={steel:[0x6b737b,0x8a929a],inox:[0x9aa3ab,0xc2c9cf],corten:[0x8a4a2a,0xa8623a],alu:[0xa9b0b6,0xd0d5d9]};
 // «в гипсе» (#170, план Овчарки 6 Q5): у фигуры FIGURES.<id>.plaster все грани одним светло-серым, без разных тонов деталей; линии граней тоньше на вид (светлее)
 const PLASTER=[0x9a9c98,0x9a9c98],PLASTER_LINE=[0x5a6066,.55];
