@@ -188,22 +188,23 @@ function sumTable(){const T=CUR.T,[sl,sw]=sheetWL(),warn=[];
   $('sum').innerHTML='<tbody>'+rows.map(r=>`<tr><td>${r[0]}</td><td><b>${r[1]}</b></td></tr>`).join('')+'</tbody>';}
 
 /* ---------- загрузка фигур и файлов ---------- */
-function setBase(m,o={}){origLeave();owLeave();ST.base=m;SIMP={key:'',m:null};ST.sel=-1;ST.selB=-1;ST.name=o.name||ST.name;$('mName').value=ST.name;
+function setBase(m,o={}){origLeave();owLeave();ST.base=m;mkSync();SIMP={key:'',m:null};ST.sel=-1;ST.selB=-1;ST.name=o.name||ST.name;$('mName').value=ST.name;
   ST.faces=o.faces||(isDense()?250:m.F.length);if(o.dims)ST.dims=o.dims;else dimsFromH(o.H||600);ST.sv=ST.sp=-1;UNDO.length=REDO.length=0;ST.edit=false;$('cEdit').checked=false;if(m.P)setPolyDims();}
 // Доберманам 4–6 сначала нужен models.js (figureReady); выбрали другую фигуру, пока грузился, — его onload ничего не строит
 let FIG_WANT='';
-function loadFigure(id,after){FIG_WANT=id;if(FIGURES[id].view){loadOrig(id);return;}if(FIGURES[id].ow){owLoad(id,after);return;}if(!figureReady(id,()=>{if(FIG_WANT===id)loadFigure(id,after);},()=>{if(FIG_WANT===id){loading(false);$('figSel').value=ST.fig||'';msg('Фигура не загрузилась — проверьте интернет и выберите её ещё раз');}})){loading(true,'Загружаю фигуру…');return;}
-  later(()=>{const f=FIGURES[id];ST.fig=id;ST.verBase=id;ST.ver=0;ST.refId=f.ref||'';const htr=/trace=([a-z0-9_]+)/.exec(location.hash);ST.tref=htr?htr[1]:'';ST.frame=f.frame?{min:f.frame[0],max:f.frame[1]}:null;setBase(figureMesh(id,12),{name:f.name,faces:f.faces,H:f.H});const hn=/faces=(\d+)/.exec(location.hash),hd=/diss=(\d+)/.exec(location.hash);if(hn)ST.faces=+hn[1];if(hd)ST.diss=+hd[1];if(/edit/.test(location.hash)){ST.edit=true;$('cEdit').checked=true;}if(/trace/.test(location.hash)&&ST.refId)ST.traceUrl=true;if(ST.refId&&trOn())traceLoadFor(traceId());compute();renderAll('instant');store('shepherd-fig',id);msg('');const hv=/v=([a-z]+)/.exec(location.hash);if(hv)viewDir(hv[1],meshBox(CUR.M3.V),/og/.test(location.hash));if(after)after();},'Строю фигуру…');}
+function loadFigure(id,after){FIG_WANT=id;if(FIGURES[id].view){loadOrig(id);return;}if(FIGURES[id].ow){owLoad(id,after);return;}if(FIGURES[id].file){owFigFile(id,after);return;}if(!figureReady(id,()=>{if(FIG_WANT===id)loadFigure(id,after);},()=>{if(FIG_WANT===id){loading(false);figShow(figNow());msg('Фигура не загрузилась — проверьте интернет и выберите её ещё раз');}})){loading(true,'Загружаю фигуру…');return;}
+  later(()=>{const f=FIGURES[id];figShow(id);ST.fig=id;ST.verBase=id;ST.ver=0;ST.refId=f.ref||'';const htr=/trace=([a-z0-9_]+)/.exec(location.hash);ST.tref=htr?htr[1]:'';ST.frame=f.frame?{min:f.frame[0],max:f.frame[1]}:null;setBase(figureMesh(id,12),{name:f.name,faces:f.faces,H:f.H});const hn=/faces=(\d+)/.exec(location.hash),hd=/diss=(\d+)/.exec(location.hash);if(hn)ST.faces=+hn[1];if(hd)ST.diss=+hd[1];if(/edit/.test(location.hash)){ST.edit=true;$('cEdit').checked=true;}if(/trace/.test(location.hash)&&ST.refId)ST.traceUrl=true;if(ST.refId&&trOn())traceLoadFor(traceId());compute();renderAll('instant');store('shepherd-fig',id);figDog(id);msg('');const hv=/v=([a-z]+)/.exec(location.hash);if(hv)viewDir(hv[1],meshBox(CUR.M3.V),/og/.test(location.hash));if(after)after();},'Строю фигуру…');}
 // файл фигуры .json (и версия из браузера — тот же JSON) → сетка и настройки
 function figFromJSON(j,name){if(j.type!=='md-art')throw new Error('это не файл фигуры');ST.weld='mig';/* старые файлы без weld — полуавтомат, зазор из файла */const m=j.P?polyBase(j.V,j.P,j.S,Array.isArray(j.H)?j.H:[]):{V:j.V,F:j.F},o={name:j.name||name,dims:j.dims,faces:j.F.length,ref:j.ref,frame:j.frame};
   ['t','mat','sheet','sw','sl','cut','minW','weld','gap','useT','ngap','engrave','tpl','bend','perf','diss'].forEach(k=>{if(j[k]!==undefined)ST[k]=j[k];});
   // прорези: старый файл (perfL, perfStep, perfEdge) — размеры по умолчанию
   Object.entries(SLOT_KEYS).forEach(([k,d])=>{if(k in ST)ST[k]=j[k]!==undefined?j[k]:SLOT_DEF[d];});ST.ngapOwn=ST.ngap!==nestGap(ST.cut);metalUI();return {m,o};}
 // показать открытое: калька берётся, только если файл фигуры-эталона уже загружен; ver — версия из браузера {base,n}, edit — вернуть режим правки
-function finishOpen(m,o,ver,edit){if(!m.F.length)throw new Error('в файле нет граней');ST.tref='';ST.refId=o.ref&&typeof MODELS_POLY!=='undefined'&&MODELS_POLY[o.ref]?o.ref:'';ST.frame=o.frame?{min:o.frame[0],max:o.frame[1]}:null;ST.fig='';ST.verBase=ver?ver.base:'';ST.ver=ver?ver.n:0;
-  $('figSel').value=ver?'ver:'+ver.base+':'+ver.n:'';setBase(m,o);if(edit){ST.edit=true;$('cEdit').checked=true;if(ST.refId&&trOn())traceLoadFor(traceId());}compute();renderAll('instant');}
+function finishOpen(m,o,ver,edit){if(!m.F.length)throw new Error('в файле нет граней');FIG_WANT='';ST.tref='';ST.refId=o.ref&&typeof MODELS_POLY!=='undefined'&&MODELS_POLY[o.ref]?o.ref:'';ST.frame=o.frame?{min:o.frame[0],max:o.frame[1]}:null;ST.fig='';ST.verBase=ver?ver.base:'';ST.ver=ver?ver.n:0;
+  figShow(ver?'ver:'+ver.base+':'+ver.n:'');setBase(m,o);if(edit){ST.edit=true;$('cEdit').checked=true;if(ST.refId&&trOn())traceLoadFor(traceId());}compute();renderAll('instant');}
 // «Открыть модель» (#179): OBJ / GLB / STL — всегда оригинал для обводки (owFile, owork.js: гипс, перо, без расчёта), к OBJ — картинка текстуры вторым файлом; сохранённая фигура .json — как раньше
 function openFile(files){files=[...files];const ext=f=>f.name.split('.').pop().toLowerCase(),mf=files.find(f=>OW_EXT.includes(ext(f))),pic=files.find(f=>OW_PIC.includes(ext(f)));
+  if(mf)FIG_WANT='';   // #200: открыли свою модель — докачивающийся конь поверх неё не ляжет
   if(mf){owFile(mf,pic);return;}const file=files.find(f=>ext(f)==='json')||files[0];if(!file)return;
   if(file===pic){msg('Картинка текстуры открывается вместе с моделью OBJ — выберите оба файла сразу');return;}const name=file.name.replace(/\.[^.]+$/,'');
   file.arrayBuffer().then(buf=>later(()=>{let m,o;
@@ -221,21 +222,31 @@ function figJSON(){if(OW.on)return owJSON();   // оригинал для обв
    Рабочая фигура view остаётся в памяти как была (правки, слои, разметка), оригинал рисуется поверх сцены; вернулись — всё на месте, камера та же.
    Нет рабочей фигуры (ссылка #f=shepherd5_orig) — сначала грузим её, потом открываем оригинал. */
 function loadOrig(id){FIG_WANT=id;const f=FIGURES[id],run=()=>{if(CUR&&ST.verBase===f.view)later(()=>origEnter(id),'Открываю оригинал…');else loadFigure(f.view,()=>origEnter(id));};
-  if(!figureReady(id,()=>{if(FIG_WANT===id)run();},()=>{if(FIG_WANT===id){loading(false);$('figSel').value=ST.orig?id:ST.ver?'ver:'+ST.verBase+':'+ST.ver:ST.fig||'';msg('Оригинал не загрузился — проверьте интернет и выберите его ещё раз');}})){loading(true,'Загружаю оригинал…');return;}
+  if(!figureReady(id,()=>{if(FIG_WANT===id)run();},()=>{if(FIG_WANT===id){loading(false);figShow(figNow());msg('Оригинал не загрузился — проверьте интернет и выберите его ещё раз');}})){loading(true,'Загружаю оригинал…');return;}
   run();}
 function origEnter(id){const f=FIGURES[id],box=meshBox(CUR.M3.V),k=camKeep(box),back=ST.ver?'ver:'+ST.verBase+':'+ST.ver:ST.verBase,w=FIGURES[f.view].name;
   if('tool' in ST)ST.tool='';if(typeof mkCtl==='function')mkCtl();   // инструмент разметки выключается, сама разметка не трогается
   ST.orig={id,tex:$('cOrigTex').checked,back};document.body.classList.add('origview');$('origBox').hidden=false;$('bSave').disabled=true;
-  origShow(f.orig,ST.orig.tex);camRestore(k,box);$('figSel').value=id;$('ttl').textContent=f.name;
+  origShow(f.orig,ST.orig.tex);camRestore(k,box);figShow(id);$('ttl').textContent=f.name;
   $('origNote').textContent='Это вид оригинала. Для расчёта выберите «'+w+'»';$('hint').textContent='Оригинал (вид): левая кнопка — крутить, колесо — масштаб, правая — сдвиг · галочка «Текстура» — швы или серый';msg('Это вид оригинала. Для расчёта выберите «'+w+'»');}
 function origLeave(){if(!ST.orig)return;origDispose();ST.orig=null;document.body.classList.remove('origview');$('origBox').hidden=true;$('bSave').disabled=false;}
-function origReturn(){const box=meshBox(CUR.M3.V),k=camKeep(box);$('figSel').value=ST.orig.back;origLeave();later(()=>{renderAll();camRestore(k,box);msg('');},'Возвращаю фигуру…');}
+function origReturn(){const box=meshBox(CUR.M3.V),k=camKeep(box);figShow(ST.orig.back);origLeave();later(()=>{renderAll();camRestore(k,box);msg('');},'Возвращаю фигуру…');}
 $('cOrigTex').addEventListener('change',e=>{if(OW.on){owRender();return;}if(!ST.orig)return;ST.orig.tex=e.target.checked;origTex(ST.orig.tex);});
 $('sTone').addEventListener('input',e=>{if(OW.on)owToneSet(+e.target.value);});   // #188 «Тон гипса» — только в режиме обводки (у вида #146 строка скрыта, style.css)
 $('cSeamW').addEventListener('change',e=>{if(OW.on)owSeamWhite(e.target.checked);});   // #188 «Белые швы» — швы кальки «Текстура» (строка видна только в режиме, при готовой маске)
 $('cModel').addEventListener('change',e=>{OW.modelOn=e.target.checked;owRender();});   // #184 «Модель» у плоской фото-кальки: снята — только фото, модель заслоняет глубиной (owFlatUse)
-// #201 «Сетка пола»: по умолчанию включена, выбор помнится в браузере (shepherd-grid) — один на все фигуры и на страницу коня
+// #201 «Сетка пола»: по умолчанию включена, выбор помнится в браузере (shepherd-grid) — один на все фигуры, и на коня
 {const c=$('cGrid');c.checked=store('shepherd-grid')!=='0';gridShow(c.checked);c.addEventListener('change',()=>{store('shepherd-grid',c.checked?'1':'0');gridShow(c.checked);});}
+/* ---------- #200 «Конь | Овчарка»: в списке «Фигура» — только фигуры выбранной модели и их версии. Пункты убираются из списка, а не прячутся: iPhone hidden у option не слушает ---------- */
+let FIG_OPTS=null;
+function figList(model){const sel=$('figSel');$('modelSel').value=model;if(!FIG_OPTS)FIG_OPTS=[...sel.options].filter(o=>!o.dataset.ver);
+  if(sel.dataset.model===model)return;sel.dataset.model=model;[...sel.options].forEach(o=>o.remove());FIG_OPTS.filter(o=>figModel(o.value)===model).forEach(o=>sel.add(o));verOptions();}
+// показать в списке val: id фигуры, 'ver:<основа>:<n>' или '' (своя модель — выбор модели остаётся)
+function figShow(val){const id=val.startsWith('ver:')?val.split(':')[1]:val;if(id)figList(figModel(id));$('figSel').value=val;}
+// что сейчас на сцене — вернуть список к этому, когда выбранное не загрузилось
+const figNow=()=>ST.orig?ST.orig.id:ST.ver?'ver:'+ST.verBase+':'+ST.ver:OW.on?(OW.src==='fig'?OW.id:OW.fig):ST.fig||'';
+// последняя выбранная овчарка — к ней возвращает «Овчарка»
+const figDog=id=>{if(FIGURES[id]&&figModel(id)==='shepherd')store('shepherd-dog',id);};
 /* ---------- версии фигуры в браузере (#148): «Сохранить» кладёт версию в память браузера и скачивает .json ---------- */
 const VSTO={get:k=>localStorage.getItem(k),set:(k,v)=>localStorage.setItem(k,v)},verName=(b,n)=>((FIGURES[b]||{}).name||b)+'.'+n;   // нет памяти — бросает, verPut/verList это ловят
 function verOptions(){const sel=$('figSel');sel.querySelectorAll('option[data-ver]').forEach(o=>o.remove());
@@ -243,9 +254,9 @@ function verOptions(){const sel=$('figSel');sel.querySelectorAll('option[data-ve
 function save(){if(ST.mkCur)mkFinish();const j=figJSON(),b=ST.verBase,r=b?verPut(VSTO,b,j):null,file=(ST.name||'figura')+(r&&r.n?'.'+r.n:'')+'.json';
   saveBlob(file,new Blob([JSON.stringify(j)],{type:'application/json'}));
   if(!r)return;if(r.err){msg('Версию в браузере сохранить не удалось — сохранён только файл');return;}
-  ST.ver=r.n;if(Array.isArray(j.mk))store(mkKey(mkFig()),mkSave(j.mk));   // разметка едет в новую версию (ключ разметки — по версии), а не пропадает
-  verOptions();$('figSel').value='ver:'+b+':'+r.n;msg(`Сохранено: «${verName(b,r.n)}» — в браузере и файлом ${file}`);}
-function loadVersion(val){FIG_WANT=val;const [,base,n]=val.split(':'),back=()=>{$('figSel').value=ST.ver?'ver:'+ST.verBase+':'+ST.ver:ST.fig||'';},j=verGet(VSTO,verKey(base,+n));
+  ST.ver=r.n;if(Array.isArray(j.mk))store(mkKey(mkFig()),mkSave(j.mk));mkSync();/* #200: дальше правки — в ключ версии, а не основы */   // разметка едет в новую версию (ключ разметки — по версии), а не пропадает
+  verOptions();figShow('ver:'+b+':'+r.n);msg(`Сохранено: «${verName(b,r.n)}» — в браузере и файлом ${file}`);}
+function loadVersion(val){FIG_WANT=val;const [,base,n]=val.split(':'),back=()=>figShow(figNow()),j=verGet(VSTO,verKey(base,+n));
   if(!j){msg('Эту версию не прочитать: в памяти браузера её нет');back();return;}
   if(j.ow){owVersion(j,base,+n);return;}   // версия оригинала для обводки (#176): фигура та же, разметка своя
   const go=()=>later(()=>{const {m,o}=figFromJSON(j,FIGURES[base]?FIGURES[base].name:base);const edit=ST.edit;finishOpen(m,o,{base,n:+n},edit);msg(`Открыта версия «${verName(base,+n)}»`);},'Открываю версию…'),
@@ -266,7 +277,8 @@ function perfUI(){$('cPerf').checked=!!ST.perf;$('cNotch').checked=!!ST.slotNotc
 
 /* ---------- события ---------- */
 let RT=0;const recalc=(fit,heavy)=>{clearTimeout(RT);RT=setTimeout(()=>heavy?later(()=>{compute();renderAll(fit);}):(compute(),renderAll(fit)),heavy?150:60);};
-$('figSel').addEventListener('change',e=>{const v=e.target.value;if(!v)return;if(ST.orig&&v===ST.orig.back){origReturn();return;}if(v.startsWith('ver:'))loadVersion(v);else loadFigure(v);});
+$('figSel').addEventListener('change',e=>{const v=e.target.value;if(!v)return;FIG_WANT='';if(ST.orig&&v===ST.orig.back){origReturn();return;}if(v.startsWith('ver:'))loadVersion(v);else loadFigure(v);});
+$('modelSel').addEventListener('change',e=>{const dog=store('shepherd-dog'),id=e.target.value==='horse'?'horse_orig':FIGURES[dog]&&figModel(dog)==='shepherd'?dog:'shepherd';figShow(id);loadFigure(id);});
 $('bOpen').addEventListener('click',()=>$('fileIn').click());
 $('fileIn').addEventListener('change',e=>{if(e.target.files.length)openFile(e.target.files);e.target.value='';});   // #179: несколько файлов — модель и картинка текстуры
 $('bSave').addEventListener('click',save);
@@ -426,7 +438,7 @@ $('edOps').addEventListener('click',e=>{const b=e.target.closest('button[data-op
 $('bFlat').addEventListener('click',()=>{if($('bFlat').classList.contains('off'))return;pushUndo();applyE(flattenAll(E(),ST.sym),true);});
 $('bTri').addEventListener('click',()=>{if($('bTri').classList.contains('off'))return;pushUndo();applyE(triangulateBad(E(),1.5));});
 $('bUndo').addEventListener('click',undo);$('bRedo').addEventListener('click',redo);
-$('bBlank').addEventListener('click',()=>{const k=$('blank').value,b=k==='box'?blankBox():blankSphere();ST.fig='';$('figSel').value='';
+$('bBlank').addEventListener('click',()=>{FIG_WANT='';const k=$('blank').value,b=k==='box'?blankBox():blankSphere();ST.fig='';$('figSel').value='';
   ST.verBase='';ST.ver=0;const m=polyBase(b.V,b.P),s=meshBox(m.V).size;setBase(m,{name:k==='box'?'Заготовка — куб':'Заготовка — шар',dims:{W:Math.round(s[0]),H:Math.round(s[1]),D:Math.round(s[2])}});
   ST.edit=true;$('cEdit').checked=true;compute();renderAll('instant');});
 addEventListener('keydown',e=>{if(!ST.edit||ST.orig||OW.on||/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName))return;const ma=mkUndoKey(e);if(ma&&mkUndoOn(ma))return;const k=e.key.toLowerCase();   // выбран инструмент разметки — Ctrl+Z по разметке (#180), форма не трогается
@@ -704,4 +716,4 @@ function startFig(hash,saved){const hf=/f=([a-z0-9_]+)/.exec(hash||'');return hf
 if(/og/.test(location.hash)){document.body.classList.add('og');ST.nums=false;ST.small=false;$('cNums').checked=false;}
 metalUI();verOptions();
 if(typeof THREE==='undefined'){loading(true,'Не загрузилась 3D-библиотека — проверьте интернет');}
-else{const f=startFig(location.hash,store('shepherd-fig'));$('figSel').value=f;loadFigure(f);}
+else{figDog(store('shepherd-fig'));const f=startFig(location.hash,store('shepherd-fig'));figShow(f);loadFigure(f);}

@@ -108,6 +108,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 .controls .gt:hover{color:var(--accent)}
 .pick{display:flex;gap:14px;align-items:end;flex-wrap:wrap}
 .pick label,.pick .lbl{display:flex;flex-direction:column;gap:4px}
+.pick label[hidden]{display:none}   /* #200 «Название» спрятано: имя файла — по модели и версии */
 .pick select{font:inherit;font-size:14px;padding:7px 10px;min-width:220px;max-width:100%;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
 .pick select:disabled{opacity:.5}
 .pick .t{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-family:var(--f-mono)}

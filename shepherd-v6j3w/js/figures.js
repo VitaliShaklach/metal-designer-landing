@@ -74,5 +74,10 @@ LAZY['orig-shepherd5']={ok:()=>typeof ORIG!=='undefined'&&!!ORIG.shepherd5,wait:
 const S7P=[1];
 S7P.forEach(n=>{const id='shepherd7p'+n,file='plates-'+id;FIGURES[id]={name:'Овчарка 7 — плиты '+n,H:1000,poly:true,plaster:true,need:file,build:()=>modelPoly(id),ref:id,refs:S6REFS};
   LAZY[file]={ok:()=>typeof MODELS_POLY!=='undefined'&&!!MODELS_POLY[id],wait:null};});
+/* ---------- #200 модели мастерской: «Конь | Овчарка» (#modelSel); список «Фигура» — только выбранной (figList в ui.js). model нет — овчарка.
+   file — фигура из файла модели: открывается как «Открыть модель» (owFigFile в owork.js), lines и removed — линии по изломам (#199) и кривые, велённые удалить.
+   Имя файла — ключ разметки в браузере: не переименовывать. horse.glb в git нет — на сайте конь пока не откроется */
+FIGURES.horse_orig={name:'Конь на стену',model:'horse',file:{url:'../horse-h8m2q/horse.glb',name:'Конь на стену.glb',lines:'../horse-h8m2q/lines.json',removed:'../horse-h8m2q/removed.json'}};
+const figModel=id=>(FIGURES[id]||{}).model||'shepherd';
 (()=>{const sel=typeof document!=='undefined'&&document.getElementById?document.getElementById('figSel'):null;let at=sel&&sel.querySelector('option[value="shepherd7_orig"]');if(!at)return;
   S7P.forEach(n=>{const id='shepherd7p'+n;if(sel.querySelector('option[value="'+id+'"]'))return;const o=document.createElement('option');o.value=id;o.textContent=FIGURES[id].name;at.after(o);at=o;});})();

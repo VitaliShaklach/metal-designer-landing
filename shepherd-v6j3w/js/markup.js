@@ -122,6 +122,11 @@ function mkMovePoint(s,i,p){const o={k:s.k,pts:s.pts.map(q=>q.slice())},n=o.pts.
 function mkAddPoint(s,j,p){const o={k:s.k,pts:s.pts.map(q=>q.slice())};if(s.closed)o.closed=true;o.pts.splice(j+1,0,p.slice());return o;}
 // расстояние от точки до отрезков (пары точек)
 function mkNearSeg(p,S){const A=[...p,...p];let d=Infinity;for(let j=0;j<S.length;j+=6)d=Math.min(d,mkSegSeg(S,j,A,0)[0]);return d;}
+/* #200 разметка коня уже в браузере (было на странице коня, #199): штрихи из removed и их куски после «Зачеркнуть» — убрать; ломаные 'line', совпадающие с цельной кривой 'pen' из lines, — сделать 'pen';
+   своё не трогается. Менять нечего — тот же массив */
+function mkTidy(mk,lines,removed){const S=p=>';'+p.map(q=>JSON.stringify(q)).join(';')+';',inside=(a,b)=>S(b).includes(S(a))||S(b).includes(S(a.slice().reverse())),whole=new Set(lines.filter(s=>s.k==='pen').map(s=>S(s.pts)));
+  let changed=false;const out=mk.filter(s=>{const gone=removed.some(r=>inside(s.pts,r.pts));if(gone)changed=true;return !gone;}).map(s=>{if(s.k!=='line'||!whole.has(S(s.pts)))return s;changed=true;return {...s,k:'pen'};});
+  return changed?out:mk;}
 /* горячие клавиши одним списком: из него и шпаргалка «⌨», и подсказка под холстом (строки с hint) */
 const MK_KEYS=[{t:'левая кнопка — рисовать',hint:true},{t:'правая — крутить',hint:true},{t:'Shift + правая — сдвиг (или Ctrl + правая)',hint:true},{t:'колесо — масштаб',hint:true},
   {t:'Enter или двойной клик — закончить линию'},{t:'Esc — отменить текущую линию'},{t:'Ctrl+Z — убрать последнее (идёт линия — её последнюю точку)'},{t:'Ctrl+Y — вернуть'},

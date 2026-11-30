@@ -140,3 +140,10 @@ test('mkReplace + mkUndo → прежняя разметка; mkRedo → нов�
   run('U=mkUndo(H2)');assert.deepStrictEqual(J(run('U.mk')),[L(2),L(3)]);run('U=mkUndo(U)');assert.deepStrictEqual(J(run('U.mk')),[L(1),L(2),L(3)]);
   run('U=mkRedo(U)');assert.deepStrictEqual(J(run('U.mk')),[L(2),L(3)]);run('U=mkRedo(U)');assert.deepStrictEqual(J(run('U.mk')),[L(2)]);
   assert.strictEqual(run('mkReplace(H,H.mk)===H'),true,'ничего не поменялось — тот же h, шага отмены нет');});
+// #200: разметка коня уже в браузере — убрать удалённые Виталием кривые, остальные кривые сделать цельными (было tidy на странице коня)
+const P=(...x)=>x.map(n=>[n,n+1,0]),S=(k,pts)=>({k,pts}),tidy=(mk,lines,rem)=>{c.A=mk;c.B=lines;c.C=rem;return run('mkTidy(A,B,C)');};
+test('mkTidy: удалённый штрих и его кусок (в любую сторону) уходят, своя линия цела',()=>{const own=S('line',P(100,101)),rem=[{pts:P(1,2,3,4,5)}];
+  assert.deepStrictEqual(J(tidy([S('line',P(1,2,3,4,5)),own,S('line',P(2,3,4)),S('line',P(5,4))],[],rem)),[own]);});
+test('mkTidy: ломаная, совпадающая с цельной кривой из lines, становится pen; чужие и «Линия» не трогаются',()=>{const lines=[S('pen',P(1,2,3)),S('line',P(7,8,9))],own=S('line',P(1,2,4));
+  assert.deepStrictEqual(J(tidy([S('line',P(1,2,3)),own,S('line',P(7,8,9))],lines,[])),[S('pen',P(1,2,3)),own,S('line',P(7,8,9))]);});
+test('mkTidy: менять нечего — тот же массив',()=>{const mk=[S('pen',P(1,2,3)),S('line',P(10,11))];c.A=mk;c.B=[S('pen',P(1,2,3))];c.C=[{pts:P(50,51,52)}];assert.strictEqual(run('mkTidy(A,B,C)===A'),true);});
