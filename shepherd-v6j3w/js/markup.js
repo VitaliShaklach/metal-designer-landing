@@ -66,15 +66,18 @@ function mkPush(h,list){if(!list||!list.length)return h;return {mk:h.mk.concat(l
 // убрать: идёт линия — её последнюю точку (последняя — линия пропадает целиком; в «вернуть» точки не идут); иначе — последний законченный шаг, он уходит в «вернуть»
 function mkUndo(h){if(h.cur)return {mk:h.mk,cur:h.cur.pts.length>1?{...h.cur,pts:h.cur.pts.slice(0,-1)}:null,und:h.und,red:h.red};const u=h.und[h.und.length-1]||(h.mk.length?{add:1}:null);if(!u)return h;   // шагов нет, а штрихи есть (разметка из браузера) — по одному с конца
   if(u.ins)return {mk:mkSwap(h.mk,u.at,u.ins.length,u.del),cur:h.cur,und:h.und.slice(0,-1),red:h.red.concat([u])};
+  if(u.was)return {mk:u.was,cur:h.cur,und:h.und.slice(0,-1),red:h.red.concat([u])};
   if(u.clear)return {mk:u.clear,cur:h.cur,und:h.und.slice(0,-1),red:h.red.concat([{clear:u.clear}])};const n=u.add;
   return {mk:h.mk.slice(0,h.mk.length-n),cur:h.cur,und:h.und.slice(0,-1),red:h.red.concat([{add:h.mk.slice(h.mk.length-n)}])};}
 // «Очистить разметку»: вся разметка — один шаг отмены; линия в процессе просто пропадает (она ещё не штрих)
 function mkClearAll(h){if(!h.mk.length)return h.cur?{mk:h.mk,cur:null,und:h.und,red:h.red}:h;return {mk:[],cur:null,und:h.und.concat([{clear:h.mk}]),red:[]};}
 // вернуть убранное
-function mkRedo(h){const r=h.red[h.red.length-1];if(!r)return h;if(r.ins)return {mk:mkSwap(h.mk,r.at,r.del.length,r.ins),cur:h.cur,und:h.und.concat([r]),red:h.red.slice(0,-1)};if(r.clear)return {mk:[],cur:h.cur,und:h.und.concat([{clear:h.mk}]),red:h.red.slice(0,-1)};return {mk:h.mk.concat(r.add),cur:h.cur,und:h.und.concat([{add:r.add.length}]),red:h.red.slice(0,-1)};}
+function mkRedo(h){const r=h.red[h.red.length-1];if(!r)return h;if(r.now)return {mk:r.now,cur:h.cur,und:h.und.concat([r]),red:h.red.slice(0,-1)};if(r.ins)return {mk:mkSwap(h.mk,r.at,r.del.length,r.ins),cur:h.cur,und:h.und.concat([r]),red:h.red.slice(0,-1)};if(r.clear)return {mk:[],cur:h.cur,und:h.und.concat([{clear:h.mk}]),red:h.red.slice(0,-1)};return {mk:h.mk.concat(r.add),cur:h.cur,und:h.und.concat([{add:r.add.length}]),red:h.red.slice(0,-1)};}
 // замена штриха (#191: «Зачеркнуть» убрал сторону, «Точки» передвинули или добавили точку): шаг {at, del:[был], ins:[стали]} — ins может быть пустым
 const mkSwap=(mk,at,n,ins)=>mk.slice(0,at).concat(ins,mk.slice(at+n));
 function mkSplice(h,at,ins){if(at<0||at>=h.mk.length)return h;return {mk:mkSwap(h.mk,at,1,ins),cur:h.cur,und:h.und.concat([{at,del:[h.mk[at]],ins}]),red:[]};}
+// вся разметка заменена разом (#202 «Ластик»): один шаг отмены {was, now}; та же разметка — тот же h
+function mkReplace(h,mk){if(mk===h.mk)return h;return {mk,cur:h.cur,und:h.und.concat([{was:h.mk,now:mk}]),red:[]};}
 // клавиши отмены → 'undo' | 'redo' | ''; русская раскладка: Я = Z, Н = Y
 function mkUndoKey(e){if(!(e.ctrlKey||e.metaKey)||typeof e.key!=='string')return '';const k=e.key.toLowerCase(),z=k==='z'||k==='я';if(z&&!e.shiftKey)return 'undo';return z||k==='y'||k==='н'?'redo':'';}
 /* ---------- #191 «Зачеркнуть» по своей линии и «Точки» ----------
@@ -102,6 +105,16 @@ function mkCut(mk,x,drape,sym,marks){const X=drape(x.pts);if(!X.length)return nu
   let best=null;mk.forEach((s,i)=>{const mark=s.k==='cross';if(mark&&!marks)return;mkSides(s).forEach((q,j)=>{const m=sym?mkMirror({k:s.k,pts:q}):null;
     (m?[q,m.pts]:[q]).forEach(v=>{if(!near(v))return;const d=mkCrossAt(X,drape(v))+(mark?1:0);if(d<Infinity&&(!best||d<best.d))best={d,i,j};});});});
   if(!best)return null;const s=mk[best.i];return {at:best.i,ins:s.k==='line'?mkDropSide(s,best.j):[]};}
+/* #202 «Ластик»: hits = [{i — штрих, j — сторона из mkSides}]. У линии из кликов уходят названные стороны, остаток — открытые линии; перо и пометка уходят целиком.
+   Ничего не задето — тот же mk; нетронутые штрихи — те же объекты */
+function mkErase(mk,hits){const by=new Map();hits.forEach(h=>{if(!by.has(h.i))by.set(h.i,new Set());by.get(h.i).add(h.j);});let hit=false;const out=[];
+  mk.forEach((s,i)=>{const left=by.has(i)?mkEraseSides(s,by.get(i)):null;if(left){hit=true;out.push(...left);}else out.push(s);});return hit?out:mk;}
+// что осталось от штриха без сторон J (не задет — null). Замкнутую (и ту, чьи концы сошлись, как у mkDropSide) обходим по кругу от стёртой стороны — на стыке начала и конца она не рвётся
+function mkEraseSides(s,J){const n=mkSides(s).length,gone=[...J].filter(j=>j>=0&&j<n);if(!gone.length)return null;if(s.k!=='line')return [];
+  const P=s.pts,near=!s.closed&&mkClosed(P),dup=near&&mkDist(P[0],P[P.length-1])<MK_SAME,Q=dup?P.slice(0,-1):P,ring=s.closed||near,m=Q.length,sides=ring?m:m-1,from=ring?gone[0]+1:0,out=[];let run=[];
+  // зазор между почти сошедшимися концами, оставшийся один, — не линия
+  const end=()=>{const gap=near&&!dup&&run.length===2&&run[0]===P[m-1]&&run[1]===P[0];if(run.length>1&&!gap)out.push({k:'line',pts:run.map(p=>p.slice())});run=[];};
+  for(let k=0;k<sides;k++){const j=(from+k)%sides;if(J.has(j)){end();continue;}if(!run.length)run.push(Q[j]);run.push(Q[(j+1)%m]);}end();return out;}
 // «Точки»: новая копия линии с точкой i в p; у замкнутой повтором первой точки оба конца едут вместе
 function mkMovePoint(s,i,p){const o={k:s.k,pts:s.pts.map(q=>q.slice())},n=o.pts.length;if(s.closed)o.closed=true;
   const both=!s.closed&&(i===0||i===n-1)&&n>2&&mkDist(s.pts[0],s.pts[n-1])<MK_SAME;o.pts[i]=p.slice();if(both){o.pts[0]=p.slice();o.pts[n-1]=p.slice();}return o;}
@@ -112,5 +125,5 @@ function mkNearSeg(p,S){const A=[...p,...p];let d=Infinity;for(let j=0;j<S.lengt
 /* горячие клавиши одним списком: из него и шпаргалка «⌨», и подсказка под холстом (строки с hint) */
 const MK_KEYS=[{t:'левая кнопка — рисовать',hint:true},{t:'правая — крутить',hint:true},{t:'Shift + правая — сдвиг (или Ctrl + правая)',hint:true},{t:'колесо — масштаб',hint:true},
   {t:'Enter или двойной клик — закончить линию'},{t:'Esc — отменить текущую линию'},{t:'Ctrl+Z — убрать последнее (идёт линия — её последнюю точку)'},{t:'Ctrl+Y — вернуть'},
-  {t:'«Зачеркнуть» поперёк линии — убрать её сторону'},{t:'галочка «Точки»: тянуть кружок — двигать точку'},{t:'Alt + клик по стороне — новая точка (при «Точках»)'}];
-const mkHint=()=>'Разметка: '+MK_KEYS.filter(k=>k.hint).map(k=>k.t).join(', ');
+  {t:'«Зачеркнуть» поперёк линии — убрать её сторону'},{t:'Ластик: клик — стереть линию, протяжка — всё по пути'},{t:'галочка «Точки»: тянуть кружок — двигать точку'},{t:'Alt + клик по стороне — новая точка (при «Точках»)'}];
+const mkHint=tool=>'Разметка: '+MK_KEYS.filter(k=>k.hint).map(k=>k.t).join(', ').replace('рисовать',tool==='erase'?'стирать':'рисовать');   // #202: «Ластик» не рисует

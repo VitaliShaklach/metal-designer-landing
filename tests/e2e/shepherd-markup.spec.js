@@ -244,9 +244,11 @@ test('шпаргалка и подсказка — из одного списк�
   const keys = await page.evaluate(() => MK_KEYS.map(k => k.t));
   expect(await page.locator('#keysBox li').allTextContents()).toEqual(keys);
   expect(await page.locator('#bKeys').getAttribute('title')).toBe(keys.join('\n'));
-  for (const t of ['pen', 'line', 'cross']) {
+  expect(keys).toContain('Ластик: клик — стереть линию, протяжка — всё по пути');
+  for (const t of ['pen', 'line', 'cross', 'erase']) {
     await page.click('#mk_' + t);
     expect(await page.locator('#hint').textContent(), t).toContain('Shift + правая — сдвиг');
+    expect(await page.locator('#hint').textContent(), t).toContain(t === 'erase' ? 'левая кнопка — стирать' : 'левая кнопка — рисовать');
     await page.click('#mk_' + t);
   }
   await page.click('#bKeys');
@@ -517,3 +519,229 @@ for (const f of ['shepherd7_orig', 'shepherd6']) {
     expect(errs).toEqual([]);
   });
 }
+
+/* ---------- #202 «Ластик»: клик — стереть линию, протяжка — всё по пути ---------- */
+const undoLen = page => page.evaluate(() => MK.und.length);
+const red = page => page.evaluate(() => MK.hi ? MK.hi.n : 0);   // сколько сторон подсвечено красным
+const eraser = async page => { if (await page.evaluate(() => ST.tool !== 'erase')) await page.click('#mk_erase'); };
+// «Линия» мышью по точкам поверхности
+async function line(page, P) {
+  if (await page.evaluate(() => ST.tool !== 'line')) await page.click('#mk_line');
+  for (const p of P) await click(page, p);
+  await page.keyboard.press('Enter');
+}
+// три параллельных штриха и протяжка поперёк них: {lines, from, to}
+async function three(page, f) {
+  if (f === 'shepherd7_orig') {
+    const lines = [];
+    for (const y of [640, 605, 570]) lines.push(await onFront(page, [[-45, y], [45, y]]));
+    const [from, to] = await onFront(page, [[0, 665], [0, 545]]);
+    return {lines, from, to};
+  }
+  const F = await faces(page), v = F.up.map((x, k) => x - F.across[k]), shift = (p, t) => p.map((x, k) => x + v[k] * t);
+  return {lines: [-.6, 0, .6].map(t => F.line.map(p => shift(p, t))), from: shift(F.across, -.95), to: shift(F.across, .95)};
+}
+// левую нажали в from и ведут к to — не отпуская
+async function hold(page, from, to, steps = 8) {
+  const [A, B] = await project(page, [from, to]);
+  await page.mouse.move(...A);
+  await page.mouse.down();
+  await page.mouse.move(...B, {steps});
+  await page.waitForTimeout(100);
+}
+const lift = async page => { await page.mouse.up(); await page.waitForTimeout(100); };
+
+for (const f of ['shepherd7_orig', 'shepherd6']) {
+  test(`«Ластик»: клик стирает одну сторону линии, перед этим она красная; Ctrl+Z возвращает (${f})`, async ({page}) => {
+    test.slow();
+    const errs = await open(page, f);
+    let P;
+    if (f === 'shepherd7_orig') P = await onFront(page, [[-45, 640], [45, 640], [45, 570]]);
+    else { const F = await faces(page); P = [F.line[0], F.up, F.line[1]]; }
+    await line(page, P);
+    const was = await mk(page);
+    expect(was[0].pts.length).toBe(3);
+    await eraser(page);
+    expect(await page.locator('#mkNote').textContent()).toContain('Ластик: клик — стереть линию, протяжка — всё по пути');
+    const avg = was[0].pts[0].map((x, k) => (x + was[0].pts[1][k]) / 2);
+    const s = f === 'shepherd7_orig' ? await mid(page, was[0].pts[0], was[0].pts[1]) : avg;
+    await hover(page, s);
+    expect(await red(page), 'под курсором — красным').toBe(1);
+    expect(await mk(page), 'наведение ничего не стирает').toEqual(was);
+    await click(page, s);
+    const m = await mk(page);
+    expect(m.map(x => [x.k, x.pts.length])).toEqual([['line', 2]]);
+    expect(m[0].pts, 'осталась вторая сторона').toEqual(was[0].pts.slice(1));
+    expect(await red(page)).toBe(0);
+    expect(await page.evaluate(() => [$('msg').textContent, ST.mkCur])).toEqual(['Стёрто: 1 — Ctrl+Z вернёт', null]);
+    await page.keyboard.press('Control+z');
+    expect(await mk(page)).toEqual(was);
+    await page.keyboard.press('Control+y');
+    expect(await mk(page)).toEqual(m);
+    expect(errs).toEqual([]);
+  });
+
+  test(`«Ластик»: протяжка поперёк трёх штрихов стирает все три при отпускании, одно Ctrl+Z возвращает все (${f})`, async ({page}) => {
+    test.slow();
+    const errs = await open(page, f);
+    const T = await three(page, f);
+    for (const l of T.lines) await line(page, l);
+    const was = await mk(page);
+    expect(was.length).toBe(3);
+    await eraser(page);
+    await hold(page, T.from, T.to);
+    expect(await red(page), 'всё задетое — красным').toBe(3);
+    expect(await mk(page), 'пока не отпустили — всё на месте').toEqual(was);
+    await lift(page);
+    expect(await mk(page)).toEqual([]);
+    expect(await page.evaluate(() => $('msg').textContent)).toBe('Стёрто: 3 — Ctrl+Z вернёт');
+    await page.keyboard.press('Control+z');
+    expect(await mk(page)).toEqual(was);
+    expect(errs).toEqual([]);
+  });
+
+  test(`«Ластик»: быстрая протяжка (один mouse.move через линию) всё равно стирает (${f})`, async ({page}) => {
+    test.slow();
+    const errs = await open(page, f);
+    const T = await three(page, f);
+    await line(page, T.lines[1]);
+    await eraser(page);
+    await hold(page, T.from, T.to, 1);
+    await lift(page);
+    expect(await mk(page)).toEqual([]);
+    expect(errs).toEqual([]);
+  });
+
+  test(`«Ластик»: клик мимо — ни изменений, ни шага отмены; Esc, pointercancel, отпускание мимо холста — ничего не стёрто (${f})`, async ({page}) => {
+    test.slow();
+    const errs = await open(page, f);
+    const T = await three(page, f);
+    await line(page, T.lines[1]);
+    const was = await mk(page), n = await undoLen(page);
+    const same0 = async why => { expect(await mk(page), why).toEqual(was); expect(await undoLen(page), why).toBe(n); expect(await red(page), why).toBe(0); };
+    await eraser(page);
+    await click(page, T.from);
+    await same0('клик мимо');
+    await hold(page, T.from, T.to);
+    expect(await red(page)).toBe(1);
+    await page.keyboard.press('Escape');
+    await same0('Esc');
+    await lift(page);
+    await same0('отпустили после Esc');
+    await hold(page, T.from, T.to);
+    await page.evaluate(() => renderer.domElement.dispatchEvent(new PointerEvent('pointercancel', {pointerId: 1})));
+    await lift(page);
+    await same0('pointercancel');
+    await hold(page, T.from, T.to);
+    await page.mouse.move(5, 5);
+    await lift(page);
+    await same0('отпустили мимо холста');
+    // после всего этого клик по линии стирает как обычно
+    await click(page, was[0].pts[0].map((x, k) => (x + was[0].pts[1][k]) / 2));
+    expect(await undoLen(page)).toBe(n + 1);
+    expect(errs).toEqual([]);
+  });
+}
+
+test('«Ластик»: карандаш уходит целиком; симметрия — красным и стирается на обеих сторонах; «Точки» ему не мешают', async ({page}) => {
+  test.slow();
+  const errs = await open(page);
+  const pts = await rect(page, [[30, 640], [75, 640], [75, 580], [30, 580]]);
+  const [a, b] = await onFront(page, [[-45, 540], [45, 540]]);
+  await page.click('#mk_pen');
+  await hold(page, a, b, 20);
+  await lift(page);
+  const was = await mk(page);
+  expect(was.map(s => s.k)).toEqual(['line', 'pen']);
+  await set(page, 'cSym', true);
+  await set(page, 'cPoints', true);
+  await eraser(page);
+  // зеркальная копия верхней стороны
+  const p = await mid(page, pts[0], pts[1]), m1 = await page.evaluate(p => owNear(OW.G, [-p[0], p[1], p[2]], 40).p, p);
+  await hover(page, m1);
+  expect(await red(page)).toBe(1);
+  const xs = await page.evaluate(() => { const a = MK.hi.m.geometry.attributes.position.array, x = []; for (let i = 0; i < a.length; i += 3) x.push(a[i]); return [Math.min(...x), Math.max(...x)]; });
+  expect(xs[0], 'подсветка и слева').toBeLessThan(-20);
+  expect(xs[1], 'и справа').toBeGreaterThan(20);
+  expect((await dots(page)).n, 'кружков при «Ластике» нет').toBe(0);
+  await click(page, m1);
+  let m = await mk(page);
+  expect(m.map(s => [s.k, s.pts.length])).toEqual([['line', 4], ['pen', was[1].pts.length]]);
+  expect(m[0].pts.every(q => q[0] > 0)).toBe(true);
+  // перо — целиком
+  await click(page, was[1].pts[Math.floor(was[1].pts.length / 3)]);
+  m = await mk(page);
+  expect(m.map(s => s.k)).toEqual(['line']);
+  await page.keyboard.press('Control+z');
+  await page.keyboard.press('Control+z');
+  expect(await mk(page)).toEqual(was);
+  // клик по углу линии при «Точках» — стирает, а не тянет точку
+  await click(page, pts[1]);
+  expect((await mk(page))[0].pts.length).toBe(4);
+  await page.keyboard.press('Control+z');
+  // выключили инструмент — подсветки нет
+  await hover(page, p);
+  expect(await red(page)).toBe(1);
+  await page.click('#mk_erase');
+  expect(await red(page)).toBe(0);
+  expect(errs).toEqual([]);
+});
+
+test('«Ластик»: линия с обратной стороны тонкого места не подсвечивается и не стирается', async ({page}) => {
+  test.slow();
+  const errs = await open(page);
+  // место, где модель тоньше 5 мм (спереди — насквозь — сзади), и короткая линия по его задней стороне
+  const thin = await page.evaluate(() => {
+    const back = (x, y) => { const h = owRay(OW.G, [x, y, -5000], [0, 0, 1]); return h ? h.t - 5000 : null; };
+    const front = (x, y) => { const h = owRay(OW.G, [x, y, 5000], [0, 0, -1]); return h ? 5000 - h.t : null; };
+    for (let y = 995; y > 100; y -= 2) for (let x = -200; x <= 200; x += 2) {
+      const f = front(x, y), b = back(x, y), b2 = back(x + 3, y);
+      if (f === null || b === null || b2 === null || f - b < .5 || f - b > 5 || Math.abs(b2 - b) > 3) continue;
+      const [qx, qy] = mkScr([x, y, f]), h = owHit({clientX: qx, clientY: qy});
+      if (!h || Math.hypot(h[0] - x, h[1] - y, h[2] - f) > 1) continue;
+      return {front: [x, y, f], line: [[x, y, b], [x + 3, y, b2]]};
+    }
+    return null;
+  });
+  expect(thin, 'тонкое место нашлось').not.toBeNull();
+  await page.evaluate(l => { mkSet([{k: 'line', pts: l}]); renderAll(); }, thin.line);
+  const was = await mk(page);
+  expect(await page.evaluate(l => mkDrapeFn()(l).length, thin.line), 'линия на модели нарисована').toBeGreaterThan(0);
+  await eraser(page);
+  await hover(page, thin.front);
+  expect(await red(page)).toBe(0);
+  await click(page, thin.front);
+  expect(await mk(page)).toEqual(was);
+  expect(errs).toEqual([]);
+});
+
+test('«Ластик»: правая кнопка крутит камеру', async ({page}) => {
+  test.slow();
+  const errs = await open(page);
+  await rect(page);
+  const was = await mk(page);
+  await eraser(page);
+  const dir = () => page.evaluate(() => curCam().position.clone().sub(controls.target).normalize().toArray());
+  const d0 = await dir();
+  await release(page, false);
+  expect(same(await dir(), d0)).toBeGreaterThan(.1);
+  expect(await mk(page)).toEqual(was);
+  expect(errs).toEqual([]);
+});
+
+test('«Ластик»: клик у угла с дрожью мыши (меньше 3 px) стирает одно звено, а не два', async ({page}) => {
+  test.slow();
+  const errs = await open(page);
+  const P = await onFront(page, [[-45, 640], [45, 640], [45, 570]]);
+  await line(page, P);
+  const [[x, y]] = await project(page, [P[1]]);
+  await eraser(page);
+  await page.mouse.move(x - 2, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y + 2);
+  await page.mouse.up();
+  await page.waitForTimeout(100);
+  expect((await mk(page)).map(s => s.pts.length), 'одно звено ушло, второе на месте').toEqual([2]);
+  expect(await page.evaluate(() => $('msg').textContent)).toBe('Стёрто: 1 — Ctrl+Z вернёт');
+  expect(errs).toEqual([]);
+});

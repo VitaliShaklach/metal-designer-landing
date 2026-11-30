@@ -413,6 +413,7 @@ body:not(.owview) #toneRow{display:none}   /* #188 «Тон гипса» — т�
 #edPlan.warn{color:#b0700a}
 #stage.editing canvas{cursor:crosshair}
 #stage.drawing canvas{cursor:copy}
+#stage.drawing.erasing canvas{cursor:crosshair}   /* #202 «Ластик»: не «плюс» — он убирает */
 #mkBox{margin:4px 0 8px}
 /* #192: метка «Магнита» — кружок на линии и шве, квадратик на углу */
 .mkaim{position:absolute;width:12px;height:12px;margin:-6px 0 0 -6px;border:2px solid #d0561f;border-radius:50%;box-shadow:0 0 0 1px #fff;pointer-events:none;z-index:3}
