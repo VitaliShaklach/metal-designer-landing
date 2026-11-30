@@ -148,13 +148,17 @@ test('lpPlates: левый бок разбит иначе (линия тольк
   assert.ok(p.P.every(x=>x.length>=3)); });
 
 // --- Task 5: вход CLI (Review Focus 5) ---
-test('lpCheckInput: файл не той фигуры — понятная ошибка; разметка Овчарки 7 — null',()=>{
-  const e=L.lpCheckInput({type:'md-art',ow:{src:'file'},mk:[]}); assert.equal(typeof e,'string'); assert.match(e,/Овчарка 7 — оригинал/);
-  assert.match(L.lpCheckInput({type:'md-art',ow:{src:'fig',id:'shepherd6r'},mk:[]}),/«shepherd6r»/);
-  assert.equal(typeof L.lpCheckInput({type:'other',ow:{src:'fig',id:'shepherd7_orig'},mk:[]}),'string');
-  assert.equal(typeof L.lpCheckInput({type:'md-art',ow:{src:'fig',id:'shepherd7_orig'}}),'string');
-  assert.equal(typeof L.lpCheckInput(null),'string');
-  assert.equal(L.lpCheckInput({type:'md-art',ow:{src:'fig',id:'shepherd7_orig'},mk:[]}),null); });
+// #203: модель — по входному файлу: разметка Овчарки 7 → shepherd, «Конь на стену.glb» (открыт из файла) → horse; другое — {error} с понятным текстом
+test('lpCheckInput: разметка Овчарки 7 — {key:shepherd}, коня — {key:horse}; не тот файл — {error}',()=>{
+  assert.deepEqual(L.lpCheckInput({type:'md-art',ow:{src:'fig',id:'shepherd7_orig'},mk:[]}),{key:'shepherd'});
+  assert.deepEqual(L.lpCheckInput({type:'md-art',ow:{src:'file',id:'Конь на стену.glb',name:'Конь на стену'},mk:[]}),{key:'horse'});
+  const e=L.lpCheckInput({type:'md-art',ow:{src:'file',id:'Бык.glb',name:'Бык'},mk:[]}); assert.equal(typeof e.error,'string'); assert.match(e.error,/«Бык»/); assert.match(e.error,/Овчарка 7 — оригинал/); assert.match(e.error,/Конь на стену/);
+  assert.match(L.lpCheckInput({type:'md-art',ow:{src:'file'},mk:[]}).error,/своей модели/);
+  assert.match(L.lpCheckInput({type:'md-art',ow:{src:'fig',id:'shepherd6r'},mk:[]},{shepherd6r:'Овчарка 6 — оригинал'}).error,/«Овчарка 6 — оригинал»/);
+  assert.match(L.lpCheckInput({type:'md-art',ow:{src:'fig',id:'shepherd6r'},mk:[]}).error,/«shepherd6r»/);
+  assert.match(L.lpCheckInput({type:'other',ow:{src:'fig',id:'shepherd7_orig'},mk:[]}).error,/md-art/);
+  assert.match(L.lpCheckInput({type:'md-art',ow:{src:'file',id:'Конь на стену.glb'}}).error,/нет линий/);
+  assert.equal(typeof L.lpCheckInput(null).error,'string'); });
 
 // --- замкнутость (#194, шаг 4: на .14 рёбра плит у одной плиты — 456, у трёх и больше — 149): соседние куски сходятся по общей линии ---
 // у каждого ребра контура ровно два куска, и обходят его они в разные стороны (кусок слева)
@@ -190,3 +194,51 @@ test('lpLevel: узел только двух плит не уезжает вд�
 test('lpWeld: две вершины в одной точке (три плоскости сошлись) — одна вершина, у плит без повтора; плита, ставшая отрезком, — вон',()=>{
   const V=[[0,0,0],[10,0,0],[10,0,0],[20,0,0],[0,10,0],[20,10,0],[10,-10,0]],P=[[0,1,2,3,5,4],[3,2,1,6],[1,2,6]];
   const r=L.lpWeld(V,P);assert.equal(r.V.length,6);assert.equal(r.P.length,2);assert.ok(r.P.every(Q=>new Set(Q).size===Q.length&&Q.length>=3));assert.equal(r.merged,1); });
+
+// --- #203 конь: сварка модели по положению (на стыках развёртки вершины раздвоены, без сварки заливка кусков встаёт на шве) ---
+test('lpWeldMesh: две грани с раздвоенными вершинами общего ребра — 4 вершины, грани по ним; номера по порядку обхода граней',()=>{
+  const V=new Float32Array([0,0,0, 10,0,0, 0,10,0, 10,0,0, 10,10,0, 0,10,0.0004]),F=new Uint32Array([0,1,2, 3,4,5]),r=L.lpWeldMesh(V,F);
+  assert.equal(r.V.length/3,4); assert.deepEqual([...r.F],[0,1,2,1,3,2]); assert.ok(r.V instanceof Float32Array&&r.F instanceof Uint32Array);
+  assert.equal(L.lpWeldMesh(new Float32Array([0,0,0,1,0,0,0,1,0,1,0,0.002]),new Uint32Array([0,1,2,3,1,2])).V.length/3,4,'2 мкм — уже разные'); });
+
+// --- #203 Task 2а: срез кончика задней стенки вертикальной плоскостью z = z0, срез — одна плоская плита ---
+// призма вдоль y (0..100), сечение по x, z (против часовой с +y): sec — точки [x, z]; грани наружу
+const prism=sec=>{const n=sec.length,V=[];sec.forEach(([x,z])=>V.push([x,0,z]));sec.forEach(([x,z])=>V.push([x,100,z]));
+  const P=[sec.map((_,i)=>n-1-i),sec.map((_,i)=>n+i)];for(let i=0;i<n;i++){const j=(i+1)%n;P.push([i,j,n+j,n+i]);}return {V,P};};
+const nrm=(V,Q)=>{let m=[0,0,0];Q.forEach((i,k)=>{const a=V[i],b=V[Q[(k+1)%Q.length]];m=[m[0]+(a[1]-b[1])*(a[2]+b[2]),m[1]+(a[2]-b[2])*(a[0]+b[0]),m[2]+(a[0]-b[0])*(a[1]+b[1])];});return m;};
+// «домик»: фасад z = 100, бока x = ±50, сзади две наклонные грани с гребнем x = 0, z = −50
+const HOUSE=prism([[50,100],[50,0],[0,-50],[-50,0],[-50,100]]);
+test('prism: грани наружу (нормаль Ньюэлла от центра)',()=>{ const {V,P}=HOUSE,c=[0,50,30];
+  P.forEach(Q=>{const m=nrm(V,Q),p=V[Q[0]];assert.ok(m[0]*(p[0]-c[0])+m[1]*(p[1]-c[1])+m[2]*(p[2]-c[2])>0,JSON.stringify(Q));}); });
+test('lpWallCut: «домик» с гребнем назад — гребень срезан, срез — ровно одна плоская плита z = z0, замкнута, симметрична',()=>{
+  const r=L.lpWallCut(HOUSE,-25);assert.equal(r.caps,1);assert.ok(r.wall>=0);assert.equal(r.P.length,8);
+  assert.ok(r.V.every(v=>v[2]>=-25-0.01),'вершин за срезом нет');assert.ok(r.P[r.wall].every(i=>r.V[i][2]===-25),'плита среза в z = z0');
+  assert.equal(r.P[r.wall].length,4);assert.ok(nrm(r.V,r.P[r.wall])[2]<0,'плита среза наружу (к стене)');
+  assert.equal(plateEdges(r.P),0,'у каждого ребра две плиты');assert.ok(L.lpSym(r.V,r.P));
+  assert.ok(r.V.some(v=>Math.abs(v[0]-25)<1e-9&&v[2]===-25)&&r.V.some(v=>Math.abs(v[0]+25)<1e-9&&v[2]===-25));
+  assert.equal(r.cut,4);assert.equal(r.gone,0);assert.equal(r.bad,0);assert.deepEqual(r.pk,[0,1,2,3,4,5,6,-1]);assert.equal(r.old.filter(i=>i<0).length,4,'4 новые точки на срезе'); });
+test('lpWallCut: z0 за пределами фигуры — плиты не изменились',()=>{
+  const r=L.lpWallCut(HOUSE,-100);assert.deepEqual(r.V,HOUSE.V);assert.deepEqual(r.P,HOUSE.P);assert.equal(r.wall,-1);assert.equal(r.caps,0);assert.equal(r.cut,0); });
+test('lpWallCut: два зуба назад (невыпуклые верх и низ) — каждая плита одним куском, срезов два, замкнута, симметрична',()=>{
+  const T=prism([[50,100],[50,0],[30,-50],[10,0],[-10,0],[-30,-50],[-50,0],[-50,100]]),r=L.lpWallCut(T,-25);
+  assert.equal(r.caps,2);assert.equal(plateEdges(r.P),0);assert.ok(L.lpSym(r.V,r.P));assert.ok(r.V.every(v=>v[2]>=-25));
+  assert.ok(r.P.every(Q=>new Set(Q).size===Q.length&&Q.length>=3));assert.equal(r.P.length,T.P.length+2); });
+test('lpWallCut: зуб целиком за срезом — его плиты ушли (gone), остальное замкнуто',()=>{
+  const T=prism([[50,100],[50,0],[30,-50],[10,0],[-10,0],[-30,-50],[-50,0],[-50,100]]),r=L.lpWallCut(T,-5);
+  assert.equal(plateEdges(r.P),0);assert.ok(L.lpSym(r.V,r.P));assert.equal(r.caps,2);assert.equal(r.gone,0);
+  const r2=L.lpWallCut(prism([[50,100],[50,-20],[30,-20],[30,-60],[10,-60],[10,-20],[-10,-20],[-10,-60],[-30,-60],[-30,-20],[-50,-20],[-50,100]]),-40);
+  assert.equal(r2.gone,2,'задние торцы зубов ушли');assert.equal(r2.caps,2);assert.equal(plateEdges(r2.P),0);assert.ok(L.lpSym(r2.V,r2.P)); });
+test('lpWallCut: детерминированно',()=>{ assert.deepEqual(L.lpWallCut(HOUSE,-25),L.lpWallCut(JSON.parse(JSON.stringify(HOUSE)),-25)); });
+// ревью #203: вершина ровно на z0 (касание) — остаётся (z ≥ z0), плиты как были; мостик островка (Г2) через плоскость среза — пары точек среза сложились
+test('lpWallCut: гребень ровно на z0 — ничего не срезано, плиты как были',()=>{
+  const r=L.lpWallCut(HOUSE,-50);assert.deepEqual(r.P,HOUSE.P);assert.equal(r.caps,0);assert.equal(r.cut,0); });
+test('lpWallCut: вершина ровно на z0, сосед за срезом — точкой среза служит сама вершина (без дубля)',()=>{
+  const T=prism([[50,100],[50,0],[0,-50],[-50,0],[-50,100]]);T.V=T.V.map(p=>Math.abs(p[0])===50&&p[2]===0?[p[0],p[1],-25]:p);
+  const r=L.lpWallCut(T,-25);assert.equal(r.caps,1);assert.equal(r.bad,0);assert.equal(plateEdges(r.P),0);assert.ok(L.lpSym(r.V,r.P));
+  assert.equal(r.old.filter(i=>i<0).length,0,'новых точек нет — режет по вершинам');assert.equal(r.P[r.wall].length,4); });
+test('lpWallCut: плита с вырезом-мостиком к островку (Г2), мостик пересекает z0 — пары сложились, мостик ушёл, остался прямоугольник',()=>{
+  // плита y = 0, нормаль −y: квадрат x 0..100, z −100..0; островок x 40..60, z −70..−30, мостик (50, 0) ↔ (50, −30)
+  const V=[[0,0,0],[50,0,0],[100,0,0],[100,0,-100],[0,0,-100],[50,0,-30],[40,0,-30],[40,0,-70],[60,0,-70],[60,0,-30]];
+  for(const Q of [[0,1,5,6,7,8,9,5,1,2,3,4],[4,3,2,1,5,9,8,7,6,5,1,0]]){const r=L.lpWallCut({V,P:[Q]},-20);
+    assert.equal(r.bad,0,JSON.stringify(Q));assert.equal(r.P.length-r.caps,1);const K=r.P[0];
+    assert.equal(K.length,5,'прямоугольник без шипа (узел мостика на краю остаётся): '+JSON.stringify(K.map(i=>r.V[i])));assert.ok(K.every(i=>r.V[i][2]>=-20));}});

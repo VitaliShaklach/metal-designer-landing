@@ -467,14 +467,16 @@ function lpSym(V,P,tol=0.01){const cen=P.map(p=>{const c=[0,0,0];p.forEach(i=>{f
   return P.every((p,i)=>{const m=p.map(j=>[-V[j][0],V[j][1],V[j][2]]),mc=[-cen[i][0],cen[i][1],cen[i][2]];
     return P.some((q,j)=>dist(mc,cen[j])<=tol*2&&same(m,q.map(k=>V[k])));});}
 
-/* Вход сборщика (Review Focus 5): файл разметки мастерской owJSON — {type:'md-art', ow:{src:'fig', id:'shepherd7_orig'}, mk:[…]}.
-   Не тот файл — текст ошибки (CLI печатает его и выходит с кодом 1), тот — null. names — подписи фигур по id (FIGURES[id].name), для понятного текста. */
-function lpCheckInput(j,names={}){const want='Овчарка 7 — оригинал';
-  if(!j||typeof j!=='object'||j.type!=='md-art')return `Это не файл разметки мастерской (ждали type «md-art»), а сборщик — для «${want}».`;
-  if(!Array.isArray(j.mk))return `В файле разметки нет линий (mk), а сборщик — для «${want}».`;
-  const ow=j.ow||{};if(ow.src==='file')return `Разметка для своей модели${ow.name?' «'+ow.name+'»':''} (открыта из файла), а сборщик — для «${want}».`;
-  if(ow.src!=='fig'||ow.id!=='shepherd7_orig')return `Разметка для «${names[ow.id]||ow.id||'неизвестной фигуры'}», а сборщик — для «${want}».`;
-  return null;}
+/* Вход сборщика (Review Focus 5; #203 — модель по входному файлу): файл разметки мастерской owJSON — {type:'md-art', ow, mk:[…]}.
+   ow {src:'fig', id:'shepherd7_orig'} → {key:'shepherd'}; ow {src:'file', id:'Конь на стену.glb'} (конь открыт из файла, #198) → {key:'horse'}.
+   Не тот файл — {error: текст} (CLI печатает его и выходит с кодом 1). names — подписи фигур по id (FIGURES[id].name), для понятного текста. */
+const LP_INPUT=[{key:'shepherd',src:'fig',id:'shepherd7_orig',name:'Овчарка 7 — оригинал'},{key:'horse',src:'file',id:'Конь на стену.glb',name:'Конь на стену'}];
+function lpCheckInput(j,names={}){const want=LP_INPUT.map(x=>'«'+x.name+'»').join(' и '),err=t=>({error:t+`, а сборщик — для ${want}.`});
+  if(!j||typeof j!=='object'||j.type!=='md-art')return err('Это не файл разметки мастерской (ждали type «md-art»)');
+  if(!Array.isArray(j.mk))return err('В файле разметки нет линий (mk)');
+  const ow=j.ow||{},hit=LP_INPUT.find(x=>x.src===ow.src&&x.id===ow.id);if(hit)return {key:hit.key};
+  if(ow.src==='file')return err(`Разметка для своей модели${ow.name?' «'+ow.name+'»':''} (открыта из файла)`);
+  return err(`Разметка для «${names[ow.id]||ow.id||'неизвестной фигуры'}»`);}
 
 /* Выравнивание в плоскость (спека «Как устроено» п. 5): узел — общий для k плит, их плоскости в одной точке не сходятся — плиты чуть неплоские.
    Попеременно: плоскость плиты — МНК по её вершинам (нормаль в ту же сторону, что была); вершина — точка, ближайшая к плоскостям её плит и к якорю
@@ -507,4 +509,47 @@ function lpWeld(V,P,tol=0.01){const n=V.length,par=Int32Array.from({length:n},(_
   const PA=P.map(Q=>unspike(Q.map(fd))),pk=PA.map((Q,i)=>Q.length>=3?i:-1).filter(i=>i>=0),P2=pk.map(i=>PA[i]),used=[...new Set(P2.flat())].sort((a,b)=>a-b),nw=new Map(used.map((v,i)=>[v,i]));
   return {V:used.map(i=>V[i].slice()),P:P2.map(Q=>Q.map(v=>nw.get(v))),map:V.map((_,i)=>nw.has(fd(i))?nw.get(fd(i)):-1),pk,old:used,merged,dropped:P.length-P2.length};}
 
-module.exports={lpStrokes,lpMergeDup,lpNetwork,lpDrape,lpRegions,lpPlates,lpSym,lpCheckInput,lpLevel,lpWeld};
+/* #203 модель из GLB (конь): сварка вершин по положению (1 мкм, как weld в horse-h8m2q/tools/lines.js) — на стыках развёртки parseGLB отдаёт их раздвоенными.
+   Номера новых вершин — по порядку обхода граней (детерминированно). V, F — плоские массивы. → {V: Float32Array, F: Uint32Array}. */
+function lpWeldMesh(V,F){const map=new Map(),P=[],G=new Uint32Array(F.length),id=new Int32Array(Math.floor(V.length/3)).fill(-1);
+  for(let i=0;i<F.length;i++){const v=F[i];if(id[v]<0){const k=Math.round(V[v*3]*1000)+','+Math.round(V[v*3+1]*1000)+','+Math.round(V[v*3+2]*1000);let j=map.get(k);
+      if(j===undefined){j=P.length/3;P.push(V[v*3],V[v*3+1],V[v*3+2]);map.set(k,j);}id[v]=j;}G[i]=id[v];}
+  return {V:Float32Array.from(P),F:G};}
+
+/* #203 Task 2а: срез кончика задней стенки — готовые плиты режутся вертикальной плоскостью z = z0, остаётся z ≥ z0; модель не меняется.
+   Точка среза на ребре — одна на ребро (общая для обеих плит у ребра: фигура остаётся замкнутой), считается от вершины за срезом к оставшейся —
+   у зеркальной пары рёбер точки строго зеркальны; вершина ровно на z0 — сама точка среза. Плита, которую плоскость режет несколько раз (невыпуклая), — куски по правилу чёт/нечёт вдоль линии
+   среза в её плоскости; точка среза, которую плита проходит дважды (мостик к островку Г2 через плоскость), — пара сама себе (щель нулевой ширины), шип мостика
+   убирается (unspike). Срез закрывается плитой в самой плоскости z = z0 (обход — обратный кромкам срезанных плит, грань наружу, к стене);
+   сечение из нескольких контуров — несколько плит (caps). E = {V:[[x,y,z]], P:[[i…]]} (плиты плоские, грани наружу).
+   → {V, P, wall: номер первой плиты среза (−1 — срезать нечего), caps: плит среза, cut: плит срезано, gone: плит ушло целиком, bad: точки среза плиты не сложились в пары (кусок не замкнут — в отчёт),
+      old: новый номер вершины → старый (−1 — точка на срезе), pk: новая плита → старая (−1 — плита среза)}. */
+function lpWallCut(E,z0){const V0=E.V,P0=E.P,keep=V0.map(p=>p[2]>=z0);
+  if(keep.every(Boolean))return {V:V0.map(p=>p.slice()),P:P0.map(Q=>Q.slice()),wall:-1,caps:0,cut:0,gone:0,bad:0,old:V0.map((_,i)=>i),pk:P0.map((_,i)=>i)};
+  const NV=V0.map(p=>p.slice()),CK=new Map();
+  const cutAt=(a,b)=>{const k=a<b?a+','+b:b+','+a;let id=CK.get(k);if(id!==undefined)return id;const [o,i]=keep[a]?[b,a]:[a,b],A=V0[o],B=V0[i],t=(z0-A[2])/(B[2]-A[2]);
+    if(B[2]===z0){CK.set(k,i);return i;}id=NV.length;NV.push([A[0]+(B[0]-A[0])*t,A[1]+(B[1]-A[1])*t,z0]);CK.set(k,id);return id;};
+  const newell=Q=>{let m=[0,0,0];Q.forEach((i,k)=>{const a=V0[i],b=V0[Q[(k+1)%Q.length]];m=[m[0]+(a[1]-b[1])*(a[2]+b[2]),m[1]+(a[2]-b[2])*(a[0]+b[0]),m[2]+(a[0]-b[0])*(a[1]+b[1])];});return m;};
+  const P=[],pk=[],capNext=new Map();let cut=0,gone=0,bad=0;
+  P0.forEach((Q,qi)=>{const n=Q.length,k=Q.map(i=>keep[i]);if(k.every(Boolean)){P.push(Q.slice());pk.push(qi);return;}if(!k.some(Boolean)){gone++;return;}cut++;
+    // цепочки оставшихся вершин: вход (точка среза) → вершины → выход (точка среза)
+    const ch=[];for(let i=0;i<n;i++){if(!k[i]||k[(i-1+n)%n])continue;const c=[cutAt(Q[(i-1+n)%n],Q[i])];let j=i;while(k[j]){c.push(Q[j]);j=(j+1)%n;}c.push(cutAt(Q[(j-1+n)%n],Q[j]));ch.push(c);}
+    // линия среза в плоскости плиты: d = n × z; точки по ней — чёт/нечёт: [0,1], [2,3]… — отрезки внутри плиты
+    const m=newell(Q),d=[m[1],-m[0],0],pr=id=>NV[id][0]*d[0]+NV[id][1]*d[1];
+    const mate=new Map(),pair=(a,b)=>{mate.set(a[1]+':'+a[2],b);mate.set(b[1]+':'+b[2],a);},ends=ch.flatMap((c,ci)=>[[pr(c[0]),ci,0,c[0]],[pr(c[c.length-1]),ci,1,c[c.length-1]]]);
+    // точка среза, пройденная дважды (выход и вход с тем же номером), — пара сама себе
+    const inS=new Map();ends.forEach(e=>{if(e[2]===0&&!inS.has(e[3]))inS.set(e[3],e);});const gone2=new Set();
+    ends.forEach(e=>{if(e[2]!==1)return;const s=inS.get(e[3]);if(!s||gone2.has(s))return;pair(e,s);gone2.add(s);gone2.add(e);});
+    const pts=ends.filter(e=>!gone2.has(e)).sort((a,b)=>a[0]-b[0]||a[1]-b[1]||a[2]-b[2]);for(let s=0;s+1<pts.length;s+=2)pair(pts[s],pts[s+1]);
+    const used=new Set();ch.forEach((_,c0)=>{if(used.has(c0))return;const out=[];let c=c0;
+      for(let g=0;g<=ch.length;g++){used.add(c);const C=ch[c];out.push(...C);const nx=mate.get(c+':1');if(!nx||nx[2]!==0){bad++;break;}if(ch[nx[1]][0]!==C[C.length-1])capNext.set(ch[nx[1]][0],C[C.length-1]);c=nx[1];if(c===c0)break;}
+      const q=unspike(out);if(q.length>=3){P.push(q);pk.push(qi);}});});
+  // плиты среза: контуры по кромкам (у плиты кромка выход → вход, у плиты среза — вход → выход)
+  const capsAt=P.length,seen=new Set();[...capNext.keys()].sort((a,b)=>a-b).forEach(s=>{if(seen.has(s))return;const L=[];let v=s;
+    while(v!==undefined&&!seen.has(v)){seen.add(v);L.push(v);v=capNext.get(v);}if(L.length>=3){P.push(L);pk.push(-1);}});
+  const caps=P.length-capsAt;
+  // вершины, которые остались в плитах, — по старому порядку, точки среза — за ними
+  const used=[...new Set(P.flat())].sort((a,b)=>a-b),nw=new Map(used.map((v,i)=>[v,i]));
+  return {V:used.map(i=>NV[i]),P:P.map(Q=>Q.map(v=>nw.get(v))),wall:caps?capsAt:-1,caps,cut,gone,bad,old:used.map(i=>i<V0.length?i:-1),pk};}
+
+module.exports={lpStrokes,lpMergeDup,lpNetwork,lpDrape,lpRegions,lpPlates,lpSym,lpCheckInput,lpLevel,lpWeld,lpWeldMesh,lpWallCut};
