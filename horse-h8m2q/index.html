@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Конь на стену</title>
+</head>
+<body>
+<p id="wait">Открываю мастерскую…</p>
+<script>
+/* Конь на стену (#198): своя страница, а мастерская — со страницы овчарки, без копии кода.
+   Берём ../shepherd-v6j3w/index.html как есть, с <base> на его папку, и когда она загрузилась, открываем в ней horse.glb
+   так же, как кнопкой «Открыть модель». Модель не меняется. Имя файла — ключ разметки в браузере: не переименовывать. */
+const SHOP='../shepherd-v6j3w/',MODEL=new URL('horse.glb',location.href).href,LINES=new URL('lines.json',location.href).href,REMOVED=new URL('removed.json',location.href).href,NAME='Конь на стену.glb';
+function autoOpen(MODEL,NAME,LINES,REMOVED){
+  addEventListener('load',()=>{
+    const get=u=>fetch(u,{cache:'no-cache'}).then(r=>{if(!r.ok)throw new Error(r.status);return r;});
+    const blob=get(MODEL).then(r=>r.blob()),lines=get(LINES).then(r=>r.json()).catch(()=>null),removed=get(REMOVED).then(r=>r.json()).catch(()=>[]);
+    // сначала страница достраивает свою стартовую фигуру — иначе та легла бы поверх коня
+    const wait=()=>{if(!document.getElementById('loading').hidden){setTimeout(wait,200);return;}
+      blob.then(b=>{openFile([new File([b],NAME)]);opened();}).catch(()=>msg('Конь не загрузился — обновите страницу'));};
+    // швы на текстуре этого коня тёмные, а калька «Текстура» ищет светлые и заливает пятнами целые грани — на старте она выключена
+    // «Править фигуру» мастерская при открытии выключает, и своя разметка из браузера не видна — здесь она включена всегда
+    const opened=()=>{if(!OW.on||OW.id!==NAME){setTimeout(opened,200);return;}OW.calkaOn=false;ST.edit=true;document.getElementById('cEdit').checked=true;renderAll();
+      // линии по изломам (#199) — только пока у этой модели в браузере разметки не было никогда: своя, даже очищенная, главнее
+      Promise.all([lines,removed]).then(([j,rem])=>{if(!j){msg('Линии не загрузились — обновите страницу');return;}if(ST.mkCur)return;
+        if(store(mkKey('file:'+NAME))===null)owFromJSON(j);else tidy(j,rem);});};
+    // разметка уже в браузере: убрать кривые, которые Виталий велел удалить (и их куски после «Зачеркнуть»), остальные кривые сделать цельными; свои правки не трогаются
+    const tidy=(j,rem)=>{const S=p=>';'+p.map(q=>JSON.stringify(q)).join(';')+';',inside=(a,b)=>S(b).includes(S(a))||S(b).includes(S(a.slice().reverse()));
+      const whole=new Set(j.mk.filter(s=>s.k==='pen').map(s=>S(s.pts)));let changed=false;
+      const mk=ST.mk.filter(s=>{const out=rem.some(r=>inside(s.pts,r.pts));if(out)changed=true;return !out;}).map(s=>{if(s.k!=='line'||!whole.has(S(s.pts)))return s;changed=true;return {...s,k:'pen'};});
+      if(changed){mkSet(mk);renderAll();}};
+    setTimeout(wait,200);
+  });
+}
+fetch(SHOP+'index.html',{cache:'no-cache'}).then(r=>{if(!r.ok)throw new Error(r.status);return r.text();}).then(html=>{
+  // document.write оставляет прежние const этой страницы, поэтому значения — аргументами, а не новыми const
+  const run='<script>('+autoOpen+')('+JSON.stringify(MODEL)+','+JSON.stringify(NAME)+','+JSON.stringify(LINES)+','+JSON.stringify(REMOVED)+');<\/script>';
+  const page=html.replace('<head>','<head>\n<base href="'+new URL(SHOP,location.href).href+'">')
+    .replace(/<title>[^<]*<\/title>/,'<title>Конь на стену</title>')
+    .replace('</body>',run+'\n</body>');
+  document.open();document.write(page);document.close();
+}).catch(()=>{document.getElementById('wait').textContent='Мастерская не загрузилась — обновите страницу';});
+</script>
+</body>
+</html>
