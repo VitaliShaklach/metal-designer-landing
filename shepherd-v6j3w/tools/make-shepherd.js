@@ -32,6 +32,13 @@ VARIANTS.shepherd6={src:'from-dev/art/tools/plates/out/plates_s6.json',plates:tr
   head:VARIANTS.shepherd6r.head,
   post:'Обработка «как доберман»: конвейер (`plates.js … tag=_s6`, `clean=13`) свёл в точку короткие рёбра < 13 мм — схлопнуто 30, пропущено 25 (самопересечение 19, узкая плита 4, один конец на середине 2); затем этот скрипт слил швы с изломом < 1° (`clean.js` mergeSeam, зеркальная пара — вместе; правка с новым жёстким нарушением откатывается) — список ниже. Остальные лишние швы не трогали.',
   about:'плиты конвейера `plates.js round=1 ang=4 mm=3 seed=2e-4 mina=1.5e-4 tag=_s6` (`clean=13`) по модели Meshy 7.1 `Meshy_AI_welded_adult_shepherd_final_20261122` (158 336 треугольников, гранёная, швы на текстуре) + слияние швов с изломом < 1°, высота 1000 мм, морда на +Z, симметричная'};
+// Овчарка 7 — плиты N (#194, план 2026-11-29-shepherd7-line-plates, задача 5): плиты сборщика по линиям обводки Виталия (tools/line-plates.js N → tools/lineplates/shepherd7pN.json, уже плоские);
+// clean:false — чистка «короткие рёбра < 13 мм в точку» двигает углы Виталия дальше 3 мм (против Р2); xf — рядом с плитами, не в from-dev (кадр модели → кадр фигуры, для кальки «обводка»)
+const LPD=path.join(__dirname,'lineplates');
+if(fs.existsSync(LPD))fs.readdirSync(LPD).filter(f=>/^shepherd7p\d+\.json$/.test(f)).sort().forEach(f=>{const id=f.slice(0,-5),J=JSON.parse(fs.readFileSync(path.join(LPD,f),'utf8'));
+  VARIANTS[id]={src:`shepherd-v6j3w/tools/lineplates/${id}.json`,plates:true,clean:false,flat:0,nose:false,ticket:J.ticket||194,xf:`shepherd-v6j3w/tools/lineplates/${id}-xf.json`,
+    xfFrom:'кадр модели оригинала (ORIG.shepherd5, мм; линии разметки — в нём же)',head:'Плиты — по линиям обводки Виталия (сборщик `tools/line-plates.js`), без чистки.',post:'Плиты сборщика уже плоские: выравнивание в плоскость (`lpLevel` в `tools/lp-core.js`, с симметрией) — в `tools/line-plates.js`.',about:J.about};});
+if(require.main===module&&args.some(a=>/^shepherd7p\d+$/.test(a)&&!VARIANTS[a]))throw new Error('нет плит '+args.find(a=>/^shepherd7p\d+$/.test(a))+' — сначала node shepherd-v6j3w/tools/line-plates.js <N> "<разметка.json>"');
 const ARG_ID=require.main===module&&args.find(a=>VARIANTS[a]||a==='all'),ARG_SRC=require.main===module&&args.find(a=>/\.obj$/i.test(a));
 let ID=ARG_ID&&ARG_ID!=='all'?ARG_ID:'shepherd',SRC=ARG_SRC||path.join(ROOT,VARIANTS[ID].src);
 const H=1000;
@@ -245,7 +252,7 @@ function make(){const E=loadRef(),IMG=path.join(__dirname,'img'),site=run(SITE),
     const HV=used.map(i=>S.V[i]),HF=keep.map(i=>S.F[i].map(v=>mp.get(v)));['front','side','iso'].forEach(v=>render(path.join(IMG,`${ID}_head_${v}.png`),HV,HF,()=>[196,200,208],v,{S:500,shade:true,group:k=>S.part[keep[k]]}));}
   // Овчарка 3: xf — кадр 600 мм (плиты, облако кальки) → кадр фигуры, по габаритам (как traceMap на странице); деталей на голове — центр детали в той же области, что картинки головы
   let head=null;if(VARIANTS[ID].plates){const B6=E.B6,BF=meshBox(EF.V),s=[0,1,2].map(k=>BF.size[k]/B6.size[k]),c6=(B6.min[0]+B6.max[0])/2,cF=(BF.min[0]+BF.max[0])/2;
-    const xf={s,d:[cF-c6*s[0],BF.min[1]-B6.min[1]*s[1],BF.min[2]-B6.min[2]*s[2]],about:'кадр 600 мм (plates.js, tracing.js) → кадр фигуры '+ID+' (js/plates-'+ID+'.js): p·s + d; пишет tools/make-shepherd.js '+ID};
+    const xf={s,d:[cF-c6*s[0],BF.min[1]-B6.min[1]*s[1],BF.min[2]-B6.min[2]*s[2]],about:(VARIANTS[ID].xfFrom||'кадр 600 мм (plates.js, tracing.js)')+' → кадр фигуры '+ID+' (js/plates-'+ID+'.js): p·s + d; пишет tools/make-shepherd.js '+ID};
     const XF=path.join(ROOT,VARIANTS[ID].xf);fs.mkdirSync(path.dirname(XF),{recursive:true});fs.writeFileSync(XF,JSON.stringify(xf,null,1));
     const tp=S.V.reduce((a,p)=>p[2]>a[2]?p:a),acc=new Map();S.F.forEach((f,fi)=>{const p=S.part[fi],q=acc.get(p)||[0,0,0,0];f.forEach(v=>{q[0]+=S.V[v][1];q[1]+=S.V[v][2];q[3]++;});acc.set(p,q);});
     head=[...acc.values()].filter(q=>q[1]/q[3]>tp[2]-330&&q[0]/q[3]>560).length;}

@@ -266,3 +266,37 @@ test('зелёный штрих пера и красные концы видны
   }
   expect(errs).toEqual([]);
 });
+
+/* ---------- #201 галочка «Сетка пола» (#cGrid): по умолчанию включена, выбор помнится в браузере (shepherd-grid); видна во всех видах мастерской ---------- */
+// галочка на экране, отмечена ли, видна ли сетка на сцене, что в браузере
+const gridState = page => page.evaluate(() => { const c = $('cGrid'); return {row: !!c && c.offsetParent !== null, chk: !!c && c.checked, grid: scene.children.find(o => o instanceof THREE.GridHelper).visible, saved: localStorage.getItem('shepherd-grid')}; });
+
+test('сетка пола выключается галочкой и помнится после перезагрузки', async ({page}) => {
+  test.slow();
+  const errs = await open(page);
+  expect(await gridState(page), 'по умолчанию включена').toEqual({row: true, chk: true, grid: true, saved: null});
+  await page.click('#cGrid');
+  expect(await gridState(page), 'сняли').toEqual({row: true, chk: false, grid: false, saved: '0'});
+  await page.reload();
+  await page.waitForFunction(ready('shepherd7_orig'), null, {timeout: 120000});
+  expect(await gridState(page), 'после перезагрузки — выключена').toEqual({row: true, chk: false, grid: false, saved: '0'});
+  await page.click('#cGrid');
+  expect(await gridState(page), 'отметили снова').toEqual({row: true, chk: true, grid: true, saved: '1'});
+  await page.reload();
+  await page.waitForFunction(ready('shepherd7_orig'), null, {timeout: 120000});
+  expect(await gridState(page), 'после перезагрузки — включена').toEqual({row: true, chk: true, grid: true, saved: '1'});
+  expect(errs).toEqual([]);
+});
+
+test('«Сетка пола» видна у обычной фигуры и у вида оригинала, выбор общий для всех фигур', async ({page}) => {
+  test.slow();
+  const errs = await open(page, 'shepherd6');
+  expect(await gridState(page)).toEqual({row: true, chk: true, grid: true, saved: null});
+  await page.click('#cGrid');
+  await page.evaluate(() => { $('figSel').value = 'shepherd5_orig'; $('figSel').dispatchEvent(new Event('change')); });
+  await page.waitForFunction(() => ST.orig && document.body.classList.contains('origview'), null, {timeout: 120000});
+  expect(await gridState(page), 'вид оригинала').toEqual({row: true, chk: false, grid: false, saved: '0'});
+  await pick(page, 'shepherd7_orig');
+  expect(await gridState(page), 'мастерская обводки').toEqual({row: true, chk: false, grid: false, saved: '0'});
+  expect(errs).toEqual([]);
+});

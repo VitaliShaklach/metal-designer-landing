@@ -116,3 +116,34 @@ test('mkSnapAt: view — расстояние поперёк взгляда; ц�
   assert.strictEqual(run('mkSnapAt([92,0,22],AT,10)'),null,'без view — по прямой');
   assert.deepStrictEqual(J(run('mkSnapAt([40,6,22],AT,10,null,V,()=>true)')),{p:[40,0,0],kind:'line'});
   assert.strictEqual(run('mkSnapAt([93,1,0],AT,10,null,V,()=>false)'),null,'невидимую не берём и вплотную');});
+// #202 «Ластик»: mkErase(mk, [{i — штрих, j — сторона mkSides}]) и один шаг отмены на всю замену (mkReplace)
+const LN=(pts,closed)=>closed?{k:'line',pts,closed:true}:{k:'line',pts};
+const P4=[[0,0,0],[100,0,0],[100,100,0],[200,100,0]],SQ=[[0,0,0],[100,0,0],[100,100,0],[0,100,0]];
+const erase=(mk,hits)=>{c.EM=mk;c.EH=hits;return J(run('mkErase(EM,EH)'));};
+test('mkErase: линия из 4 точек, стёрта средняя сторона → две линии по 2 точки',()=>assert.deepStrictEqual(erase([LN(P4)],[{i:0,j:1}]),[LN([P4[0],P4[1]]),LN([P4[2],P4[3]])]));
+test('mkErase: стёрты стороны 0 и 1 у той же линии → одна линия из 2 точек; повтор попадания не мешает',()=>assert.deepStrictEqual(erase([LN(P4)],[{i:0,j:0},{i:0,j:1},{i:0,j:0}]),[LN([P4[2],P4[3]])]));
+test('mkErase: замкнутая из 4 точек, стёрта одна сторона → открытая из 4 точек',()=>{assert.deepStrictEqual(erase([LN(SQ,true)],[{i:0,j:1}]),[LN([SQ[2],SQ[3],SQ[0],SQ[1]])]);
+  // замкнутая повтором первой точки (так рисует «Линия») — то же, что «Зачеркнуть»
+  assert.deepStrictEqual(erase([LN([...SQ,SQ[0]])],[{i:0,j:1}]),[LN([SQ[2],SQ[3],SQ[0],SQ[1]])]);});
+test('mkErase: у замкнутой две стороны — остаток не рвётся лишний раз на стыке начала и конца',()=>{
+  assert.deepStrictEqual(erase([LN(SQ,true)],[{i:0,j:1},{i:0,j:2}]),[LN([SQ[3],SQ[0],SQ[1]])]);
+  assert.deepStrictEqual(erase([LN([...SQ,SQ[0]])],[{i:0,j:2},{i:0,j:1}]),[LN([SQ[3],SQ[0],SQ[1]])]);});
+test('mkErase: концы почти сошлись (< 6 мм) — выдуманный зазор отдельной линией не остаётся',()=>{const P=[[0,0,0],[100,0,0],[100,100,0],[0,100,0],[0,4,0]];
+  assert.deepStrictEqual(erase([LN(P)],[{i:0,j:0},{i:0,j:3}]),[LN([P[1],P[2],P[3]])]);});
+test('mkErase: все стороны стёрты → штриха нет',()=>assert.deepStrictEqual(erase([LN(P4)],[{i:0,j:0},{i:0,j:1},{i:0,j:2}]),[]));
+test('mkErase: pen и cross — любая сторона → штрих убран целиком',()=>assert.deepStrictEqual(erase([{k:'pen',pts:P4},LN(P4),{k:'cross',pts:[[0,0,0],[1,1,1]]}],[{i:0,j:0},{i:2,j:0}]),[LN(P4)]));
+test('mkErase: попадания в два штриха разом → остальные на местах и в прежнем порядке',()=>assert.deepStrictEqual(erase([L(1),LN(P4),L(3),L(4)],[{i:2,j:0},{i:1,j:1}]),[L(1),LN([P4[0],P4[1]]),LN([P4[2],P4[3]]),L(4)]));
+test('mkErase: пустой hits и мимо → тот же массив; нетронутые штрихи — те же объекты',()=>{c.EM=[LN(P4),L(2)];
+  assert.strictEqual(run('mkErase(EM,[])===EM'),true);assert.strictEqual(run('mkErase(EM,[{i:7,j:0},{i:0,j:9}])===EM'),true);assert.strictEqual(run('mkErase(EM,[{i:0,j:0}]).at(-1)===EM[1]'),true);});
+test('mkReplace + mkUndo → прежняя разметка; mkRedo → новая; два стирания отменяются по одному',()=>{c.H=H0([L(1),L(2),L(3)]);const before=JSON.stringify(c.H);
+  run('H1=mkReplace(H,mkErase(H.mk,[{i:0,j:0}]));H2=mkReplace(H1,mkErase(H1.mk,[{i:1,j:0}]))');assert.deepStrictEqual(J(run('H2.mk')),[L(2)]);assert.strictEqual(JSON.stringify(c.H),before);
+  run('U=mkUndo(H2)');assert.deepStrictEqual(J(run('U.mk')),[L(2),L(3)]);run('U=mkUndo(U)');assert.deepStrictEqual(J(run('U.mk')),[L(1),L(2),L(3)]);
+  run('U=mkRedo(U)');assert.deepStrictEqual(J(run('U.mk')),[L(2),L(3)]);run('U=mkRedo(U)');assert.deepStrictEqual(J(run('U.mk')),[L(2)]);
+  assert.strictEqual(run('mkReplace(H,H.mk)===H'),true,'ничего не поменялось — тот же h, шага отмены нет');});
+// #200: разметка коня уже в браузере — убрать удалённые Виталием кривые, остальные кривые сделать цельными (было tidy на странице коня)
+const P=(...x)=>x.map(n=>[n,n+1,0]),S=(k,pts)=>({k,pts}),tidy=(mk,lines,rem)=>{c.A=mk;c.B=lines;c.C=rem;return run('mkTidy(A,B,C)');};
+test('mkTidy: удалённый штрих и его кусок (в любую сторону) уходят, своя линия цела',()=>{const own=S('line',P(100,101)),rem=[{pts:P(1,2,3,4,5)}];
+  assert.deepStrictEqual(J(tidy([S('line',P(1,2,3,4,5)),own,S('line',P(2,3,4)),S('line',P(5,4))],[],rem)),[own]);});
+test('mkTidy: ломаная, совпадающая с цельной кривой из lines, становится pen; чужие и «Линия» не трогаются',()=>{const lines=[S('pen',P(1,2,3)),S('line',P(7,8,9))],own=S('line',P(1,2,4));
+  assert.deepStrictEqual(J(tidy([S('line',P(1,2,3)),own,S('line',P(7,8,9))],lines,[])),[S('pen',P(1,2,3)),own,S('line',P(7,8,9))]);});
+test('mkTidy: менять нечего — тот же массив',()=>{const mk=[S('pen',P(1,2,3)),S('line',P(10,11))];c.A=mk;c.B=[S('pen',P(1,2,3))];c.C=[{pts:P(50,51,52)}];assert.strictEqual(run('mkTidy(A,B,C)===A'),true);});

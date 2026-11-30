@@ -2,7 +2,7 @@
    Режим фигуры, а не вид: FIGURES.<id>.ow — ключ в ORIG (данные js/orig-<id>.js, общие с видом #146). Расчёт (compute), цифры, таблицы, «Углы» в режиме не работают —
    renderAll() зовёт только owRender(). Рабочая фигура до входа (CUR) остаётся в памяти нетронутой и снова считается, когда выбрали другую фигуру (setBase → owLeave).
    Точка под курсором — owPick: луч по сетке клеток (owGrid/owRay в ow-core.js), а не перебор 158 тыс. треугольников. */
-const OW={on:false,id:'',src:'',name:'',V:null,T:null,F:null,img:null,photos:[],calka:'',calkaOn:true,modelOn:true,seam:null,seamMs:0,mesh:null,G:null,box:null,o3:null,mk3:null,free:[],snap:null,snapK:'',tone:1,seamW:false};   // mk3 — разметка на сцене, free — свободные концы, snap — отрезки магнита (#176); calka/calkaOn/seam — калька и облако швов (#177); modelOn — галочка «Модель» у плоской кальки (#184)
+const OW={on:false,id:'',src:'',fig:'',name:'',V:null,T:null,F:null,img:null,photos:[],calka:'',calkaOn:true,modelOn:true,seam:null,seamMs:0,mesh:null,G:null,box:null,o3:null,mk3:null,free:[],snap:null,snapK:'',tone:1,seamW:false};   // mk3 — разметка на сцене, free — свободные концы, snap — отрезки магнита (#176); calka/calkaOn/seam — калька и облако швов (#177); modelOn — галочка «Модель» у плоской кальки (#184)
 // гипс — светлый тёплый серо-бежевый (спека #175, «Цвета»); с #188 материалы режима берут цвет по «Тону гипса» — owTone(OW.tone).color (шаг 1 — #a29b90, чуть темнее этого)
 const OW_PLASTER=0xb8b0a4;
 /* #177 калька «Текстура»: светлота текселя L = max(r,g,b); L ≤ 0,65 — гипс, L ≥ 0,80 — шов (тёмно-коричневый, почти чёрный), между — плавно. Облако швов для магнита (owSeamCloud) — по тому же верхнему порогу:
@@ -12,21 +12,34 @@ function owBox(V){const min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinit
   for(let i=0;i<V.length;i+=3)for(let k=0;k<3;k++){const x=V[i+k];if(x<min[k])min[k]=x;if(x>max[k])max[k]=x;}return {min,max,size:max.map((x,k)=>x-min[k])};}
 // встроенная фигура режима: подгрузить данные (лениво, как вид #146) и открыть
 function owLoad(id,after){FIG_WANT=id;const f=FIGURES[id];
-  if(!figureReady(id,()=>{if(FIG_WANT===id)owLoad(id,after);},()=>{if(FIG_WANT===id){loading(false);$('figSel').value=ST.orig?ST.orig.id:OW.on?OW.id:ST.ver?'ver:'+ST.verBase+':'+ST.ver:ST.fig||'';msg('Оригинал не загрузился — проверьте интернет и выберите его ещё раз');}})){loading(true,'Загружаю оригинал…');return;}
-  later(()=>{if(FIG_WANT!==id)return;const r=ORIG[f.ow],D=origDecode(r);owOpen({id,name:f.name,V:D.V,T:D.T,F:D.F,tex:r.tex},'fig');if(f.photos)owPhotosLoad(id,f.photos);store('shepherd-fig',id);if(after)after();},'Открываю оригинал…');}
-// войти в режим. src: {id, name, V, T, F, tex (адрес картинки текстуры) | img, photos}; kind: 'fig' — встроенная, 'file' — из «Открыть модель»
+  if(!figureReady(id,()=>{if(FIG_WANT===id)owLoad(id,after);},()=>{if(FIG_WANT===id){loading(false);figShow(figNow());msg('Оригинал не загрузился — проверьте интернет и выберите его ещё раз');}})){loading(true,'Загружаю оригинал…');return;}
+  later(()=>{if(FIG_WANT!==id)return;const r=ORIG[f.ow],D=origDecode(r);owOpen({id,name:f.name,V:D.V,T:D.T,F:D.F,tex:r.tex},'fig');if(f.photos)owPhotosLoad(id,f.photos);store('shepherd-fig',id);figDog(id);if(after)after();},'Открываю оригинал…');}
+/* #200 фигура из файла модели (FIGURES.<id>.file — «Конь на стену»): модель качается один раз за заход на страницу и открывается как «Открыть модель» (owFile) — ключ разметки по имени файла прежний,
+   версии — по id фигуры. Пока качается или читается, выбрали другое (FIG_WANT, OW_SEQ) — не открываем. Калька «Текстура» выключена: швы коня тёмные, а она ищет светлые и заливает пятнами целые грани.
+   «Править фигуру» включена. Разметки в браузере не было никогда → lines.json; была, даже очищенная, — главнее, только mkTidy */
+const OW_BLOB={};let OW_SEQ=0;
+function owFigFile(id,after){FIG_WANT=id;const F=FIGURES[id].file,seq=++OW_SEQ,alive=()=>FIG_WANT===id&&seq===OW_SEQ,get=u=>fetch(u,{cache:'no-cache'}).then(r=>{if(!r.ok)throw new Error(r.status);return r;});
+  // не загрузился: на экране остаётся прежняя фигура; на экране ещё ничего (прямая ссылка) — овчарка, а не пустота
+  const fail=()=>{if(!alive())return;loading(false);const t='«'+FIGURES[id].name+'» не загрузился — обновите страницу';if(OW.on||CUR){figShow(figNow());msg(t);}else{figShow('shepherd');loadFigure('shepherd',()=>msg(t));}};
+  loading(true,'Загружаю модель…');
+  const model=OW_BLOB[id]||(OW_BLOB[id]=get(F.url).then(r=>r.blob()).then(b=>new File([b],F.name)));model.catch(()=>{delete OW_BLOB[id];});
+  const lines=get(F.lines).then(r=>r.json()).catch(()=>null),removed=get(F.removed).then(r=>r.json()).catch(()=>[]);
+  Promise.all([model,lines,removed]).then(([file,j,rem])=>{if(!alive())return;owFile(file,null,{fig:id,alive,done:()=>{OW.calkaOn=false;ST.edit=true;$('cEdit').checked=true;
+        if(j){if(store(mkKey(mkFig()))===null)owFromJSON(j);else{mkSync();const mk=mkTidy(ST.mk,j.mk,rem);if(mk!==ST.mk)mkSet(mk);}}
+        renderAll();if(!j)msg('Линии не загрузились — обновите страницу');store('shepherd-fig',id);if(after)after();}});},fail);}
+// войти в режим. src: {id, name, V, T, F, tex (адрес картинки текстуры) | img, photos, fig — фигура из файла (#200)}; kind: 'fig' — встроенная, 'file' — из файла модели
 function owOpen(src,kind){origLeave();owDrop3D();
-  Object.assign(OW,{on:true,id:src.id,src:kind,name:src.name,V:src.V,T:src.T||null,F:src.F,img:src.img||null,photos:src.photos||[],calka:src.T&&src.tex?'tex':'',calkaOn:true,modelOn:true,seam:null,seamMs:0});$('cModel').checked=true;   // калька по умолчанию — «Текстура», если у модели есть текстура (#177)
+  Object.assign(OW,{on:true,id:src.id,src:kind,fig:src.fig||'',name:src.name,V:src.V,T:src.T||null,F:src.F,img:src.img||null,photos:src.photos||[],calka:src.T&&src.tex?'tex':'',calkaOn:true,modelOn:true,seam:null,seamMs:0});$('cModel').checked=true;   // калька по умолчанию — «Текстура», если у модели есть текстура (#177)
   OW.G=owGrid(OW.V,OW.F);OW.box=owBox(OW.V);
   // что было у рабочей фигуры и в режиме не нужно: инструмент разметки, «Углы», выбор деталей и точек
   if(ST.tool){ST.tool='';mkCtl();}ST.edit=false;$('cEdit').checked=false;   // как у любой фигуры (setBase): открывается без «Править фигуру»
   if(typeof ANG!=='undefined'&&ANG.on){ANG.on=false;ANG.pick=[];stage.classList.remove('angmode');$('angCard').hidden=true;}
-  ST.fig=kind==='fig'?src.id:'';ST.verBase=kind==='fig'?src.id:'';ST.ver=0;ST.refId='';ST.tref='';ST.sel=ST.selB=ST.sv=ST.sp=ST.sp2=-1;ST.seam=null;ST.name=src.name;$('mName').value=ST.name;
+  ST.fig=kind==='fig'?src.id:'';ST.verBase=kind==='fig'?src.id:src.fig||'';ST.ver=0;ST.refId='';ST.tref='';ST.sel=ST.selB=ST.sv=ST.sp=ST.sp2=-1;ST.seam=null;ST.name=src.name;$('mName').value=ST.name;mkSync();
   document.body.classList.add('owview');$('origBox').hidden=false;$('cOrigTex').checked=false;$('cOrigTex').disabled=!(src.T&&src.tex);$('bSave').disabled=false;   // «Сохранить» — только разметка (owJSON, #176)
-  $('origNote').textContent='Оригинал для обводки: модель как есть, расчёта нет';$('figSel').value=kind==='fig'?src.id:'';
+  $('origNote').textContent='Оригинал для обводки: модель как есть, расчёта нет';figShow(kind==='fig'?src.id:src.fig||'');
   if(typeof lightRig==='function')lightRig(true);owToneSet(+store('ow-tone')||1);owSeamWhite(store('ow-seam-white')==='1');   // #188 свет от камеры, «Тон гипса» и «Белые швы» (из браузера) — до сборки: материалы сразу в тоне и с цветом швов
   owBuild(src);fitBox(OW.box,true);renderAll();msg('Оригинал для обводки: '+fmt(OW.F.length/3)+' '+plural(OW.F.length/3,'треугольник','треугольника','треугольников')+', расчёта нет');}
-function owLeave(){if(!OW.on)return;owDrop3D();if(typeof VIEW!=='undefined'&&VIEW.ortho)viewOrtho(false);if(typeof lightRig==='function')lightRig(false);Object.assign(OW,{on:false,V:null,T:null,F:null,img:null,G:null,box:null,photos:[],free:[],snap:null,snapK:'',calka:'',seam:null});
+function owLeave(){if(!OW.on)return;owDrop3D();if(typeof VIEW!=='undefined'&&VIEW.ortho)viewOrtho(false);if(typeof lightRig==='function')lightRig(false);Object.assign(OW,{on:false,fig:'',V:null,T:null,F:null,img:null,G:null,box:null,photos:[],free:[],snap:null,snapK:'',calka:'',seam:null});
   document.body.classList.remove('owview');$('origBox').hidden=true;$('modelRow').hidden=true;$('seamWRow').hidden=true;$('cOrigTex').checked=true;$('cOrigTex').disabled=false;$('bSave').disabled=false;}   // «Текстура» — как была у вида #146 (по умолчанию включена)
 function owDrop3D(){owMkDrop();const o=OW.o3;if(!o)return;OW.o3=OW.mesh=null;if(typeof root!=='undefined'&&root){root.remove(o.mesh);root.remove(o.flat.g);}owFlatDrop(o.flat);o.flat.mg.dispose();o.flat.mh.dispose();o.geo.dispose();o.plaster.dispose();o.depth.dispose();o.basic.dispose();o.seam.dispose();if(o.mask)o.mask.dispose();if(o.tex)o.tex.dispose();o.photo.dispose();Object.values(o.ptex).forEach(t=>{t.dispose();if(t.mask)t.mask.dispose();});}   // #178: фото-калька и загруженные фото (#185: и маски швов); #184: плоская калька (плоскости и их материалы) и материал «только глубина»
 // сетка на сцену: гипс с освещением; галочка «Текстура» — картинка Meshy как есть (как у вида #146)
@@ -165,7 +178,7 @@ function owRender(){if(!OW.on)return;const o=OW.o3,ph=owPhoto();if(o&&ph&&ST.edi
   const fl=!!(o&&ph&&!($('cOrigTex').checked&&o.tex)&&owPhotoOn()&&typeof VIEW!=='undefined'&&owFlatShow(ph.key,VIEW.key,VIEW.ortho));   // #184: плоская калька — в ортовиде своего ракурса, иначе проекция
   if(o){OW.mesh.material=$('cOrigTex').checked&&o.tex?o.basic:fl?owFlatUse(o,ph):owSeamOn()?o.seam:owPhotoOn()?owPhotoUse(o,ph):o.plaster;o.flat.g.visible=fl;}$('modelRow').hidden=!fl;$('cModel').checked=OW.modelOn;owMk3D();req3D();
   $('ttl').textContent=ST.name||OW.name;$('edBox').hidden=!ST.edit;owCalkaUI();mkUI();
-  $('hint').textContent=ST.tool?mkHint():'Оригинал для обводки: левая кнопка — крутить, колесо — масштаб, правая — сдвиг · галочка «Текстура» — швы Meshy или гипс';
+  $('hint').textContent=ST.tool?mkHint(ST.tool):'Оригинал для обводки: левая кнопка — крутить, колесо — масштаб, правая — сдвиг · галочка «Текстура» — швы Meshy или гипс';
   if(ok)renderer.domElement.setAttribute('aria-label',`3D-модель «${ST.name||OW.name}»: оригинал для обводки, ${Math.round(OW.box.size[0])} × ${Math.round(OW.box.size[1])} × ${Math.round(OW.box.size[2])} мм (Ш × В × Г)`);}
 // точка под курсором: {p:[x,y,z], uv:[u,v]|null, n:[x,y,z], tri} или null (промах)
 function owPick(ev){if(!ok||!OW.on||!OW.G)return null;const r=renderer.domElement.getBoundingClientRect(),rc=new THREE.Raycaster();
@@ -218,7 +231,7 @@ function owFromJSON(j){const o=j.ow||{},f=FIGURES[o.id];if(o.src==='file'){owFil
 // версия из браузера: та же фигура, разметка версии — своя (mkKey('<id>.<n>')); пусто — из самой версии
 function owVersion(j,base,n){const edit=ST.edit;loadFigure(base,()=>owVerShow(j,base,n,edit));}
 // фигура уже открыта (owOpen) — сделать её версией n: ключ разметки по версии, пустой — из JSON версии
-function owVerShow(j,base,n,edit,note){ST.ver=n;ST.verBase=base;$('figSel').value='ver:'+base+':'+n;mkSync();if(!ST.mk.length&&Array.isArray(j.mk)&&j.mk.length)mkSet(j.mk);
+function owVerShow(j,base,n,edit,note){ST.ver=n;ST.verBase=base;figShow('ver:'+base+':'+n);mkSync();if(!ST.mk.length&&Array.isArray(j.mk)&&j.mk.length)mkSet(j.mk);
   if(edit){ST.edit=true;$('cEdit').checked=true;}ST.name=j.name||ST.name;$('mName').value=ST.name;renderAll();msg(note||`Открыта версия «${verName(base,n)}»`);}
 
 /* ---------- #179 «Открыть модель» — всегда для обводки (спека, «Решения»: «Открыть модель»): OBJ / GLB / STL → этот режим; старое расчётное открытие (упрощение и расчёт) убрано ----------
@@ -229,13 +242,13 @@ const OW_EXT=['obj','glb','stl'],OW_PIC=['png','jpg','jpeg','webp'],OW_NOTEX='Т
 const OW_WHY={obj:'выберите вместе с OBJ картинку текстуры',objuv:'в OBJ нет развёртки uv',stl:'у STL текстуры не бывает',uri:'у GLB текстура отдельным файлом — откройте модель как OBJ вместе с картинкой',
   multi:'у частей модели разные текстуры или текстура не у всех',nouv:'в модели нет развёртки uv',format:'картинка текстуры не PNG, JPG или WebP',none:''};
 let OW_WAIT=null;   // разметка из .json, открытого раньше своей модели: {id — имя файла модели, mk} — ляжет на модель, когда её откроют (owFile)
-function owFile(file,pic){const ext=file.name.split('.').pop().toLowerCase(),name=file.name.replace(/\.[^.]+$/,'');
-  file.arrayBuffer().then(buf=>later(()=>{const m=ext==='obj'?parseOBJ(new TextDecoder().decode(buf)):ext==='stl'?parseSTL(buf):parseGLB(buf);if(!m.F.length)throw new Error('в файле нет граней');
+function owFile(file,pic,own){const ext=file.name.split('.').pop().toLowerCase(),name=file.name.replace(/\.[^.]+$/,'');
+  file.arrayBuffer().then(buf=>later(()=>{if(own&&!own.alive())return;const m=ext==='obj'?parseOBJ(new TextDecoder().decode(buf)):ext==='stl'?parseSTL(buf):parseGLB(buf);if(!m.F.length)throw new Error('в файле нет граней');
     const D=owMesh(m),img=ext==='glb'?m.img:ext==='obj'&&D.T?pic:null,why=img&&D.T?'':ext==='stl'?'stl':ext==='obj'?(D.T?'obj':'objuv'):m.why||'nouv',n=D.F.length/3;
     if(D.flipped)console.log('модель «'+file.name+'»: треугольники смотрели внутрь (объём '+Math.round(D.vol)+') — обход перевёрнут');
-    const go=tex=>{owOpen({id:file.name,name,V:D.V,T:D.T,F:D.F,tex},'file');
+    const go=tex=>{if(own&&!own.alive())return;owOpen({id:file.name,name,V:D.V,T:D.T,F:D.F,tex,fig:own&&own.fig},'file');
     msg('Открыта модель для обводки: '+fmt(n)+' '+plural(n,'треугольник','треугольника','треугольников')+(why?' · '+OW_NOTEX+(OW_WHY[why]?' ('+OW_WHY[why]+')':''):'')+(pic&&!img&&ext!=='obj'?' · картинку «'+pic.name+'» берём только к OBJ':''));
-    if(OW_WAIT&&OW_WAIT.id===file.name){const w=OW_WAIT;OW_WAIT=null;owMkPut(w.mk);}};
+    if(OW_WAIT&&OW_WAIT.id===file.name){const w=OW_WAIT;OW_WAIT=null;owMkPut(w.mk);}if(own)own.done();};   // own — фигура из файла (#200): {fig, alive, done}
     if(!img){go('');return;}const fr=new FileReader();fr.onload=()=>go(fr.result);fr.onerror=()=>{go('');msg('Модель открыта, но картинку текстуры не прочитать — калька «Текстура» недоступна');};fr.readAsDataURL(img);},'Читаю модель…'));}   // картинка — data:-ссылкой: ссылки blob на странице — только у скачивания (saveBlob в ui.js); не прочиталась — без текстуры
 // разметка из файла — на открытую модель: была другая — не пропадает, Ctrl+Z возвращает её (два шага отмены #180: «добавить» и «очистить»)
 function owMkPut(mk){mkSync();const n=mk.length;if(!n){renderAll();msg(`В файле разметки нет штрихов — разметка «${OW.name}» не тронута`);return;}const keep=ST.mk.length>0&&mkSave(ST.mk)!==mkSave(mk);if(keep){mkDo(mkClearAll);mkDo(mkPush,mk);}else mkSet(mk);
