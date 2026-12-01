@@ -82,7 +82,7 @@ const figModel=id=>(FIGURES[id]||{}).model||'shepherd';
 /* ---------- Конь — плиты N (#203, план docs/superpowers/plans/2026-11-30-horse-plates.md): плиты по линиям Виталия на «Конь на стену» ----------
    Собирает tools/line-plates.js N "<разметка коня.json>" (дальше tools/make-shepherd.js horsepN). HP — круги сборки, как S7P. Модель «Конь» — в списке только при выбранном «Конь».
    Без калек (калька «Обводка» — не в этом тикете); пункт выпадашки — сразу после «Конь на стену» */
-const HP=[1];
+const HP=[1,2,3];
 HP.forEach(n=>{const id='horsep'+n,file='plates-'+id;FIGURES[id]={name:'Конь — плиты '+n,model:'horse',H:1000,poly:true,plaster:true,need:file,build:()=>modelPoly(id)};
   LAZY[file]={ok:()=>typeof MODELS_POLY!=='undefined'&&!!MODELS_POLY[id],wait:null};});
 // пункты кругов сборки — за своим оригиналом (index.html на каждый круг не правим)
