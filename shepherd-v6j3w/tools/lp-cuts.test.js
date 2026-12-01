@@ -44,3 +44,33 @@ test('keep plate untouched',()=>{ const r=plan(bentQuad(),{keep:new Set([0])}); 
 test('deterministic',()=>{ const R=bentQuad().V,V=[...R,...R.map(mx),[0,0,0],[50,30,20],[50,100,20],[0,130,0],[-50,100,20],[-50,30,20]],
   pl={V,P:[[7,6,5,4],[0,1,2,3],[8,9,10,11,12,13]]};
   assert.equal(JSON.stringify(plan(pl)),JSON.stringify(plan(JSON.parse(JSON.stringify(pl))))); });
+
+// ---------- Task 2: резы на модели — lpCutStrokes ----------
+const {lpCutStrokes}=require('./lp-cuts.js'),LC=require('./lp-core.js');
+const sphere=p=>{const l=Math.hypot(...p);return {p:p.map(x=>x*100/l)};};   // подставная поверхность: сфера R = 100
+
+test('lpCutStrokes: endpoints are line points',()=>{ const lineP=[[10.123456789,20,30],[40,50.987654321,60],[-1,2,3]];
+  const S=lpCutStrokes([{a:0,b:1,plate:0}],lineP,()=>({p:[0,0,0]}));
+  assert.equal(S.length,1); assert.equal(S[0].k,'pen'); assert.deepEqual(S[0].pts[0],lineP[0]); assert.deepEqual(S[0].pts.at(-1),lineP[1]);
+  assert.notStrictEqual(S[0].pts[0],lineP[0]); });   // копия: штрих не держит ссылку на lineP
+
+test('lpCutStrokes: middle points on surface, step',()=>{ const a=[100,0,0],b=[0,100,0],S=lpCutStrokes([{a:0,b:1}],[a,b],sphere,{step:3});
+  const pts=S[0].pts,mid=pts.slice(1,-1); assert.ok(mid.length>=Math.ceil(Math.hypot(100,100)/3)-1);
+  mid.forEach(p=>assert.ok(Math.abs(Math.hypot(...p)-100)<1e-6)); });
+
+test('lpCutStrokes: near → null keeps chord point',()=>{ const S=lpCutStrokes([{a:0,b:1}],[[0,0,0],[9,0,0]],()=>null,{step:3});
+  assert.deepEqual(S[0].pts,[[0,0,0],[3,0,0],[6,0,0],[9,0,0]]); });
+
+test('lpCutStrokes: one stroke per cut, in order',()=>{ const lineP=[[0,0,0],[10,0,0],[0,10,0]];
+  const S=lpCutStrokes([{a:0,b:1},{a:0,b:2}],lineP,()=>null); assert.equal(S.length,2); assert.deepEqual(S[1].pts.at(-1),[0,10,0]); });
+
+test('lpCutStrokes: axis cut survives mirror once',()=>{ const S=lpCutStrokes([{a:0,b:1}],[[10,0,50],[-10,0,50]],()=>null);
+  const D=LC.lpMergeDup(LC.lpStrokes(S),4); assert.equal(D.S.length,1); });
+
+test('lpCutStrokes: cut joins existing nodes',()=>{ // квадрат из двух линий (углы в его вершинах) + рез по диагонали
+  const sq=[{k:'line',pts:[[10,0,0],[110,0,0],[110,100,0]]},{k:'line',pts:[[110,100,0],[10,100,0],[10,0,0]]}];
+  const net=mk=>{const D=LC.lpMergeDup(LC.lpStrokes(mk),4);return LC.lpNetwork(D.S,{snap:6,ext:25});};
+  const n0=net(sq),cut=lpCutStrokes([{a:0,b:1}],[[10,0,0],[110,100,0]],p=>({p:[p[0],p[1],0]})),n1=net(sq.concat(cut));
+  assert.equal(n1.N.length,n0.N.length);
+  [[10,0,0],[110,100,0]].forEach(q=>assert.ok(n1.N.some(p=>Math.hypot(p[0]-q[0],p[1]-q[1],p[2]-q[2])<1e-9)));
+  assert.equal(n1.E.length,n0.E.length+2); });   // рез и его зеркало — по ребру

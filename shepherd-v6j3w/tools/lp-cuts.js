@@ -3,6 +3,8 @@
 //   o = {t=3 (порог «гнутая», мм), w=8 (уже — часть недопустима, 2·площадь/периметр), polyDev (из js/edit.js), ban: Set<'a_b'>, keep: Set<плита>}
 //   → {cuts:[{a,b,plate}], left:[плита], stat:{plates,cut,cuts,left,axis,rest}}
 //   cuts — только правая сторона (x ≥ 0) и резы на оси: левые зеркалит lpStrokes. left — гнутые плиты без единого реза.
+// lpCutStrokes(cuts,lineP,near,o): резы → штрихи разметки {k:'pen',pts}, по одному на рез.
+//   Концы — ровно lineP[a], lineP[b] (исходные точки линий углов: сеть берёт их как те же узлы), середина — хорда через o.step мм (3), перенесённая на модель near(p) → {p}|null.
 'use strict';
 const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],
   cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],unit=a=>{const l=Math.hypot(...a)||1;return a.map(x=>x/l);};
@@ -63,4 +65,9 @@ function lpCutPlan(pl,o={}){
   left.sort((x,y)=>x-y);stat.cuts=cuts.length;stat.left=left.length;
   return {cuts,left,stat};}
 
-module.exports={lpCutPlan};
+function lpCutStrokes(cuts,lineP,near,o={}){const step=o.step??3;
+  return cuts.map(({a,b})=>{const A=lineP[a],B=lineP[b],m=Math.max(1,Math.ceil(Math.hypot(...sub(B,A))/step)),pts=[A.slice()];
+    for(let k=1;k<m;k++){const q=A.map((x,t)=>x+(B[t]-x)*k/m),r=near(q);pts.push(r&&r.p?[r.p[0],r.p[1],r.p[2]]:q);}
+    pts.push(B.slice());return {k:'pen',pts};});}
+
+module.exports={lpCutPlan,lpCutStrokes};
