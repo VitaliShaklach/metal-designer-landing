@@ -74,3 +74,24 @@ test('lpCutStrokes: cut joins existing nodes',()=>{ // квадрат из дв�
   assert.equal(n1.N.length,n0.N.length);
   [[10,0,0],[110,100,0]].forEach(q=>assert.ok(n1.N.some(p=>Math.hypot(p[0]-q[0],p[1]-q[1],p[2]-q[2])<1e-9)));
   assert.equal(n1.E.length,n0.E.length+2); });   // рез и его зеркало — по ребру
+
+// ---------- Task 3: ширина части для проверки выхода — lpWidth ----------
+test('lpWidth: 2·area/perimeter',()=>{ const {lpWidth}=require('./lp-cuts.js');
+  assert.ok(Math.abs(lpWidth([[0,0,0],[100,0,0],[100,100,0],[0,100,0]],[0,1,2,3])-50)<1e-9); assert.equal(lpWidth([[0,0,0],[1,0,0]],[0,1]),0); });
+
+// ---------- Task 3: рез не должен задеть чужую линию — lpCutClear ----------
+// сеть сборщика делит штрих реза у чужого узла ближе snap и на пересечении с чужим ребром: такой рез лёг бы не ребром плиты, а ломаной
+const sqNet=()=>{const V=[[0,0,0],[100,0,0],[100,100,0],[0,100,0]];return {pl:{V,P:[[0,1,2,3]],lineP:V.map(p=>p.slice())},net:{N:V.map(p=>p.slice()),E:[{a:0,b:1},{a:1,b:2},{a:2,b:3},{a:3,b:0}]}};};
+test('lpCutClear: clean diagonals are not banned',()=>{ const {lpCutClear}=require('./lp-cuts.js'),{pl,net}=sqNet();
+  assert.equal(lpCutClear(pl,net,{gap:6}).size,0); });
+test('lpCutClear: foreign node near the chord bans it',()=>{ const {lpCutClear}=require('./lp-cuts.js'),{pl,net}=sqNet();
+  net.N.push([52,50,3]);assert.deepEqual([...lpCutClear(pl,net,{gap:6})].sort(),['0_2','1_3']);
+  net.N[4]=[60,50,0];assert.deepEqual([...lpCutClear(pl,net,{gap:6})],[]); });   // 7 мм от обеих — не мешает
+test('lpCutClear: foreign edge crossing the chord bans it',()=>{ const {lpCutClear}=require('./lp-cuts.js'),{pl,net}=sqNet();
+  net.N.push([20,30,0],[30,20,0]);net.E.push({a:4,b:5});assert.deepEqual([...lpCutClear(pl,net,{gap:6})],['0_2']); });
+test('lpCutClear: node at a chord end is the end itself',()=>{ const {lpCutClear}=require('./lp-cuts.js'),{pl,net}=sqNet();
+  net.N.push([0.3,0,0]);assert.equal(lpCutClear(pl,net,{gap:6,same:.5}).size,0); });
+
+// часть меньше sliver сборщик приклеит к соседу (lpRegions, 300 мм²) — рез пропал бы
+test('area: piece smaller than o.area is rejected',()=>{ const r=plan(bentQuad(),{area:6000}); assert.equal(r.cuts.length,0); assert.ok(r.left.includes(0));
+  assert.equal(plan(bentQuad(),{area:300}).cuts.length,1); });
