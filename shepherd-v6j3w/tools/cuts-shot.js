@@ -83,8 +83,11 @@ async function main(){
   pl('needle',R.needle,'иголка (угол < 5°)');pl('selfX',R.selfX,'самопересечение контура');pl('pierce',R.pierce,'протыкание соседней плиты');
   byPlate.forEach(x=>{x.txt=x.why.join('; ');items.push(x);});items.forEach((x,i)=>{x.no='к'+(i+1);});
   // места Виталия (синие «м…»): резали ли рядом (рез ближе 35 мм к точке)
-  const places=PLACES.map((p,i)=>{const s=snap(E4,p.at),near=CUTS.filter(c=>segDist(s.p,c.a,c.b)<35);
-    return Object.assign({no:'м'+(i+1)},p,{at:s.p,src:p.at,shift:+s.d.toFixed(1),plate:s.plate,cuts:near.filter(c=>!c.ban).map(c=>c.no),banned:near.filter(c=>c.ban).map(c=>c.no),
+  // через место проходит рез: середина хорды (без концов, по 15 мм с краю) ближе 35 мм; у места кончается рез: конец ближе 15 мм
+  const through=(p,c)=>{const L=dist(c.a,c.b);if(L<40)return false;const u=sub(c.b,c.a).map(x=>x/L),A=c.a.map((x,k)=>x+u[k]*15),B=c.b.map((x,k)=>x-u[k]*15);return segDist(p,A,B)<35;};
+  const ends=(p,c)=>dist(p,c.a)<15||dist(p,c.b)<15,nos=l=>l.map(c=>c.no+(c.ban?' (запрещён)':''));
+  const places=PLACES.map((p,i)=>{const s=snap(E4,p.at);
+    return Object.assign({no:'м'+(i+1)},p,{at:s.p,src:p.at,shift:+s.d.toFixed(1),plate:s.plate,cuts:nos(CUTS.filter(c=>through(s.p,c))),ends:nos(CUTS.filter(c=>!through(s.p,c)&&ends(s.p,c))),
       items:items.filter(x=>dist(x.at,s.p)<40).map(x=>x.no)});});
   // ---------- SVG ----------
   const VIEWS=[{id:'like-input',title:'как на картинке Виталия (бок x ≥ 0 зеркально — морда вправо, как на картинке)',yaw:-Math.PI/2+0.45,el:0.18,pic:true,mirror:true},
