@@ -79,5 +79,13 @@ S7P.forEach(n=>{const id='shepherd7p'+n,file='plates-'+id;FIGURES[id]={name:'О�
    Имя файла — ключ разметки в браузере: не переименовывать. horse.glb в git нет — на сайте конь пока не откроется */
 FIGURES.horse_orig={name:'Конь на стену',model:'horse',file:{url:'../horse-h8m2q/horse.glb',name:'Конь на стену.glb',lines:'../horse-h8m2q/lines.json',removed:'../horse-h8m2q/removed.json'}};
 const figModel=id=>(FIGURES[id]||{}).model||'shepherd';
-(()=>{const sel=typeof document!=='undefined'&&document.getElementById?document.getElementById('figSel'):null;let at=sel&&sel.querySelector('option[value="shepherd7_orig"]');if(!at)return;
-  S7P.forEach(n=>{const id='shepherd7p'+n;if(sel.querySelector('option[value="'+id+'"]'))return;const o=document.createElement('option');o.value=id;o.textContent=FIGURES[id].name;at.after(o);at=o;});})();
+/* ---------- Конь — плиты N (#203, план docs/superpowers/plans/2026-11-30-horse-plates.md): плиты по линиям Виталия на «Конь на стену» ----------
+   Собирает tools/line-plates.js N "<разметка коня.json>" (дальше tools/make-shepherd.js horsepN). HP — круги сборки, как S7P. Модель «Конь» — в списке только при выбранном «Конь».
+   Без калек (калька «Обводка» — не в этом тикете); пункт выпадашки — сразу после «Конь на стену» */
+const HP=[1,2,3,4];
+HP.forEach(n=>{const id='horsep'+n,file='plates-'+id;FIGURES[id]={name:'Конь — плиты '+n,model:'horse',H:1000,poly:true,plaster:true,need:file,build:()=>modelPoly(id)};
+  LAZY[file]={ok:()=>typeof MODELS_POLY!=='undefined'&&!!MODELS_POLY[id],wait:null};});
+// пункты кругов сборки — за своим оригиналом (index.html на каждый круг не правим)
+(()=>{const sel=typeof document!=='undefined'&&document.getElementById?document.getElementById('figSel'):null;if(!sel)return;
+  [['shepherd7_orig',S7P.map(n=>'shepherd7p'+n)],['horse_orig',HP.map(n=>'horsep'+n)]].forEach(([base,ids])=>{let at=sel.querySelector('option[value="'+base+'"]');if(!at)return;
+    ids.forEach(id=>{if(sel.querySelector('option[value="'+id+'"]'))return;const o=document.createElement('option');o.value=id;o.textContent=FIGURES[id].name;at.after(o);at=o;});});})();
