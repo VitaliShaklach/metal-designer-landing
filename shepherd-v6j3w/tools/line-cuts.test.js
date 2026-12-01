@@ -57,3 +57,16 @@ test('laid and narrow by lineP of output vertices when given',()=>{
   const r=cutRounds(()=>({V:moved,P:[[0,1,2],[0,2,3]],lineP:sq.V}),plan); assert.deepEqual(r.laid,[true,false]);
   const T=thin([200,0,0],[300,40,0]),build=cuts=>cuts.some(c=>c.key===C2.key)?{V:T.map(p=>[p[0],p[1]+5,p[2]]),P:[[0,1,2]],lineP:[...T.slice(0,2),null]}:out(square(0));
   const r2=cutRounds(build,plan); assert.equal(r2.rounds,2); assert.deepEqual([...r2.ban],[C2.key]); });
+
+// ревью: рез, который сеть порвала (не лёг ребром), а у его конца узкая деталь — виноват рез, не линии
+test('narrow at the end of a cut that did not lay → cut is banned',()=>{
+  const build=cuts=>cuts.some(c=>c.key===C2.key)?out(square(0),thin([200.5,0,0],[230,-20,0])):out(square(0),square(200));
+  const r=cutRounds(build,plan); assert.equal(r.rounds,2); assert.deepEqual([...r.ban],[C2.key]); assert.equal(r.narrowFromLines.length,0); });
+test('narrow at the end of a cut that laid → from lines',()=>{
+  const build=()=>out([[200,0,0],[300,40,0],[300,100,0]],thin([200.5,0,0],[230,-20,0]));
+  const r=cutRounds(build,plan); assert.equal(r.ban.size,0); assert.equal(r.narrowFromLines.length,1); });
+test('CLI: explicit keep= file that does not exist → error',()=>{
+  const cp=require('child_process'),os=require('os'),fs=require('fs'),path=require('path'),d=fs.mkdtempSync(path.join(os.tmpdir(),'lc-')),f=path.join(d,'h.json');
+  fs.writeFileSync(f,JSON.stringify({type:'md-art',v:1,ow:{src:'file',id:'Конь на стену.glb'},mk:[]}));
+  const r=cp.spawnSync(process.execPath,[path.join(__dirname,'line-cuts.js'),'9',f,'keep='+path.join(d,'nope.json')],{encoding:'utf8'});
+  assert.equal(r.status,1); assert.match(r.stderr,/не резать/); });

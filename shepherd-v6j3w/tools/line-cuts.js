@@ -18,11 +18,15 @@ const cen=(V,Q)=>Q.reduce((s,i)=>s.map((x,t)=>x+V[i][t]/Q.length),[0,0,0]);
    → {rounds, ban: Set ключей, banned: [{key, round, a, b, plate}], cuts, out, laid: [рез лёг ребром плит выхода], narrowFromCuts: [{plate, w, at, cut, cuts}], narrowFromLines: [{plate, w, at}]} */
 function cutRounds(build,plan,o={}){const w=o.w??8,tol=o.tol??3,max=o.max??3,ban=new Set(),banned=[];
   const hit=(c,u,v)=>!!u&&!!v&&[[c.a,c.b],[mir(c.a),mir(c.b)]].some(([A,B])=>(dist(u,A)<tol&&dist(v,B)<tol)||(dist(u,B)<tol&&dist(v,A)<tol));
+  // конец реза (или его зеркала) ближе tol к точке p
+  const atEnd=(c,p)=>!!p&&[c.a,c.b,mir(c.a),mir(c.b)].some(A=>dist(p,A)<tol);
   for(let r=1;;r++){const cuts=plan(ban),E=build(cuts,r),narrow=[],X=E.lineP||E.V,edges=(_,Q)=>Q.map((a,i)=>[X[a],X[Q[(i+1)%Q.length]]]);
+    const laid=cuts.map(c=>E.P.some(Q=>edges(E.V,Q).some(([u,v])=>hit(c,u,v))));
+    // виноват рез, ставший ребром узкой детали, или не легший рез (сеть его порвала), у конца которого угол узкой детали
     E.P.forEach((Q,k)=>{const wd=lpWidth(E.V,Q);if(wd>=w)return;const es=edges(E.V,Q);
-      narrow.push({plate:k,w:wd,at:cen(E.V,Q),cuts:cuts.filter(c=>es.some(([u,v])=>hit(c,u,v))).map(c=>c.key)});});
+      narrow.push({plate:k,w:wd,at:cen(E.V,Q),cuts:cuts.filter((c,i)=>es.some(([u,v])=>hit(c,u,v))||(!laid[i]&&Q.some(a=>atEnd(c,X[a])))).map(c=>c.key)});});
     const fromCuts=narrow.filter(x=>x.cuts.length);
-    if(!fromCuts.length||r>=max){const laid=cuts.map(c=>E.P.some(Q=>edges(E.V,Q).some(([u,v])=>hit(c,u,v))));
+    if(!fromCuts.length||r>=max){
       return {rounds:r,ban,banned,cuts,out:E,laid,narrowFromCuts:fromCuts.map(x=>Object.assign({},x,{cut:x.cuts[0]})),narrowFromLines:narrow.filter(x=>!x.cuts.length).map(({plate,w,at})=>({plate,w,at}))};}
     fromCuts.forEach(x=>x.cuts.forEach(key=>{if(ban.has(key))return;ban.add(key);const c=cuts.find(q=>q.key===key);banned.push({key,round:r,a:c.a,b:c.b,plate:c.plate});}));}}
 
@@ -56,7 +60,7 @@ function main(){
   let j;try{j=JSON.parse(fs.readFileSync(FILE,'utf8'));}catch(e){fail(`не читается файл разметки «${FILE}»: ${e.message}`);}
   const ck=L.lpCheckInput(j,g('Object.fromEntries(Object.keys(FIGURES).map(k=>[k,FIGURES[k].name]))'));if(ck.error)fail(ck.error);
   if(ck.key!=='horse')fail('резы пока только для «Конь на стену» (#206): Овчарку 7 не режем');
-  let keepList;try{keepList=fs.existsSync(KEEP)?JSON.parse(fs.readFileSync(KEEP,'utf8')):[];}catch(e){fail(`не читается список «не резать» «${KEEP}»: ${e.message}`);}
+  let keepList;try{keepList=NA.keep===undefined&&!fs.existsSync(KEEP)?[]:JSON.parse(fs.readFileSync(KEEP,'utf8'));}catch(e){fail(`не читается список «не резать» «${KEEP}»: ${e.message}`);}
   if(!Array.isArray(keepList)||keepList.some(x=>!x||!Array.isArray(x.at)||x.at.length!==3))fail(`список «не резать» «${KEEP}» — массив [{at:[x,y,z], why}]`);
   const ID='horsep'+NS,t0=Date.now();
   // модель коня — как в line-plates.js (MODELS.horse.load): GLB → owMesh (кадр фигуры, высота 1000 мм) → сварка по положению
@@ -68,7 +72,7 @@ function main(){
   const keep=keepPlates(p,keepList);
   /* gap=<мм> — не брать диагональ, у хорды которой ближе gap мм чужой узел или ребро сети (сеть порвёт рез, он ляжет ломаной). По умолчанию выключено:
      на коне .15 с gap=7 резов легло 46 из 66, но гнутых осталось больше и угол от линии хуже (медиана 4,75 мм против 3,28 без него) */
-  const clear=NA.gap===undefined?new Set():lpCutClear(p,{N:n.N,E:n.E},{gap:num('gap',7)});
+  const clear=NA.gap===undefined?new Set():lpCutClear(p,{N:n.N,E:n.E},{gap:num('gap')});
   console.log(`${ID}: плит до резов ${p.P.length} (${((Date.now()-t0)/1000).toFixed(1)} с); «не резать» — точек ${keepList.length}, плит ${keep.size}; диагоналей у чужих линий ${clear.size}`);
   let last=null;
   const plan=ban=>{const r=lpCutPlan(p,{t:T,w:W,area:O.sliver,polyDev,ban:new Set([...clear,...ban]),keep});last=r;
@@ -92,7 +96,7 @@ function main(){
   cp.execFileSync(process.execPath,[path.join(__dirname,'line-plates.js'),NS,IN,'ticket=206'],{stdio:'inherit'});   // круг сборки — в своём тикете (Г7)
   const OJ=JSON.parse(fs.readFileSync(path.join(OUT,ID+'.json'),'utf8'));
   const r4=x=>{const r=Math.sign(x)*Math.round(Math.abs(x)*1e4)/1e4;return Object.is(r,-0)?0:r;},P4=q=>q.map(r4),C=k=>P4(cen(p.V,p.P[k]));
-  if(JSON.stringify(OJ.V)!==JSON.stringify(R.out.V.map(P4))||JSON.stringify(OJ.P)!==JSON.stringify(R.out.P))fail(`выход line-plates.js (${ID}.json) не совпал с проверкой кругов — проверка резов не про эту сборку`);
+  if(JSON.stringify(OJ.V)!==JSON.stringify(R.out.V.map(P4))||JSON.stringify(OJ.P)!==JSON.stringify(R.out.P))fail(`выход line-plates.js (${ID}.json) не совпал с проверкой кругов: ${ID} записан, но резы по нему не проверены`);
   const list=R.cuts.map((c,i)=>({no:i+1,a:P4(c.a),b:P4(c.b),plate:C(c.plate),round:R.rounds,laid:R.laid[i]}))
     .concat(R.banned.map((c,i)=>({no:R.cuts.length+i+1,a:P4(c.a),b:P4(c.b),plate:C(c.plate),round:c.round,ban:true})));   // запрещённые — в конце, с ban (для снимка)
   fs.writeFileSync(path.join(OUT,'marks',ID+'-cuts.json'),JSON.stringify(list)+'\n');
