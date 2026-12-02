@@ -1,4 +1,4 @@
-// варианты кальки (#172): node --test shepherd-v6j3w/tools/trace-variants.test.js
+// варианты кальки (#172): node --test workshop-m3k8w/tools/trace-variants.test.js
 const test=require('node:test'),assert=require('node:assert'),{tvDecode,tvEncode,tvLen,tvClean,tvSimplify,tvStraight}=require('./trace-variants.js');
 const line=(a,b,n=10)=>Array.from({length:n+1},(_,i)=>a.map((x,k)=>x+(b[k]-x)*i/n));
 test('tvEncode → tvDecode: точки ±0,1 мм',()=>{const L=[[[1.23,-4.5,300],[10,20,30.05]],[[0,0,0],[5,5,5]]],R=tvDecode(tvEncode(L));

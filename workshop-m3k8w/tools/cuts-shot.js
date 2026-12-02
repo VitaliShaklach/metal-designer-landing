@@ -1,5 +1,5 @@
 /* ---------- снимок резов с номерами (#206, план docs/superpowers/plans/2026-12-01-horse-cuts.md, Task 4). Только для разработки, на сайт не влияет ----------
-   node shepherd-v6j3w/tools/cuts-shot.js <N> <out-dir> [разметка.json]   (из корня репозитория; нужен node_modules/playwright)
+   node workshop-m3k8w/tools/cuts-shot.js <N> <out-dir> [разметка.json]   (из корня репозитория; нужен node_modules/playwright)
    Берёт плиты tools/lineplates/horsep<N>.json и horsep1.json, номера резов marks/horsep<N>-cuts.json, линии Виталия (по умолчанию вход .15).
    Рисует SVG (плиты с заливкой по свету, только грани лицом к камере, от дальних к ближним; линии Виталия зелёные, резы оранжевые с номерами,
    узкие детали < 8 мм, иголки, самопересечения и протыкания — красные «к…», места из комментариев #206 — синие «м…»), снимает Playwright → <out-dir>/206-*.png.
@@ -58,7 +58,7 @@ function snap(E,p){let best={d:Infinity};const sub3=sub,dot=(a,b)=>a[0]*b[0]+a[1
 
 async function main(){
   const vm=require('vm'),AV=process.argv.slice(2),[NS,OUTD,INF]=AV,ROOT=path.join(__dirname,'..','..'),LP=path.join(__dirname,'lineplates');
-  if(!/^[1-9]\d*$/.test(NS||'')||!OUTD){console.error('node shepherd-v6j3w/tools/cuts-shot.js <N> <out-dir> [разметка.json]');process.exit(1);}
+  if(!/^[1-9]\d*$/.test(NS||'')||!OUTD){console.error('node workshop-m3k8w/tools/cuts-shot.js <N> <out-dir> [разметка.json]');process.exit(1);}
   const IN=INF||path.join(ROOT,'from-dev/art/tools/plates/src/horse-wall/horse-wall-lines-0112-15.json'),DBG=process.env.SHOT_DEBUG==='1';
   const rd=f=>JSON.parse(fs.readFileSync(f,'utf8')),E4=rd(path.join(LP,'horsep'+NS+'.json')),E1=rd(path.join(LP,'horsep1.json')),E3=fs.existsSync(path.join(LP,'horsep3.json'))?rd(path.join(LP,'horsep3.json')):null;
   const CUTS=rd(path.join(LP,'marks','horsep'+NS+'-cuts.json')),LINES=rd(IN).mk.filter(m=>m.pts&&m.pts.length>1);

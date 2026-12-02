@@ -1,6 +1,6 @@
 # Овчарка 6 (как доберман) — отчёт сборки
 
-Собрано `node shepherd-v6j3w/tools/make-shepherd.js shepherd6` (тикет #171) из `from-dev/art/tools/plates/out/plates_s6.json` — плиты конвейера `plates.js round=1 ang=4 mm=3 seed=2e-4 mina=1.5e-4 tag=_s6` (`clean=13`) по модели Meshy 7.1 `Meshy_AI_welded_adult_shepherd_final_20261122` (158 336 треугольников, гранёная, швы на текстуре) + слияние швов с изломом < 1°, высота 1000 мм, морда на +Z, симметричная; 457 плит, замкнутая, без постамента. Упрощения нет. Файл пересоздаётся при каждом запуске.
+Собрано `node workshop-m3k8w/tools/make-shepherd.js shepherd6` (тикет #171) из `from-dev/art/tools/plates/out/plates_s6.json` — плиты конвейера `plates.js round=1 ang=4 mm=3 seed=2e-4 mina=1.5e-4 tag=_s6` (`clean=13`) по модели Meshy 7.1 `Meshy_AI_welded_adult_shepherd_final_20261122` (158 336 треугольников, гранёная, швы на текстуре) + слияние швов с изломом < 1°, высота 1000 мм, морда на +Z, симметричная; 457 плит, замкнутая, без постамента. Упрощения нет. Файл пересоздаётся при каждом запуске.
 
 ## Цифры
 

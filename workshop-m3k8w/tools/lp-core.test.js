@@ -1,4 +1,4 @@
-// сборщик плит по линиям обводки (#194, план docs/superpowers/plans/2026-11-29-shepherd7-line-plates.md): node --test shepherd-v6j3w/tools/lp-core.test.js
+// сборщик плит по линиям обводки (#194, план docs/superpowers/plans/2026-11-29-shepherd7-line-plates.md): node --test workshop-m3k8w/tools/lp-core.test.js
 const test=require('node:test'),assert=require('node:assert'),L=require('./lp-core.js');
 const {lpStrokes}=L;
 

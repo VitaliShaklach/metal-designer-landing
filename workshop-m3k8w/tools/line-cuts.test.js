@@ -1,4 +1,4 @@
-// CLI резов гнутых плит (#206, план docs/superpowers/plans/2026-12-01-horse-cuts.md, Task 3): node --test shepherd-v6j3w/tools/line-cuts.test.js
+// CLI резов гнутых плит (#206, план docs/superpowers/plans/2026-12-01-horse-cuts.md, Task 3): node --test workshop-m3k8w/tools/line-cuts.test.js
 // Проверка и перезапуск — на подставном сборщике, без модели коня.
 const test=require('node:test'),assert=require('node:assert');
 const {cutRounds,cutsInput,keepPlates}=require('./line-cuts.js');

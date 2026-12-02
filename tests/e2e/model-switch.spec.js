@@ -25,7 +25,7 @@ const pick = (page, sel, v) => page.selectOption(sel, v);
 
 test('мастерская без коня: по умолчанию овчарки, список только их; «Название» спрятано, на его месте выбор модели', async ({page}) => {
   const errs = watch(page);
-  await page.goto('/shepherd-v6j3w/');
+  await page.goto('/workshop-m3k8w/');
   await dogReady(page);
   await expect(page.locator('#modelSel')).toBeVisible();
   await expect(page.locator('#modelSel')).toHaveValue('shepherd');
@@ -40,7 +40,7 @@ test('мастерская без коня: по умолчанию овчарк
 
 test('узкий экран 390: выбор модели виден, прокрутки вбок нет', async ({page}) => {
   await page.setViewportSize({width: 390, height: 844});
-  await page.goto('/shepherd-v6j3w/');
+  await page.goto('/workshop-m3k8w/');
   await dogReady(page);
   await expect(page.locator('#modelSel')).toBeInViewport();
   await expect(page.locator('#mName')).toBeHidden();
@@ -49,7 +49,7 @@ test('узкий экран 390: выбор модели виден, прокр�
 
 test('модели коня на сервере нет: сообщение, прежняя фигура на месте; прямая ссылка — не пустой экран', async ({page}) => {
   await page.route('**/horse.glb', r => r.fulfill({status: 404, body: ''}));
-  await page.goto('/shepherd-v6j3w/');
+  await page.goto('/workshop-m3k8w/');
   await dogReady(page);
   await pick(page, '#modelSel', 'horse');
   await expect(page.locator('#msg')).toContainText('не загрузил');
@@ -57,7 +57,7 @@ test('модели коня на сервере нет: сообщение, пр
   await expect(page.locator('#figSel')).toHaveValue('shepherd');
   await expect(page.locator('#loading')).toBeHidden();
   await page.goto('about:blank');
-  await page.goto('/shepherd-v6j3w/#f=horse_orig');
+  await page.goto('/workshop-m3k8w/#f=horse_orig');
   await dogReady(page);
   await expect(page.locator('#msg')).toContainText('не загрузил');
 });
@@ -66,7 +66,7 @@ test('пока качается модель коня, выбрали овчар
   let release;
   const gate = new Promise(r => { release = r; });
   await page.route('**/horse.glb', async r => { await gate; await r.fulfill({status: 200, body: fs.existsSync(path.join(HORSE, 'horse.glb')) ? fs.readFileSync(path.join(HORSE, 'horse.glb')) : ''}); });
-  await page.goto('/shepherd-v6j3w/');
+  await page.goto('/workshop-m3k8w/');
   await dogReady(page);
   await pick(page, '#modelSel', 'horse');
   await expect(page.locator('#figSel')).toHaveValue('horse_orig');
@@ -106,7 +106,7 @@ test.describe('конь', () => {
     let glb = 0;
     page.on('request', r => { if (r.url().endsWith('/horse.glb')) glb++; });
     await page.goto('/horse-h8m2q/');
-    await page.waitForURL('**/shepherd-v6j3w/#f=horse_orig');
+    await page.waitForURL('**/workshop-m3k8w/#f=horse_orig');
     await horseReady(page);
     await expect(page.locator('#modelSel')).toHaveValue('horse');
     await expect(page.locator('#figSel')).toHaveValue('horse_orig');
@@ -134,7 +134,7 @@ test.describe('конь', () => {
   test('разметка уже в браузере открывается как есть: стёртое не возвращается, удалённые кривые уходят; очищенная остаётся пустой', async ({page}) => {
     test.slow();
     const own = {k: 'line', pts: [[10, 100, 100], [20, 130, 100]]}, mine = LINES.slice(5).concat([own]);
-    await page.goto('/shepherd-v6j3w/');
+    await page.goto('/workshop-m3k8w/');
     await dogReady(page);
     await page.evaluate(([k, v]) => localStorage.setItem(k, v), [KEY, JSON.stringify(mine.concat([{k: 'line', pts: REMOVED[0].pts}]))]);
     await page.goto('/horse-h8m2q/');
@@ -150,7 +150,7 @@ test.describe('конь', () => {
 
   test('овчарка, выбранная последней, возвращается по «Овчарка» — и после захода по старому адресу коня', async ({page}) => {
     test.slow();
-    await page.goto('/shepherd-v6j3w/');
+    await page.goto('/workshop-m3k8w/');
     await dogReady(page);
     await pick(page, '#figSel', 'shepherd6');
     await dogReady(page, 'shepherd6');
@@ -163,7 +163,7 @@ test.describe('конь', () => {
 
   test('сразу после «Сохранить» «Очистить разметку» чистит новую версию, а не основную', async ({page}) => {
     test.slow();
-    await page.goto('/shepherd-v6j3w/#f=horse_orig');
+    await page.goto('/workshop-m3k8w/#f=horse_orig');
     await horseReady(page);
     const n = await count(page);
     await page.evaluate(() => { $('controls').querySelector('[data-g="edit"]').classList.remove('shut'); MK.fine = true; renderAll(); });
@@ -175,7 +175,7 @@ test.describe('конь', () => {
 
   test('«Овчарка» возвращает и к «Овчарка 7 — оригинал»', async ({page}) => {
     test.slow();
-    await page.goto('/shepherd-v6j3w/');
+    await page.goto('/workshop-m3k8w/');
     await dogReady(page);
     await pick(page, '#figSel', 'shepherd7_orig');
     const dog7 = () => page.waitForFunction(() => OW.on && OW.id === 'shepherd7_orig' && $('loading').hidden, null, {timeout: 120000});
@@ -190,7 +190,7 @@ test.describe('конь', () => {
   test('версии: «Сохранить» → «Конь на стену.1» и файл; стёртое в версии — в основной на месте; F5; «.2»', async ({page}) => {
     test.slow();
     const errs = watch(page);
-    await page.goto('/shepherd-v6j3w/#f=horse_orig');
+    await page.goto('/workshop-m3k8w/#f=horse_orig');
     await horseReady(page);
     const n = await count(page);
     let [dl] = await Promise.all([page.waitForEvent('download'), page.click('#bSave')]);

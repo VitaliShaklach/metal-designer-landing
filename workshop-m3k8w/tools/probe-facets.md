@@ -64,6 +64,6 @@
 ```
 node from-dev/art/tools/plates/facets.js from-dev/art/tools/plates/src/shepherd5/model/Meshy_AI_welded_adult_shepherd_final_20261122_image-to-3d-texture.obj ang=8
 node from-dev/art/tools/plates/probe-raw.js        # цифры до чистки → out/probe/raw.json
-node from-dev/art/tools/plates/probe-img.js        # картинки → shepherd-v6j3w/tools/img/probe-facets-*.png
+node from-dev/art/tools/plates/probe-img.js        # картинки → workshop-m3k8w/tools/img/probe-facets-*.png
 node from-dev/art/tools/plates/probe-run.js 8      # плиты → чистка конвейера → out/probe/probe_f8/ (долго, больше часа)
 ```

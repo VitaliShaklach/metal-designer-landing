@@ -1,4 +1,4 @@
-// #181 разметка лентой (линии толщиной в пикселях экрана): node --test shepherd-v6j3w/tools/ribbon.test.js
+// #181 разметка лентой (линии толщиной в пикселях экрана): node --test workshop-m3k8w/tools/ribbon.test.js
 const test=require('node:test'),assert=require('node:assert'),fs=require('fs'),vm=require('vm');
 const c={console,Math,Float32Array,Uint32Array};vm.createContext(c);vm.runInContext(fs.readFileSync(__dirname+'/../js/ribbon.js','utf8'),c);
 const geo=(seg,nrm)=>{c.S=new Float32Array(seg);c.N=nrm?new Float32Array(nrm):null;return vm.runInContext('rbGeo(S,N)',c);};

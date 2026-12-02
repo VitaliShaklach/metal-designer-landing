@@ -1,6 +1,6 @@
 # Овчарка 3 — отчёт сборки
 
-Собрано `node shepherd-v6j3w/tools/make-shepherd.js shepherd3` (тикет #142) из `from-dev/art/tools/plates/out/plates.json` — плиты конвейера `plates.js round=1 seed=2e-4 mina=1.5e-4 pen=1 ang=35 mm=25` по модели Meshy `Meshy_AI_shepherd_saber_tail_perfect_gap_3d_20261122` (316 тыс. треугольников) и текстуре швов `tex-h3.png` (5 видов тела и густой профиль головы, `project.js`), высота 1000 мм, морда на +Z, симметричная; 285 плит, замкнутая, без постамента. Упрощения нет. Файл пересоздаётся при каждом запуске.
+Собрано `node workshop-m3k8w/tools/make-shepherd.js shepherd3` (тикет #142) из `from-dev/art/tools/plates/out/plates.json` — плиты конвейера `plates.js round=1 seed=2e-4 mina=1.5e-4 pen=1 ang=35 mm=25` по модели Meshy `Meshy_AI_shepherd_saber_tail_perfect_gap_3d_20261122` (316 тыс. треугольников) и текстуре швов `tex-h3.png` (5 видов тела и густой профиль головы, `project.js`), высота 1000 мм, морда на +Z, симметричная; 285 плит, замкнутая, без постамента. Упрощения нет. Файл пересоздаётся при каждом запуске.
 
 ## Цифры
 

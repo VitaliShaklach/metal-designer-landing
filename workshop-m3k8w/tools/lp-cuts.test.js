@@ -1,4 +1,4 @@
-// резы гнутых плит (#206, план docs/superpowers/plans/2026-12-01-horse-cuts.md): node --test shepherd-v6j3w/tools/lp-cuts.test.js
+// резы гнутых плит (#206, план docs/superpowers/plans/2026-12-01-horse-cuts.md): node --test workshop-m3k8w/tools/lp-cuts.test.js
 const test=require('node:test'),assert=require('node:assert'),fs=require('fs'),vm=require('vm'),path=require('path');
 const ctx={console,Math};vm.createContext(ctx);
 vm.runInContext(['mesh','edit'].map(f=>fs.readFileSync(path.join(__dirname,'../js',f+'.js'),'utf8')).join('\n;\n'),ctx);

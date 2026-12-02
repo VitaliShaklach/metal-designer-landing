@@ -1,4 +1,4 @@
-// версии фигуры в браузере (#148): node --test shepherd-v6j3w/tools/versions.test.js
+// версии фигуры в браузере (#148): node --test workshop-m3k8w/tools/versions.test.js
 const test=require('node:test'),assert=require('node:assert'),fs=require('fs'),vm=require('vm');
 const c={console,Date,JSON};vm.createContext(c);vm.runInContext(fs.readFileSync(__dirname+'/../js/versions.js','utf8'),c);
 const run=(s,env={})=>{Object.assign(c,env);return vm.runInContext(s,c);};

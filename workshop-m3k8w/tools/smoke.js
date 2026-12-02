@@ -1,4 +1,4 @@
-// проверка ядра «Искусства» и овчарки: node shepherd-v6j3w/tools/smoke.js — копия smoke коня (horse-r4t9p, тикет #134), проверки на Коне (150) заменены теми же на овчарке (тикет #141)
+// проверка ядра «Искусства» и овчарки: node workshop-m3k8w/tools/smoke.js — копия smoke коня (horse-r4t9p, тикет #134), проверки на Коне (150) заменены теми же на овчарке (тикет #141)
 const fs=require('fs'),vm=require('vm'),P=__dirname+'/../js/';const c={console,TextDecoder,Math};vm.createContext(c);
 vm.runInContext(['mesh','edit','models-poly','figures','plates-shepherd','prod','slots','sheets','bend','bend3d','angles-core'].map(f=>fs.readFileSync(P+f+'.js','utf8')).join('\n;\n'),c);
 // #142: файлы Овчарки 2 на странице грузятся лениво (по выбору); здесь — сразу, чтобы общие проверки шли по всем фигурам

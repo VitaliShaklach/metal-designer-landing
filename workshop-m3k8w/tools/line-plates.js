@@ -1,5 +1,5 @@
 /* ---------- сборщик плит по линиям обводки: CLI (#194, спека docs/superpowers/specs/2026-11-29-shepherd7-line-plates-design.md, план docs/superpowers/plans/2026-11-29-shepherd7-line-plates.md, задача 5) ----------
-   node shepherd-v6j3w/tools/line-plates.js <N> "<разметка.json>" [snap=6 ext=25 sliver=300 small=1500 simp=3 dup=4 ticket=194|203]
+   node workshop-m3k8w/tools/line-plates.js <N> "<разметка.json>" [snap=6 ext=25 sliver=300 small=1500 simp=3 dup=4 ticket=194|203]
    Вход — файл разметки мастерской; модель — по нему (#203, lpCheckInput): «Овчарка 7 — оригинал» → ORIG.shepherd5 (js/orig-shepherd5.js), id shepherd7p<N>;
    «Конь на стену» (открыт из файла) → horse-h8m2q/horse.glb (parseGLB → owMesh, как мастерская, + сварка по положению), id horsep<N>; у коня ещё срез
    кончика задней стенки плоскостью z = −392 мм (lpWallCut, решение Виталия 30.11). Кадр фигуры, мм.
@@ -12,7 +12,7 @@ const JS=path.join(__dirname,'..','js'),OUT=path.join(__dirname,'lineplates');
 const AV=process.argv.slice(2),POS=AV.filter(a=>!/^[a-z]+=/.test(a)),NA=Object.fromEntries(AV.filter(a=>/^[a-z]+=/.test(a)).map(a=>a.split('=')));
 const [NS,FILE]=POS,num=(k,d)=>{const v=NA[k]===undefined?d:+NA[k];if(!(v>0))fail(`${k}= — нужно число больше 0, а не «${NA[k]}»`);return v;};
 function fail(t){console.error('line-plates: '+t);process.exit(1);}
-if(!/^[1-9]\d*$/.test(NS||'')||!FILE)fail('node shepherd-v6j3w/tools/line-plates.js <N — номер круга> "<разметка.json>" [snap=6 ext=25 sliver=300 small=1500 simp=3 dup=4 ticket=194|203]');
+if(!/^[1-9]\d*$/.test(NS||'')||!FILE)fail('node workshop-m3k8w/tools/line-plates.js <N — номер круга> "<разметка.json>" [snap=6 ext=25 sliver=300 small=1500 simp=3 dup=4 ticket=194|203]');
 // пороги спеки (Р2, Р5, Г1, Г6) — параметры с этими значениями по умолчанию; small — мелкая плита, мм² (для отчёта)
 const O={snap:num('snap',6),ext:num('ext',25),sliver:num('sliver',300),small:num('small',1500),simp:num('simp',3),dup:num('dup',4)};
 // движок сайта — в vm (как make-shepherd.js): подписи фигур для ошибки, выравнивание в плоскость (tools/plates/clean.js); модель и поиск ближайшей точки (ow-core.js)
@@ -66,7 +66,7 @@ const stat={strokes:(j.mk||[]).filter(s=>s&&s.k!=='cross').length,cross:(j.mk||[
 if(WC){stat.offN=off.length;stat.wall={z:MD.wall,caps:WC.caps,cut:WC.cut,gone:WC.gone,bad:WC.bad,plate:WC.wall,capArea:WC.wall<0?0:r2(Math.abs(nw(E.V,E.P[WC.wall])[2])/2)};}
 const about=MD.about(stat);
 const r4=x=>{const r=Math.sign(x)*Math.round(Math.abs(x)*1e4)/1e4;return Object.is(r,-0)?0:r;};   // по модулю: зеркальные точки остаются зеркальными
-fs.writeFileSync(path.join(OUT,ID+'.json'),JSON.stringify({V:E.V.map(v=>v.map(r4)),P:E.P,lab:[],L:[],eye:[],about,ticket:TICKET,marks:'shepherd-v6j3w/tools/lineplates/marks/'+ID+'.json',stat})+'\n');
+fs.writeFileSync(path.join(OUT,ID+'.json'),JSON.stringify({V:E.V.map(v=>v.map(r4)),P:E.P,lab:[],L:[],eye:[],about,ticket:TICKET,marks:'workshop-m3k8w/tools/lineplates/marks/'+ID+'.json',stat})+'\n');
 console.log(`${ID}: штрихов ${stat.strokes} (+ cross ${stat.cross} — пропущены), с зеркалом ${stat.withMirror}, слито дублей ${stat.dup}; узлов ${stat.nodes}, рёбер ${stat.edges}; продлено ${stat.ext.length}, висячих ${stat.hang.length}, не легло точек ${stat.miss}`);
 console.log(`${ID}: кусков ${stat.regions}, обрезков приклеено ${stat.glued}, линий внутри куска ${stat.inner}; плит ${stat.plates} (мелких < ${O.small/100} см² — ${stat.small}), узлов «улетело» ${stat.fly}, мостиков ${stat.bridges}, на оси ${stat.axis}`);
 if(WC)console.log(`${ID}: срез кончика z = ${MD.wall} мм — срезано плит ${WC.cut}, ушло целиком ${WC.gone}, плит среза ${WC.caps} (${stat.wall.capArea/100} см²), не сложилось ${WC.bad}`);

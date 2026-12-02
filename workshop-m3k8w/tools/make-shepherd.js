@@ -1,5 +1,5 @@
 // Сборка овчарки из модели Meshy (тикет #141; по образцу horse-r4t9p/tools/make-horse.js, тикет #133). Овчарка 2 — тикет #142.
-// node shepherd-v6j3w/tools/make-shepherd.js [id | all] [путь к .obj]
+// node workshop-m3k8w/tools/make-shepherd.js [id | all] [путь к .obj]
 //   id — shepherd (по умолчанию), shepherd2_1000, shepherd2_700, shepherd2_500, shepherd2_350; all — все по очереди.
 //   эталон (уже Y вверх, морда на +Z, 1000 мм, симметричный) → низ y = 0, зад z = 0 → почти плоские треугольники в многоугольники (0,5° / 0,3 мм) →
 //   это ref (правило 11) → чистка (короткие рёбра, ступеньки, иглы, узкие, грани наружу, выравнивание в плоскость; правка с нарушением — откат) →
@@ -38,11 +38,11 @@ VARIANTS.shepherd6={src:'from-dev/art/tools/plates/out/plates_s6.json',plates:tr
 // поэтому без «головы» отдельной статистикой и картинками (noHead)
 const LPD=path.join(__dirname,'lineplates'),LPV=/^(shepherd7p|horsep)\d+$/;
 if(fs.existsSync(LPD))fs.readdirSync(LPD).filter(f=>LPV.test(f.slice(0,-5))&&f.endsWith('.json')).sort().forEach(f=>{const id=f.slice(0,-5),J=JSON.parse(fs.readFileSync(path.join(LPD,f),'utf8')),horse=id.startsWith('horsep');
-  VARIANTS[id]={src:`shepherd-v6j3w/tools/lineplates/${id}.json`,plates:true,clean:false,flat:0,nose:false,ticket:J.ticket||(horse?203:194),xf:`shepherd-v6j3w/tools/lineplates/${id}-xf.json`,
+  VARIANTS[id]={src:`workshop-m3k8w/tools/lineplates/${id}.json`,plates:true,clean:false,flat:0,nose:false,ticket:J.ticket||(horse?203:194),xf:`workshop-m3k8w/tools/lineplates/${id}-xf.json`,
     xfFrom:horse?'кадр модели коня (horse-h8m2q/horse.glb, как его открывает мастерская, мм; линии разметки — в нём же)':'кадр модели оригинала (ORIG.shepherd5, мм; линии разметки — в нём же)',
     head:horse?'Плиты — по линиям Виталия (сборщик `tools/line-plates.js`), без чистки; кончик задней стенки срезан плоскостью, срез — плита.':'Плиты — по линиям обводки Виталия (сборщик `tools/line-plates.js`), без чистки.',
     post:'Плиты сборщика уже плоские: выравнивание в плоскость (`lpLevel` в `tools/lp-core.js`, с симметрией) — в `tools/line-plates.js`.',about:J.about,noHead:horse,lineStat:horse?J.stat:null};});
-if(require.main===module&&args.some(a=>LPV.test(a)&&!VARIANTS[a]))throw new Error('нет плит '+args.find(a=>LPV.test(a))+' — сначала node shepherd-v6j3w/tools/line-plates.js <N> "<разметка.json>"');
+if(require.main===module&&args.some(a=>LPV.test(a)&&!VARIANTS[a]))throw new Error('нет плит '+args.find(a=>LPV.test(a))+' — сначала node workshop-m3k8w/tools/line-plates.js <N> "<разметка.json>"');
 const ARG_ID=require.main===module&&args.find(a=>VARIANTS[a]||a==='all'),ARG_SRC=require.main===module&&args.find(a=>/\.obj$/i.test(a));
 let ID=ARG_ID&&ARG_ID!=='all'?ARG_ID:'shepherd',SRC=ARG_SRC||path.join(ROOT,VARIANTS[ID].src);
 const H=1000;
@@ -198,7 +198,7 @@ const NAMES={planar:'неплоские грани',short:'рёбра короч
 function report(r){const f=(v,d=1)=>v.toFixed(d).replace('.',','),L=[],row=(t,v)=>L.push('| '+t+' | '+v+' |');
   const pl=(n,a,b,c)=>n%10===1&&n%100!==11?a:n%10>=2&&n%10<=4&&(n%100<10||n%100>=20)?b:c;
   const old=ID==='shepherd',V=VARIANTS[ID],nm=old?'Овчарка':r.name||ID;
-  L.push(`# ${nm} — отчёт сборки`,'',`Собрано \`node shepherd-v6j3w/tools/make-shepherd.js${old?'':' '+ID}\` (тикет #${V.ticket}) из \`${V.src}\` — ${V.about}; ${r.tris} ${V.plates?"плит":"треугольников"}, замкнутая, без постамента. Упрощения нет. Файл пересоздаётся при каждом запуске.`,'');
+  L.push(`# ${nm} — отчёт сборки`,'',`Собрано \`node workshop-m3k8w/tools/make-shepherd.js${old?'':' '+ID}\` (тикет #${V.ticket}) из \`${V.src}\` — ${V.about}; ${r.tris} ${V.plates?"плит":"треугольников"}, замкнутая, без постамента. Упрощения нет. Файл пересоздаётся при каждом запуске.`,'');
   L.push('## Цифры','','Как на сайте по умолчанию: сталь 2 мм, лазер, шов 0,5 мм, «Гнуть» и прорези включены. «Швы» — сварка без стыков, которые гнутся; «Проварка сгибов» — отдельно.','');
   L.push(`| | ${nm} |`,'|---|---|');
   row(V.plates?'Плит конвейера (вход)':'Треугольников в эталоне',String(r.tris));
@@ -235,7 +235,7 @@ function report(r){const f=(v,d=1)=>v.toFixed(d).replace('.',','),L=[],row=(t,v)
   L.push('','Осталось после чистки (не убирается без жёсткого нарушения):','');
   r.broken.length?r.broken.forEach(k=>L.push(`- ${NAMES[k]||k}: ${r.R2[k].length} — ${JSON.stringify(r.R2[k].slice(0,40))}${r.R2[k].length>40?' …':''}`)):L.push('- ничего.');
   L.push('',`Лишние швы (излом < 5°; не сливаем, отдельной задачей): ${r.site.extra.length?r.site.extra.map(x=>`№${x.a}–№${x.b} (${f(x.fold)}°${x.bent?', гнётся':''})`).join(', '):'нет'}.`);
-  if(old)L.push('','## Известные расхождения (smoke: ПРЕДУПР)','','Движок страницы — копия коня (и собаки). На овчарке вылезли крайние случаи, которых у коня нет; чинить в общем движке отдельными тикетами. В `tools/smoke.js` эти проверки печатаются как ПРЕДУПР и не валят прогон (список `KNOWN`; глушится проверка целиком — новая поломка в ней тоже уйдёт в ПРЕДУПР). Цифры раздела — снимок прогона smoke 21.11 (тикет #141), скрипт их не пересчитывает: после пересборки сверить с выводом `node shepherd-v6j3w/tools/smoke.js`.','',
+  if(old)L.push('','## Известные расхождения (smoke: ПРЕДУПР)','','Движок страницы — копия коня (и собаки). На овчарке вылезли крайние случаи, которых у коня нет; чинить в общем движке отдельными тикетами. В `tools/smoke.js` эти проверки печатаются как ПРЕДУПР и не валят прогон (список `KNOWN`; глушится проверка целиком — новая поломка в ней тоже уйдёт в ПРЕДУПР). Цифры раздела — снимок прогона smoke 21.11 (тикет #141), скрипт их не пересчитывает: после пересборки сверить с выводом `node workshop-m3k8w/tools/smoke.js`.','',
     '- **Острый шов 17° у уха** — на уголок-шаблон 17° (в допуске: `TPL_MIN` = 15°) не влезает гравировка «У17°»; на двух сгибах уголок в 3D-картинке встаёт не с той стороны / не под тем углом.',
     '- **Мелкие детали кончика уха и лап (8–12 мм в узком месте, 5 зеркальных пар)** — узкие грани, чистка их не убрала без ухода от эталона. На них не влезают 9 подписей сгибов и 2 номера детали; у карты №1 нет места под длины сторон; одна подпись шага сборки у края снимка.',
     '- **Окно «крутить сгиб»** — у одного сгиба (Г17 и зеркальный) в шапке угол ~41° и V/m не совпадают с заготовкой (139°).',

@@ -1,4 +1,4 @@
-// фото-кальки (#178): сведение матрицы фото в tools/photo-fit.js — node --test shepherd-v6j3w/tools/photo-fit.test.js
+// фото-кальки (#178): сведение матрицы фото в tools/photo-fit.js — node --test workshop-m3k8w/tools/photo-fit.test.js
 // Рискованное место: ошибка в сведении (камера ∘ подгон ∘ кадр) тихо сдвигает фото. Ожидания — посчитанные руками примеры, а не тот же расчёт.
 const test=require('node:test'),assert=require('node:assert'),fs=require('fs'),os=require('os'),path=require('path'),zlib=require('zlib');
 const PF=require('./photo-fit.js');

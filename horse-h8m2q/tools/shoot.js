@@ -5,7 +5,7 @@ const {chromium}=require('@playwright/test');
 const ROOT=path.join(__dirname,'../..');
 const VIEWS=[{n:'front',az:0,el:5},{n:'right',az:90,el:5},{n:'left',az:-90,el:5},{n:'quarter',az:40,el:10},{n:'input',az:-42,el:8},{n:'muzzle',az:35,el:5,at:[0,330,330],zoom:2.6},{n:'eye',az:70,el:8,at:[110,640,120],zoom:4}];
 const HTML=`<!doctype html><meta charset="utf-8"><style>body{margin:0;background:#d5d7dc;overflow:hidden}b{position:absolute;font:bold 13px sans-serif;color:#fff;background:#b00020;border-radius:3px;padding:0 3px;transform:translate(-50%,-50%);white-space:nowrap}b.m{color:#000;background:#ffd400}</style>
-<script src="/vendor/three/three.min.js"></script>`+['mesh','tlines','markup','ow-core'].map(f=>`<script src="/shepherd-v6j3w/js/${f}.js"></script>`).join('');
+<script src="/vendor/three/three.min.js"></script>`+['mesh','tlines','markup','ow-core'].map(f=>`<script src="/workshop-m3k8w/js/${f}.js"></script>`).join('');
 
 async function setup([res,plain]){
   const buf=await (await fetch('/horse-h8m2q/horse.glb')).arrayBuffer(),m=parseGLB(buf),o=owMesh(m);

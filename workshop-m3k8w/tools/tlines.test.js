@@ -1,4 +1,4 @@
-// калька линиями (#147): node --test shepherd-v6j3w/tools/tlines.test.js
+// калька линиями (#147): node --test workshop-m3k8w/tools/tlines.test.js
 const test=require('node:test'),assert=require('node:assert'),fs=require('fs'),vm=require('vm');
 const c={console,Math,Buffer};vm.createContext(c);['mesh','tlines'].forEach(f=>vm.runInContext(fs.readFileSync(__dirname+'/../js/'+f+'.js','utf8'),c));
 const run=s=>vm.runInContext(s,c);

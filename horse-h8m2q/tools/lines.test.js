@@ -39,7 +39,7 @@ test('короткие обрывки по умолчанию не выбрас�
   assert.strictEqual(creaseStrokes(m.V,m.F,{minArea:0}).filter(s=>s.pts.every(p=>Math.abs(p[0]-100)<.01)).length,1);});
 
 test('lines.json проходит mkLoad без потерь, всё в половине x ≥ 0',()=>{const fs=require('fs'),vm=require('vm'),j=JSON.parse(fs.readFileSync(__dirname+'/../lines.json','utf8'));
-  const c={console,Math};vm.createContext(c);['mesh','tlines','markup'].forEach(f=>vm.runInContext(fs.readFileSync(__dirname+'/../../shepherd-v6j3w/js/'+f+'.js','utf8'),c));
+  const c={console,Math};vm.createContext(c);['mesh','tlines','markup'].forEach(f=>vm.runInContext(fs.readFileSync(__dirname+'/../../workshop-m3k8w/js/'+f+'.js','utf8'),c));
   c.raw=JSON.stringify(j.mk);assert.strictEqual(j.type,'md-art');assert.strictEqual(j.ow.id,'Конь на стену.glb');assert.ok(j.mk.length>0);
   assert.strictEqual(vm.runInContext('mkLoad(raw).length',c),j.mk.length);assert.ok(j.mk.every(s=>s.pts.every(p=>p[0]>=-.01)));});
 

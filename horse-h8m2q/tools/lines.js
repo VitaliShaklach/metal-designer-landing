@@ -77,7 +77,7 @@ function creaseStrokes(V,F,opt){const o={...DEF,...opt},{P,G}=weld(V,F),R=region
   return out;}
 
 // модель в кадре мастерской — теми же функциями, что у страницы
-function loadModel(){const c={console,Math,TextDecoder,Blob};vm.createContext(c);for(const f of ['mesh','tlines','markup','ow-core'])vm.runInContext(fs.readFileSync(path.join(ROOT,'shepherd-v6j3w/js',f+'.js'),'utf8'),c);
+function loadModel(){const c={console,Math,TextDecoder,Blob};vm.createContext(c);for(const f of ['mesh','tlines','markup','ow-core'])vm.runInContext(fs.readFileSync(path.join(ROOT,'workshop-m3k8w/js',f+'.js'),'utf8'),c);
   const b=fs.readFileSync(path.join(__dirname,'../horse.glb'));c.buf=b.buffer.slice(b.byteOffset,b.byteOffset+b.length);
   return {c,...vm.runInContext('(()=>{const m=parseGLB(buf),o=owMesh(m);return {V:o.V,F:o.F,T:o.T,img:m.img};})()',c)};}
 function artFile(c,mk){c.mk=mk;return JSON.stringify({type:'md-art',v:1,ow:{src:'file',id:NAME,name:NAME.replace(/\.glb$/,'')},name:NAME.replace(/\.glb$/,''),mk:JSON.parse(vm.runInContext('mkSave(mk)',c))});}

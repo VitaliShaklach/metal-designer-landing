@@ -1,6 +1,6 @@
 # Овчарка 5 — отчёт сборки
 
-Собрано `node shepherd-v6j3w/tools/make-shepherd.js shepherd5` (тикет #142) из `from-dev/art/tools/plates/out/plates_s5b.json` — плиты конвейера `plates.js round=1 seed=2e-4 mina=1.5e-4 pen=1 ang=8 mm=6` по модели Meshy 7.1 `Meshy_AI_welded_adult_shepherd_final_20261122` (158 тыс. треугольников, гранёная, швы на текстуре), высота 1000 мм, морда на +Z, симметричная; 429 плит, замкнутая, без постамента. Упрощения нет. Файл пересоздаётся при каждом запуске.
+Собрано `node workshop-m3k8w/tools/make-shepherd.js shepherd5` (тикет #142) из `from-dev/art/tools/plates/out/plates_s5b.json` — плиты конвейера `plates.js round=1 seed=2e-4 mina=1.5e-4 pen=1 ang=8 mm=6` по модели Meshy 7.1 `Meshy_AI_welded_adult_shepherd_final_20261122` (158 тыс. треугольников, гранёная, швы на текстуре), высота 1000 мм, морда на +Z, симметричная; 429 плит, замкнутая, без постамента. Упрощения нет. Файл пересоздаётся при каждом запуске.
 
 ## Цифры
 

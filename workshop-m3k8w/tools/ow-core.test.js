@@ -1,4 +1,4 @@
-// режим «оригинал для обводки» (#175, план docs/superpowers/plans/2026-11-25-shepherd7-workshop.md): node --test shepherd-v6j3w/tools/ow-core.test.js
+// режим «оригинал для обводки» (#175, план docs/superpowers/plans/2026-11-25-shepherd7-workshop.md): node --test workshop-m3k8w/tools/ow-core.test.js
 const test=require('node:test'),assert=require('node:assert'),fs=require('fs'),vm=require('vm');
 const c={console,Math,Float32Array,Uint32Array,Int32Array};vm.createContext(c);['tlines','markup','ow-core'].forEach(f=>vm.runInContext(fs.readFileSync(__dirname+'/../js/'+f+'.js','utf8'),c));   // #176: tlClosest (tlines), mkPen (markup) — как на странице
 const run=s=>vm.runInContext(s,c);

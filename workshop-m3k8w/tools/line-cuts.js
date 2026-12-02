@@ -1,5 +1,5 @@
 /* ---------- резы гнутых плит: CLI (#206, план docs/superpowers/plans/2026-12-01-horse-cuts.md, Task 3) ----------
-   node shepherd-v6j3w/tools/line-cuts.js <N> "<разметка.json>" [t=3 w=8 keep=<файл.json> gap=<мм>]
+   node workshop-m3k8w/tools/line-cuts.js <N> "<разметка.json>" [t=3 w=8 keep=<файл.json> gap=<мм>]
    Разметка Виталия → конвейер сборщика до плит (lp-core.js: lpStrokes → lpMergeDup → lpNetwork → lpDrape → lpRegions → lpPlates, те же параметры, что в line-plates.js)
    → резы гнутых плит (lp-cuts.js: [lpCutClear →] lpCutPlan → lpCutStrokes; рез — прямая хорда между углами, части не меньше sliver) → файл разметки «линии Виталия + резы» tools/lineplates/marks/<id>-cuts-in.json (вход как есть, резы — штрихи pen в конце mk)
    → обычный сборщик node tools/line-plates.js <N> <…-cuts-in.json> (сборщик не меняется: плита = кусок между линиями, Р1).
@@ -51,7 +51,7 @@ if(require.main===module)main();
 function main(){
   const AV=process.argv.slice(2),POS=AV.filter(a=>!/^[a-z]+=/.test(a)),NA=Object.fromEntries(AV.filter(a=>/^[a-z]+=/.test(a)).map(a=>a.split('=')));
   const fail=t=>{console.error('line-cuts: '+t);process.exit(1);},num=(k,d)=>{const v=NA[k]===undefined?d:+NA[k];if(!(v>0))fail(`${k}= — нужно число больше 0, а не «${NA[k]}»`);return v;};
-  const [NS,FILE]=POS;if(!/^[1-9]\d*$/.test(NS||'')||!FILE)fail('node shepherd-v6j3w/tools/line-cuts.js <N — номер круга> "<разметка.json>" [t=3 w=8 keep=<файл.json> gap=<мм>]');
+  const [NS,FILE]=POS;if(!/^[1-9]\d*$/.test(NS||'')||!FILE)fail('node workshop-m3k8w/tools/line-cuts.js <N — номер круга> "<разметка.json>" [t=3 w=8 keep=<файл.json> gap=<мм>]');
   const T=num('t',3),W=num('w',8),TOL=3,MAX=3,O={snap:6,ext:25,sliver:300,simp:3,dup:4};   // параметры конвейера — как у line-plates.js по умолчанию
   const ROOT=path.join(__dirname,'..','..'),JS=path.join(__dirname,'..','js'),OUT=path.join(__dirname,'lineplates'),KEEP=NA.keep||path.join(OUT,'nocut-horse.json');
   const ctx={console,Math,TextDecoder,Buffer,Blob};ctx.window=ctx;vm.createContext(ctx);

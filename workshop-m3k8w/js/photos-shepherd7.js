@@ -1,4 +1,4 @@
-/* фото-кальки (#178; сгенерировано shepherd-v6j3w/tools/photo-fit.js): m — точка кадра фигуры (мм) → [u, v] фото (owPhotoUV в ow-core.js), dir — взгляд камеры фото,
+/* фото-кальки (#178; сгенерировано workshop-m3k8w/tools/photo-fit.js): m — точка кадра фигуры (мм) → [u, v] фото (owPhotoUV в ow-core.js), dir — взгляд камеры фото,
    mirror — светить ещё и зеркально по X, iou — совпадение силуэта модели через m с силуэтом фото; head — снимок головы крупно для точек y ≥ y0, z ≥ z0 (главнее общего; к краям — плавно, owHeadW #185).
    Грузится, когда открыта фигура с photos:'shepherd7' (FIGURES), картинки — по выбору кальки */
 var PHOTOS=window.PHOTOS||{};window.PHOTOS=PHOTOS;PHOTOS.shepherd7=[

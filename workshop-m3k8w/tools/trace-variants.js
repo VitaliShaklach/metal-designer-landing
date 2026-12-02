@@ -2,8 +2,8 @@
    2 — «без мусора»: убраны обрывки — связки ломаных (концы ближе JOIN мм считаются одной линией) общей длиной < MIN мм;
    3 — «выпрямленная»: 2 + ломаные упрощены (Дуглас — Пекер, допуск TOL мм) + почти совпадающие дубли слиты (участки ломаной, что идут ближе DUP мм от уже взятой линии, выброшены).
    Облако TRACE.<id> не пишется: сверка у вариантов — по облаку исходной кальки (третий элемент в FIGURES.<id>.refs).
-   node shepherd-v6j3w/tools/trace-variants.js <файл кальки.js> <id> <id без мусора> <id выпрямленной> [min=20] [tol=1.5] [dup=2]
-   → shepherd-v6j3w/js/trace-<id без мусора>.js, trace-<id выпрямленной>.js */
+   node workshop-m3k8w/tools/trace-variants.js <файл кальки.js> <id> <id без мусора> <id выпрямленной> [min=20] [tol=1.5] [dup=2]
+   → workshop-m3k8w/js/trace-<id без мусора>.js, trace-<id выпрямленной>.js */
 const fs=require('fs'),path=require('path');
 // base64: uint32 число ломаных, на каждую uint32 n и n×3 int16 (мм×10) → [[[x,y,z]…]…]
 function tvDecode(b64){const b=Buffer.from(b64,'base64');let o=0;const n=b.readUInt32LE(o);o+=4;const L=[];
@@ -39,7 +39,7 @@ function tvStraight(L,min=20,tol=1.5,dup=2,join=2){const C=tvClean(L,min,join).m
   return tvClean(out.map(l=>tvSimplify(l,tol)),min,join);}
 // файл кальки → TRACE_L.<id> (base64)
 function tvRead(file,id){const s=fs.readFileSync(file,'utf8'),m=new RegExp('TRACE_L\\.'+id+"='([^']*)'").exec(s);if(!m)throw new Error('в '+file+' нет TRACE_L.'+id);return tvDecode(m[1]);}
-function tvFile(id,L,about){return '/* '+about+' (сгенерировано shepherd-v6j3w/tools/trace-variants.js): только линии, облака нет */\nvar TRACE_L=window.TRACE_L||{};window.TRACE_L=TRACE_L;TRACE_L.'+id+'=\''+tvEncode(L)+'\';\n';}
+function tvFile(id,L,about){return '/* '+about+' (сгенерировано workshop-m3k8w/tools/trace-variants.js): только линии, облака нет */\nvar TRACE_L=window.TRACE_L||{};window.TRACE_L=TRACE_L;TRACE_L.'+id+'=\''+tvEncode(L)+'\';\n';}
 const stat=L=>`линий ${L.length}, точек ${L.reduce((a,l)=>a+l.length,0)}, длина ${(L.reduce((a,l)=>a+tvLen(l),0)/1000).toFixed(1)} м`;
 module.exports={tvDecode,tvEncode,tvLen,tvClean,tvSimplify,tvStraight,tvRead,tvFile};
 if(require.main===module){const AV=process.argv.slice(2),POS=AV.filter(a=>!/^[a-z]+=/.test(a)),NA=Object.fromEntries(AV.filter(a=>/^[a-z]+=/.test(a)).map(a=>a.split('=')));

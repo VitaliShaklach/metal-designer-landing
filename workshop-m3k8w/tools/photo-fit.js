@@ -5,7 +5,7 @@
    В лог — совпадение силуэта по каждому виду: подгона (как project.js, ≈ 0,8) и сквозное — силуэт модели через готовую матрицу против силуэта фото (check= — данные страницы js/orig-*.js).
    Сквозное сильно ниже подгона — матрица сведена неверно: файлы не пишутся.
 
-   node shepherd-v6j3w/tools/photo-fit.js <obj> <cams.json> <xf.json> <id> front=<фото.png>,<снимок.png>[,<камера>] side=<фото.png>,<снимок.png>[,<камера>]
+   node workshop-m3k8w/tools/photo-fit.js <obj> <cams.json> <xf.json> <id> front=<фото.png>,<снимок.png>[,<камера>] side=<фото.png>,<снимок.png>[,<камера>]
      [front-warp=[ears;]<gx,gy:hx,hy;…>] [front-fix=<gx,gy;…>] [front-head=<фото головы.png>,<снимок головы.png>[,<камера>]] [front-head-pins=<gx,gy:x,y;…>] [front-head-warp=ears|<gx,gy:x,y;…>]
      [side-head=…] [side-head-pins=…]
      [heady=0.5 headz=0.2] [outline=<слой>:<px>,…] [check=<js/orig-*.js>]
@@ -27,10 +27,10 @@
    Морда общего фото (front-warp; точки — глаза, низ носа, низ подбородка на обоих фото, замер по профилям светлоты): глаза ↑ 33 px, нос ↑ 64, подбородок ↑ 73; плечи и грудь на месте;
    сквозное совпадение общего спереди 0,858 → 0,864.
      D=from-dev/art/tools/plates/src/shepherd5/proj; M=from-dev/art/tools/plates/src/shepherd5/model/Meshy_AI_welded_adult_shepherd_final_20261122_image-to-3d-texture
-     node --max-old-space-size=8000 shepherd-v6j3w/tools/photo-fit.js $M.obj $D/cams.json from-dev/art/tools/plates/out/shepherd5/xf.json shepherd7 front=$D/g-front.png,$D/view-front.png
+     node --max-old-space-size=8000 workshop-m3k8w/tools/photo-fit.js $M.obj $D/cams.json from-dev/art/tools/plates/out/shepherd5/xf.json shepherd7 front=$D/g-front.png,$D/view-front.png
        "front-warp=ears;461,228:402,552;560,228:642,552;511,328:522,799;511,355:522,862" "front-fix=357,385;667,385;345,515;680,515;512,440"
        front-head=$D/g-head-front.png,$D/view-head-front.png "front-head-pins=402,552:790,980;642,552:1255,980;520,772:1020,1285" front-head-warp=ears side=$D/g-profile.png,$D/view-profile.png
-       side-head=$D/g-head-profile.png,$D/view-head-profile.png heady=0.5 headz=0.2 outline=front:4,front-head:8 check=shepherd-v6j3w/js/orig-shepherd5.js */
+       side-head=$D/g-head-profile.png,$D/view-head-profile.png heady=0.5 headz=0.2 outline=front:4,front-head:8 check=workshop-m3k8w/js/orig-shepherd5.js */
 const fs=require('fs'),path=require('path'),zlib=require('zlib'),vm=require('vm');
 const PNG_JS=path.resolve(__dirname,'../../from-dev/art/tools/plates/png.js');
 const VIEWS={front:{name:'Фото спереди',cam:'front',mirror:false},side:{name:'Фото сбоку',cam:'profile',mirror:true}};
@@ -220,7 +220,7 @@ if(require.main===module){const AV=process.argv.slice(2),POS=AV.filter(a=>!/^[a-
   const num=a=>'['+a.map(x=>+x.toPrecision(12)).join(',')+']',js=path.join(SITE,'js/photos-'+id+'.js');
   const L=out.map(o=>`{key:'${o.key}',name:'${o.name}',img:'${o.img}',m:${num(o.m)},dir:${num(o.dir)},mirror:${o.mirror},iou:${o.iou}`+(o.head?`,
   head:{img:'${o.head.img}',m:${num(o.head.m)},y0:${o.head.y0},z0:${o.head.z0},iou:${o.head.iou},pins:${o.head.pins}}`:'')+'}');
-  fs.writeFileSync(js,`/* фото-кальки (#178; сгенерировано shepherd-v6j3w/tools/photo-fit.js): m — точка кадра фигуры (мм) → [u, v] фото (owPhotoUV в ow-core.js), dir — взгляд камеры фото,
+  fs.writeFileSync(js,`/* фото-кальки (#178; сгенерировано workshop-m3k8w/tools/photo-fit.js): m — точка кадра фигуры (мм) → [u, v] фото (owPhotoUV в ow-core.js), dir — взгляд камеры фото,
    mirror — светить ещё и зеркально по X, iou — совпадение силуэта модели через m с силуэтом фото; head — снимок головы крупно для точек y ≥ y0, z ≥ z0 (главнее общего; к краям — плавно, owHeadW #185).
    Грузится, когда открыта фигура с photos:'${id}' (FIGURES), картинки — по выбору кальки */
 var PHOTOS=window.PHOTOS||{};window.PHOTOS=PHOTOS;PHOTOS.${id}=[

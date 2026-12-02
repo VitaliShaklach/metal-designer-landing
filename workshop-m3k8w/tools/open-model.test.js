@@ -1,5 +1,5 @@
 // «Открыть модель» — всегда для обводки (#179, план docs/superpowers/plans/2026-11-25-shepherd7-workshop.md, задача 5): парсеры mesh.js отдают uv и картинку текстуры
-// node --test shepherd-v6j3w/tools/open-model.test.js
+// node --test workshop-m3k8w/tools/open-model.test.js
 const test=require('node:test'),assert=require('node:assert'),fs=require('fs'),vm=require('vm');
 const c={console,TextDecoder,Math,Blob};vm.createContext(c);vm.runInContext(fs.readFileSync(__dirname+'/../js/mesh.js','utf8'),c);
 const run=s=>vm.runInContext(s,c),J=x=>JSON.parse(JSON.stringify(x));

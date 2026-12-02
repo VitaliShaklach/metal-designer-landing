@@ -1,4 +1,4 @@
-// слои мастерской (#145): node --test shepherd-v6j3w/tools/layers.test.js
+// слои мастерской (#145): node --test workshop-m3k8w/tools/layers.test.js
 const test=require('node:test'),assert=require('node:assert'),fs=require('fs'),vm=require('vm');
 const c={console};vm.createContext(c);vm.runInContext(fs.readFileSync(__dirname+'/../js/layers.js','utf8'),c);
 const run=s=>vm.runInContext(s,c),J=x=>JSON.parse(JSON.stringify(x));

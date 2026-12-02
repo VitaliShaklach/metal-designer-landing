@@ -1,4 +1,4 @@
-// модели мастерской (#200): node --test shepherd-v6j3w/tools/figlist.test.js
+// модели мастерской (#200): node --test workshop-m3k8w/tools/figlist.test.js
 const test=require('node:test'),assert=require('node:assert'),fs=require('fs'),vm=require('vm');
 const c={console,Math,Buffer};vm.createContext(c);vm.runInContext(['mesh','models-poly','figures'].map(f=>fs.readFileSync(__dirname+'/../js/'+f+'.js','utf8')).join('\n;\n'),c);
 const run=s=>vm.runInContext(s,c),J=x=>JSON.parse(JSON.stringify(x));

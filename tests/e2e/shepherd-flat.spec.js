@@ -10,7 +10,7 @@ async function open(page, f = 'shepherd7_orig') {
   const errs = [];
   page.on('pageerror', e => errs.push(e.message));
   page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
-  await page.goto('/shepherd-v6j3w/#f=' + f);
+  await page.goto('/workshop-m3k8w/#f=' + f);
   if (f === 'shepherd7_orig') await page.waitForFunction(() => typeof OW !== 'undefined' && OW.on && OW.o3, null, {timeout: 120000});
   else await page.waitForFunction(f => typeof CUR !== 'undefined' && CUR && !OW.on && ST.fig === f, f, {timeout: 120000});
   return errs;
