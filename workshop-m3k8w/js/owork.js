@@ -19,8 +19,8 @@ function owLoad(id,after){FIG_WANT=id;const f=FIGURES[id];
    «Править фигуру» включена. Разметки в браузере не было никогда → lines.json; была, даже очищенная, — главнее, только mkTidy */
 const OW_BLOB={};let OW_SEQ=0;
 function owFigFile(id,after){FIG_WANT=id;const F=FIGURES[id].file,seq=++OW_SEQ,alive=()=>FIG_WANT===id&&seq===OW_SEQ,get=u=>fetch(u,{cache:'no-cache'}).then(r=>{if(!r.ok)throw new Error(r.status);return r;});
-  // не загрузился: на экране остаётся прежняя фигура; на экране ещё ничего (прямая ссылка) — овчарка, а не пустота
-  const fail=()=>{if(!alive())return;loading(false);const t='«'+FIGURES[id].name+'» не загрузился — обновите страницу';if(OW.on||CUR){figShow(figNow());msg(t);}else{figShow('shepherd');loadFigure('shepherd',()=>msg(t));}};
+  // не загрузился: на экране остаётся прежняя фигура; на экране ещё ничего (прямая ссылка) — Овчарка 7 (плиты), а не пустота
+  const fail=()=>{if(!alive())return;loading(false);const t='«'+FIGURES[id].name+'» не загрузился — обновите страницу';if(OW.on||CUR){figShow(figNow());msg(t);}else{figShow('shepherd7p1');loadFigure('shepherd7p1',()=>msg(t));}};
   loading(true,'Загружаю модель…');
   const model=OW_BLOB[id]||(OW_BLOB[id]=get(F.url).then(r=>r.blob()).then(b=>new File([b],F.name)));model.catch(()=>{delete OW_BLOB[id];});
   const lines=get(F.lines).then(r=>r.json()).catch(()=>null),removed=get(F.removed).then(r=>r.json()).catch(()=>[]);

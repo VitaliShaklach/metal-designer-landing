@@ -3,7 +3,7 @@ const test=require('node:test'),assert=require('node:assert'),fs=require('fs'),v
 const c={console,Math,Buffer};vm.createContext(c);['mesh','tlines','markup'].forEach(f=>vm.runInContext(fs.readFileSync(__dirname+'/../js/'+f+'.js','utf8'),c));
 const run=s=>vm.runInContext(s,c),J=x=>JSON.parse(JSON.stringify(x));
 c.CV=[[0,0,0],[100,0,0],[100,100,0],[0,100,0],[0,0,100],[100,0,100],[100,100,100],[0,100,100]];c.CP=[[3,7,6,2],[0,1,5,4],[4,5,6,7],[0,3,2,1],[1,2,6,5],[0,4,7,3]];
-test('mkKey — по id фигуры',()=>{assert.strictEqual(run("mkKey('shepherd5')"),'shepherd-mk-shepherd5');assert.notStrictEqual(run("mkKey('shepherd5')"),run("mkKey('shepherd3')"));});
+test('mkKey — по id фигуры',()=>{assert.strictEqual(run("mkKey('shepherd7p1')"),'shepherd-mk-shepherd7p1');assert.notStrictEqual(run("mkKey('shepherd7p1')"),run("mkKey('horsep1')"));});
 test('mkMirror переворачивает x, остальное как было',()=>assert.deepStrictEqual(J(run("mkMirror({k:'line',pts:[[10,5,3],[40,6,7]]})")),{k:'line',pts:[[-10,5,3],[-40,6,7]]}));
 test('mkMirror: штрих на оси симметрии (|x| ≤ 1 мм) не зеркалится — не двоится',()=>{assert.strictEqual(run("mkMirror({k:'line',pts:[[0,5,3],[0.6,50,7],[-0.8,90,9]]})"),null);
   assert.ok(run("mkMirror({k:'line',pts:[[0,5,3],[30,50,7]]})"),'штрих, уходящий с оси, зеркалится');});

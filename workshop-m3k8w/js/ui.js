@@ -7,7 +7,7 @@ const store=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localSto
 function msg(t){$('msg').textContent=t||'';}
 
 // состояние фигуры
-const ST={frame:null,edit:false,sym:true,sv:-1,sp:-1,sp2:-1,seam:null,traceUrl:false,verBase:'',ver:0,orig:null,refId:'',tref:'',name:'',fig:'shepherd',base:null,faces:260,diss:0,dims:{W:0,H:600,D:0},prop:true,t:2,mat:'steel',sheet:'1250x2500',sw:1250,sl:2500,cut:'laser',minW:15,weld:'tig',gap:0.5,useT:true,ngap:5,ngapOwn:false,engrave:true,tpl:false,bend:true,perf:true,slotW:2,slotL:40,slotBr:3,slotEb:3,slotEl:5,slotNotch:true,slotD:3,selB:-1,allParts:false,sel:-1,nums:false,small:true};
+const ST={frame:null,edit:false,sym:true,sv:-1,sp:-1,sp2:-1,seam:null,traceUrl:false,verBase:'',ver:0,orig:null,refId:'',tref:'',name:'',fig:'horse_orig',base:null,faces:260,diss:0,dims:{W:0,H:600,D:0},prop:true,t:2,mat:'steel',sheet:'1250x2500',sw:1250,sl:2500,cut:'laser',minW:15,weld:'tig',gap:0.5,useT:true,ngap:5,ngapOwn:false,engrave:true,tpl:false,bend:true,perf:true,slotW:2,slotL:40,slotBr:3,slotEb:3,slotEl:5,slotNotch:true,slotD:3,selB:-1,allParts:false,sel:-1,nums:false,small:true};
 ST.layers=layersLoad(store('shepherd-layers'));   // слои мастерской (#145), хранятся в браузере
 let SIMP={key:'',m:null},CUR=null,CALC_KEY='';   // CUR = {M3,R,T,small}
 const DENSE=2000;                    // больше стольких треугольников — модель гладкая, упрощаем
@@ -220,7 +220,7 @@ function figJSON(){if(OW.on)return owJSON();   // оригинал для обв
   return j;}
 /* ---------- оригинал (вид) (#146): фигура с view — только 3D модели Meshy, расчёта нет ----------
    Рабочая фигура view остаётся в памяти как была (правки, слои, разметка), оригинал рисуется поверх сцены; вернулись — всё на месте, камера та же.
-   Нет рабочей фигуры (ссылка #f=shepherd5_orig) — сначала грузим её, потом открываем оригинал. */
+   Нет рабочей фигуры (фигур с view сейчас нет, код оставлен) — сначала грузим её, потом открываем оригинал. */
 function loadOrig(id){FIG_WANT=id;const f=FIGURES[id],run=()=>{if(CUR&&ST.verBase===f.view)later(()=>origEnter(id),'Открываю оригинал…');else loadFigure(f.view,()=>origEnter(id));};
   if(!figureReady(id,()=>{if(FIG_WANT===id)run();},()=>{if(FIG_WANT===id){loading(false);figShow(figNow());msg('Оригинал не загрузился — проверьте интернет и выберите его ещё раз');}})){loading(true,'Загружаю оригинал…');return;}
   run();}
@@ -278,7 +278,7 @@ function perfUI(){$('cPerf').checked=!!ST.perf;$('cNotch').checked=!!ST.slotNotc
 /* ---------- события ---------- */
 let RT=0;const recalc=(fit,heavy)=>{clearTimeout(RT);RT=setTimeout(()=>heavy?later(()=>{compute();renderAll(fit);}):(compute(),renderAll(fit)),heavy?150:60);};
 $('figSel').addEventListener('change',e=>{const v=e.target.value;if(!v)return;FIG_WANT='';if(ST.orig&&v===ST.orig.back){origReturn();return;}if(v.startsWith('ver:'))loadVersion(v);else loadFigure(v);});
-$('modelSel').addEventListener('change',e=>{const dog=store('shepherd-dog'),id=e.target.value==='horse'?'horse_orig':FIGURES[dog]&&figModel(dog)==='shepherd'?dog:'shepherd';figShow(id);loadFigure(id);});
+$('modelSel').addEventListener('change',e=>{const dog=store('shepherd-dog'),id=e.target.value==='horse'?'horse_orig':FIGURES[dog]&&figModel(dog)==='shepherd'?dog:'shepherd7_orig';figShow(id);loadFigure(id);});
 $('bOpen').addEventListener('click',()=>$('fileIn').click());
 $('fileIn').addEventListener('change',e=>{if(e.target.files.length)openFile(e.target.files);e.target.value='';});   // #179: несколько файлов — модель и картинка текстуры
 $('bSave').addEventListener('click',save);
@@ -710,8 +710,8 @@ $('traceSel').addEventListener('change',e=>{if(OW.on){OW.calka=e.target.value;re
   cv.addEventListener('pointercancel',()=>{mkErEnd(false);if(!pt)return;const d=pt;pt=null;MK.drag=false;controls.enabled=true;cancelAnimationFrame(d.raf);mkDrop(d,null);});
   cv.addEventListener('pointerleave',()=>{tag.hidden=true;if(!MK.er)mkErShow(null);if(!pt){mkHoverSet(null);mkAimShow(null);}});})();
 
-// стартовая фигура: #f=… из адреса, иначе запомненная в браузере (свой ключ shepherd-fig — ключи собаки и коня с этим не путаются), иначе Овчарка; неизвестный id — тоже Овчарка
-function startFig(hash,saved){const hf=/f=([a-z0-9_]+)/.exec(hash||'');return hf&&FIGURES[hf[1]]?hf[1]:saved&&FIGURES[saved]?saved:'shepherd';}
+// стартовая фигура: #f=… из адреса, иначе запомненная в браузере (свой ключ shepherd-fig — ключи собаки и коня с этим не путаются), иначе Конь (horse_orig); неизвестный id — тоже Конь
+function startFig(hash,saved){const hf=/f=([a-z0-9_]+)/.exec(hash||'');return hf&&FIGURES[hf[1]]?hf[1]:saved&&FIGURES[saved]?saved:'horse_orig';}
 // старт
 if(/og/.test(location.hash)){document.body.classList.add('og');ST.nums=false;ST.small=false;$('cNums').checked=false;}
 metalUI();verOptions();

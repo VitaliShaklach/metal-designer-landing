@@ -1,37 +1,15 @@
 // Сборка овчарки из модели Meshy (тикет #141; по образцу horse-r4t9p/tools/make-horse.js, тикет #133). Овчарка 2 — тикет #142.
 // node workshop-m3k8w/tools/make-shepherd.js [id | all] [путь к .obj]
-//   id — shepherd (по умолчанию), shepherd2_1000, shepherd2_700, shepherd2_500, shepherd2_350; all — все по очереди.
+//   id — shepherd7pN или horsepN (есть tools/lineplates/<id>.json), обязателен; all — все по очереди.
 //   эталон (уже Y вверх, морда на +Z, 1000 мм, симметричный) → низ y = 0, зад z = 0 → почти плоские треугольники в многоугольники (0,5° / 0,3 мм) →
 //   это ref (правило 11) → чистка (короткие рёбра, ступеньки, иглы, узкие, грани наружу, выравнивание в плоскость; правка с нарушением — откат) →
-//   проверка → js/plates-<id>.js, tools/img/<id>_{front,side,iso}.png, tools/report.md (shepherd) или tools/report-<id>.md.
+//   проверка → js/plates-<id>.js, tools/img/<id>_{front,side,iso}.png, tools/report-<id>.md.
 // Упрощения нет: деталей — сколько дадут склейка и чистка (решение Виталия 21.11).
 // Детерминированно: повторный запуск с тем же эталоном даёт те же файлы.
 const fs=require('fs'),path=require('path'),vm=require('vm');
 const ROOT=path.join(__dirname,'..','..'),JS=path.join(__dirname,'..','js'),args=process.argv.slice(2);
-// фигуры: src — эталон; nose — «шапочка» на нос (подогнана под эталон shepherd); у Овчарки 2 имя и ленивая загрузка — в js/figures.js
-const VARIANTS={shepherd:{src:'from-dev/art/tools/plates/src/shepherd/shepherd_sym1000.obj',nose:true,ticket:141,
-    about:'модель Meshy `shepherd544_purple.obj` (Smart Topology, 544 грани), повёрнутая (Y вверх, морда на +Z), высота 1000 мм, правая половина отзеркалена'}};
-[1000,700,500,350].forEach(n=>{VARIANTS['shepherd2_'+n]={src:`from-dev/art/tools/plates/src/shepherd2/shepherd2_s${n}.obj`,nose:false,ticket:142,
-    about:`реалистичная модель Meshy (Perfectly_Aligned, 2628 треугольников), упрощённая скриптом до ${n} треугольников (QEM на правой половине + зеркало; \`C:\\Work\\StartUp\\проекты\\овчарка-2\\tools\\simplify.py\`), высота 1000 мм, морда на +Z, симметричная`};});
-// Овчарка 3 (тикет #142, план docs/superpowers/plans/2026-11-23-shepherd3-figure.md): вход — не треугольники, а готовые плиты конвейера (plates.js, кадр 600 мм) → ×1000/600, низ y = 0, зад z = 0;
-// склейки почти плоских нет (плиты уже плоские), дальше — та же чистка и проверка. Пишет ещё xf — перевод кадра 600 мм в кадр фигуры для кальки (tracing.js xf=)
-VARIANTS.shepherd3={src:'from-dev/art/tools/plates/out/plates.json',plates:true,nose:false,ticket:142,xf:'from-dev/art/tools/plates/out/shepherd3/xf.json',
-  about:'плиты конвейера `plates.js round=1 seed=2e-4 mina=1.5e-4 pen=1 ang=35 mm=25` по модели Meshy `Meshy_AI_shepherd_saber_tail_perfect_gap_3d_20261122` (316 тыс. треугольников) и текстуре швов `tex-h3.png` (5 видов тела и густой профиль головы, `project.js`), высота 1000 мм, морда на +Z, симметричная'};
-// Овчарка 5 (тикет #142): так же из плит конвейера, но модель Meshy 7.1 уже гранёная — допуск излома 8°, швы — с исходной текстуры модели (без project.js)
-VARIANTS.shepherd5={src:'from-dev/art/tools/plates/out/plates_s5b.json',plates:true,snap:3,nose:false,ticket:142,xf:'from-dev/art/tools/plates/out/shepherd5/xf.json',
-  head:'Швы головы — с исходной текстуры модели Meshy (`src/shepherd5/model/*.png`).',
-  about:'плиты конвейера `plates.js round=1 seed=2e-4 mina=1.5e-4 pen=1 ang=8 mm=6` по модели Meshy 7.1 `Meshy_AI_welded_adult_shepherd_final_20261122` (158 тыс. треугольников, гранёная, швы на текстуре), высота 1000 мм, морда на +Z, симметричная'};
-VARIANTS.shepherd3.head='Швы головы — с густого профиля головы (`head-profile-dense-v3.png`, текстура `tex-h3.png`).';
-// Овчарка 6 (тикеты #170, #171; план 2026-11-25-shepherd6): та же модель, что у Овчарки 5, плиты настройками Добермана 7 (ang=4 mm=3), пороги площади Овчарки 5.
-// clean:false — без чистки этого скрипта (грани не нарезаем, форму не правим): плиты конвейера как есть, только перевод в кадр фигуры и грани наружу
-VARIANTS.shepherd6r={src:'from-dev/art/tools/plates/out/plates_s6r.json',plates:true,clean:false,nose:false,ticket:170,xf:'from-dev/art/tools/plates/out/shepherd6r/xf.json',
-  head:'Швы — с исходной текстуры модели Meshy (`src/shepherd5/model/*.png`), без прорезей глаз.',
-  about:'плиты конвейера `plates.js round=1 ang=4 mm=3 seed=2e-4 mina=1.5e-4 clean=0 tag=_s6r` по модели Meshy 7.1 `Meshy_AI_welded_adult_shepherd_final_20261122` (158 336 треугольников, гранёная, швы на текстуре), как вышли из конвейера — без чистки, высота 1000 мм, морда на +Z, симметричная'};
-// «как доберман» (#171, план Q4/Q10): основа — plates_s6.json (тот же конвейер, но clean=13: короткие рёбра < 13 мм сведены в точку, как Д9) + слить только швы с изломом < flat° (как №31+30 у Д11, marks/round4.js); остальные лишние швы не трогаем — список в отчёте
-VARIANTS.shepherd6={src:'from-dev/art/tools/plates/out/plates_s6.json',plates:true,clean:false,flat:1,nose:false,ticket:171,xf:'from-dev/art/tools/plates/out/shepherd6/xf.json',
-  head:VARIANTS.shepherd6r.head,
-  post:'Обработка «как доберман»: конвейер (`plates.js … tag=_s6`, `clean=13`) свёл в точку короткие рёбра < 13 мм — схлопнуто 30, пропущено 25 (самопересечение 19, узкая плита 4, один конец на середине 2); затем этот скрипт слил швы с изломом < 1° (`clean.js` mergeSeam, зеркальная пара — вместе; правка с новым жёстким нарушением откатывается) — список ниже. Остальные лишние швы не трогали.',
-  about:'плиты конвейера `plates.js round=1 ang=4 mm=3 seed=2e-4 mina=1.5e-4 tag=_s6` (`clean=13`) по модели Meshy 7.1 `Meshy_AI_welded_adult_shepherd_final_20261122` (158 336 треугольников, гранёная, швы на текстуре) + слияние швов с изломом < 1°, высота 1000 мм, морда на +Z, симметричная'};
+// фигуры: src — эталон; конфиги удалённых Овчарок 1–6 убраны (#211, остались в истории git); остались плиты сборщика (tools/lineplates/*.json: shepherd7pN, horsepN)
+const VARIANTS={};
 // Овчарка 7 — плиты N (#194, план 2026-11-29-shepherd7-line-plates, задача 5): плиты сборщика по линиям обводки Виталия (tools/line-plates.js N → tools/lineplates/shepherd7pN.json, уже плоские);
 // clean:false — чистка «короткие рёбра < 13 мм в точку» двигает углы Виталия дальше 3 мм (против Р2); xf — рядом с плитами, не в from-dev (кадр модели → кадр фигуры, для кальки «обводка»)
 // Конь — плиты N (#203, план 2026-11-30-horse-plates): тот же сборщик по линиям Виталия на модели коня (horse-h8m2q/horse.glb), id horsepN; весь конь — голова,
@@ -44,7 +22,8 @@ if(fs.existsSync(LPD))fs.readdirSync(LPD).filter(f=>LPV.test(f.slice(0,-5))&&f.e
     post:'Плиты сборщика уже плоские: выравнивание в плоскость (`lpLevel` в `tools/lp-core.js`, с симметрией) — в `tools/line-plates.js`.',about:J.about,noHead:horse,lineStat:horse?J.stat:null};});
 if(require.main===module&&args.some(a=>LPV.test(a)&&!VARIANTS[a]))throw new Error('нет плит '+args.find(a=>LPV.test(a))+' — сначала node workshop-m3k8w/tools/line-plates.js <N> "<разметка.json>"');
 const ARG_ID=require.main===module&&args.find(a=>VARIANTS[a]||a==='all'),ARG_SRC=require.main===module&&args.find(a=>/\.obj$/i.test(a));
-let ID=ARG_ID&&ARG_ID!=='all'?ARG_ID:'shepherd',SRC=ARG_SRC||path.join(ROOT,VARIANTS[ID].src);
+if(require.main===module&&!ARG_ID)throw new Error('укажите id: '+Object.keys(VARIANTS).join(', ')+' или all');
+let ID=ARG_ID&&ARG_ID!=='all'?ARG_ID:Object.keys(VARIANTS)[0]||'',SRC=ARG_SRC||(VARIANTS[ID]?path.join(ROOT,VARIANTS[ID].src):'');
 const H=1000;
 // движок — в vm, как в smoke.js
 const ctx={console,Math,TextDecoder};vm.createContext(ctx);
