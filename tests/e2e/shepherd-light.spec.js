@@ -1,5 +1,5 @@
 // Мастерская обводки (#188, план docs/superpowers/plans/2026-11-28-workshop-light-tone.md): свет от камеры и «Тон гипса» в режиме обводки (Овчарка 7, «Открыть модель»).
-// У обычных фигур (Овчарка 6 и др.) — свет сцены как был. Только desktop: npx playwright test tests/e2e/shepherd-light.spec.js --project=desktop
+// У обычных фигур (плиты и др.) — свет сцены как был. Только desktop: npx playwright test tests/e2e/shepherd-light.spec.js --project=desktop
 const {test, expect} = require('@playwright/test');
 
 // 158 тыс. треугольников: SwiftShader из playwright.config.js слишком медленный — видеокарта, окно 1440 × 1400 (холст целиком на экране)
@@ -109,12 +109,12 @@ test('ортокамера «Спереди» (#184): гипс освещён т
   expect(errs).toEqual([]);
 });
 
-test('Овчарка 7 → 6 → 7 → 6: ламп не прибавляется, у Овчарки 6 — свет сцены как был', async ({page}) => {
+test('Овчарка 7 → плиты 1 → 7 → плиты 1: ламп не прибавляется, у плит 1 — свет сцены как был', async ({page}) => {
   test.slow();
-  const errs = await open(page, 'shepherd6');
+  const errs = await open(page, 'shepherd7p1');
   const L0 = await lights(page);
   expect(L0.vis).toEqual(['DirectionalLight:0.35', 'DirectionalLight:0.45', 'DirectionalLight:0.85', 'HemisphereLight:0.8']);
-  for (const f of ['shepherd7_orig', 'shepherd6', 'shepherd7_orig', 'shepherd6']) await pick(page, f);
+  for (const f of ['shepherd7_orig', 'shepherd7p1', 'shepherd7_orig', 'shepherd7p1']) await pick(page, f);
   expect(await lights(page)).toEqual(L0);
   expect(await page.evaluate(() => [LIGHT_SCENE.every(l => l.visible), [LIGHT_CAM.hemi, LIGHT_CAM.key, LIGHT_CAM.fill].some(l => l.visible)])).toEqual([true, false]);
   expect(errs).toEqual([]);
@@ -230,7 +230,7 @@ test('модель без текстуры («Открыть модель»): «
   expect(r).toEqual({tone: true, seamRow: false, tex: true});
   await tone(page, 3);
   expect(await page.evaluate(() => [OW.o3.plaster.color.getHex() === owTone(3).color, LIGHT_CAM.key.intensity === owTone(3).key, $('toneVal').textContent])).toEqual([true, true, '3']);
-  await pick(page, 'shepherd6');
+  await pick(page, 'shepherd7p1');
   expect(await page.evaluate(() => $('seamWRow').hidden), 'вышли из режима — строки нет').toBe(true);
   expect(errs).toEqual([]);
 });
@@ -288,14 +288,11 @@ test('сетка пола выключается галочкой и помни�
   expect(errs).toEqual([]);
 });
 
-test('«Сетка пола» видна у обычной фигуры и у вида оригинала, выбор общий для всех фигур', async ({page}) => {
+test('«Сетка пола» видна у обычной фигуры (плиты) и у мастерской обводки, выбор общий для всех фигур', async ({page}) => {
   test.slow();
-  const errs = await open(page, 'shepherd6');
+  const errs = await open(page, 'shepherd7p1');
   expect(await gridState(page)).toEqual({row: true, chk: true, grid: true, saved: null});
   await page.click('#cGrid');
-  await page.evaluate(() => { $('figSel').value = 'shepherd5_orig'; $('figSel').dispatchEvent(new Event('change')); });
-  await page.waitForFunction(() => ST.orig && document.body.classList.contains('origview'), null, {timeout: 120000});
-  expect(await gridState(page), 'вид оригинала').toEqual({row: true, chk: false, grid: false, saved: '0'});
   await pick(page, 'shepherd7_orig');
   expect(await gridState(page), 'мастерская обводки').toEqual({row: true, chk: false, grid: false, saved: '0'});
   expect(errs).toEqual([]);
