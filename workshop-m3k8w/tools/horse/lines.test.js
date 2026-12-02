@@ -1,4 +1,4 @@
-// #199: node --test horse-h8m2q/tools/lines.test.js
+// #199: node --test workshop-m3k8w/tools/horse/lines.test.js
 const test=require('node:test'),assert=require('node:assert');
 const {creaseStrokes}=require('./lines.js');
 
@@ -38,10 +38,10 @@ test('повторный вызов даёт то же самое',()=>{const {V
 test('короткие обрывки по умолчанию не выбрасываются',()=>{const T=[];quad(T,[0,0,2],[100,0,2],[100,0,0],[0,0,0],1);quad(T,[100,0,2],[200,40,2],[200,40,0],[100,0,0],1);const m=mesh(T,true);
   assert.strictEqual(creaseStrokes(m.V,m.F,{minArea:0}).filter(s=>s.pts.every(p=>Math.abs(p[0]-100)<.01)).length,1);});
 
-test('lines.json проходит mkLoad без потерь, всё в половине x ≥ 0',()=>{const fs=require('fs'),vm=require('vm'),j=JSON.parse(fs.readFileSync(__dirname+'/../lines.json','utf8'));
-  const c={console,Math};vm.createContext(c);['mesh','tlines','markup'].forEach(f=>vm.runInContext(fs.readFileSync(__dirname+'/../../workshop-m3k8w/js/'+f+'.js','utf8'),c));
+test('lines.json проходит mkLoad без потерь, всё в половине x ≥ 0',()=>{const fs=require('fs'),vm=require('vm'),j=JSON.parse(fs.readFileSync(__dirname+'/../../models/horse/lines.json','utf8'));
+  const c={console,Math};vm.createContext(c);['mesh','tlines','markup'].forEach(f=>vm.runInContext(fs.readFileSync(__dirname+'/../../js/'+f+'.js','utf8'),c));
   c.raw=JSON.stringify(j.mk);assert.strictEqual(j.type,'md-art');assert.strictEqual(j.ow.id,'Конь на стену.glb');assert.ok(j.mk.length>0);
   assert.strictEqual(vm.runInContext('mkLoad(raw).length',c),j.mk.length);assert.ok(j.mk.every(s=>s.pts.every(p=>p[0]>=-.01)));});
 
-test('кривых, которые Виталий велел удалить (removed.json), в lines.json нет',()=>{const mk=require('../lines.json').mk,rem=require('../removed.json'),have=new Set(mk.map(s=>JSON.stringify(s.pts)));
+test('кривых, которые Виталий велел удалить (removed.json), в lines.json нет',()=>{const mk=require('../../models/horse/lines.json').mk,rem=require('../../models/horse/removed.json'),have=new Set(mk.map(s=>JSON.stringify(s.pts)));
   assert.ok(rem.length>0);for(const r of rem)assert.ok(!have.has(JSON.stringify(r.pts)),r.n);});

@@ -1,8 +1,8 @@
 // Мастерская (#200): выбор «Конь / Овчарка», конь внутри мастерской, версии. Только desktop: npx playwright test tests/e2e/model-switch.spec.js --project=desktop
-// Модель коня (horse-h8m2q/horse.glb, 53 МБ) в git не входит: без неё тесты с конём пропускаются. Разметка — только в чистом профиле теста.
+// Модель коня (workshop-m3k8w/models/horse/horse.glb, 53 МБ) в git не входит: без неё тесты с конём пропускаются. Разметка — только в чистом профиле теста.
 const {test, expect} = require('@playwright/test');
 const fs = require('fs'), path = require('path');
-const HORSE = path.join(__dirname, '../../horse-h8m2q');
+const HORSE = path.join(__dirname, '../../workshop-m3k8w/models/horse');
 const LINES = JSON.parse(fs.readFileSync(path.join(HORSE, 'lines.json'), 'utf8')).mk;
 const REMOVED = JSON.parse(fs.readFileSync(path.join(HORSE, 'removed.json'), 'utf8'));
 const KEY = 'shepherd-mk-file:Конь на стену.glb';   // прежний ключ: под ним разметка Виталия
@@ -18,6 +18,7 @@ function watch(page) {
 }
 const horseReady = page => page.waitForFunction(() => typeof OW !== 'undefined' && OW.on && OW.fig === 'horse_orig' && ST.ver === 0 && OW.o3 && OW.o3.mask && $('loading').hidden, null, {timeout: 120000});
 const dogReady = (page, id = 'shepherd') => page.waitForFunction(id => typeof CUR !== 'undefined' && CUR && !OW.on && ST.fig === id && $('loading').hidden, id, {timeout: 120000});
+const PLATES = Array.from({length: 9}, (_, i) => 'Конь — плиты ' + (i + 1));   // круги плит коня (#203, #206): идут в списке сразу за версиями
 const options = page => page.locator('#figSel option').allTextContents();
 const count = page => page.evaluate(() => ST.mk.length);
 const stored = (page, key = KEY) => page.evaluate(k => JSON.parse(localStorage.getItem(k)), key);
@@ -80,7 +81,7 @@ test('пока качается модель коня, выбрали овчар
 });
 
 test.describe('конь', () => {
-  test.skip(!fs.existsSync(path.join(HORSE, 'horse.glb')), 'нет horse-h8m2q/horse.glb — модель в git не входит');
+  test.skip(!fs.existsSync(path.join(HORSE, 'horse.glb')), 'нет workshop-m3k8w/models/horse/horse.glb — модель в git не входит');
 
   // клик «Ластиком» по первому штриху, чья сторона видна на холсте
   async function eraseOne(page) {
@@ -100,17 +101,16 @@ test.describe('конь', () => {
     await page.mouse.click(at[0], at[1]);
   }
 
-  test('старый адрес ведёт в мастерскую с конём; чистый браузер — линии из lines.json; «Конь» → «Овчарка» → «Конь»', async ({page}) => {
+  test('мастерская открывает коня из models/horse; чистый браузер — линии из lines.json; «Конь» → «Овчарка» → «Конь»', async ({page}) => {
     test.slow();
     const errs = watch(page);
     let glb = 0;
     page.on('request', r => { if (r.url().endsWith('/horse.glb')) glb++; });
-    await page.goto('/horse-h8m2q/');
-    await page.waitForURL('**/workshop-m3k8w/#f=horse_orig');
+    await page.goto('/workshop-m3k8w/#f=horse_orig');
     await horseReady(page);
     await expect(page.locator('#modelSel')).toHaveValue('horse');
     await expect(page.locator('#figSel')).toHaveValue('horse_orig');
-    expect(await options(page)).toEqual(['Конь на стену']);
+    expect(await options(page)).toEqual(['Конь на стену', ...PLATES]);
     await expect(page.locator('#ttl')).toHaveText('Конь на стену');
     expect(await page.evaluate(() => [ST.edit, $('cEdit').checked, OW.calkaOn, localStorage.getItem('shepherd-fig'), mkKey(mkFig())])).toEqual([true, true, false, 'horse_orig', KEY]);
     expect(await count(page)).toBe(LINES.length);
@@ -137,7 +137,8 @@ test.describe('конь', () => {
     await page.goto('/workshop-m3k8w/');
     await dogReady(page);
     await page.evaluate(([k, v]) => localStorage.setItem(k, v), [KEY, JSON.stringify(mine.concat([{k: 'line', pts: REMOVED[0].pts}]))]);
-    await page.goto('/horse-h8m2q/');
+    await page.goto('/workshop-m3k8w/#f=horse_orig');
+    await page.reload();
     await horseReady(page);
     expect(await count(page)).toBe(mine.length);
     expect((await stored(page)).at(-1)).toEqual(own);
@@ -148,13 +149,14 @@ test.describe('конь', () => {
     expect(await stored(page)).toEqual([]);
   });
 
-  test('овчарка, выбранная последней, возвращается по «Овчарка» — и после захода по старому адресу коня', async ({page}) => {
+  test('овчарка, выбранная последней, возвращается по «Овчарка» — и после захода на коня', async ({page}) => {
     test.slow();
     await page.goto('/workshop-m3k8w/');
     await dogReady(page);
     await pick(page, '#figSel', 'shepherd6');
     await dogReady(page, 'shepherd6');
-    await page.goto('/horse-h8m2q/');
+    await page.goto('/workshop-m3k8w/#f=horse_orig');
+    await page.reload();
     await horseReady(page);
     await pick(page, '#modelSel', 'shepherd');
     await dogReady(page, 'shepherd6');
@@ -198,7 +200,7 @@ test.describe('конь', () => {
     const j = JSON.parse(fs.readFileSync(await dl.path(), 'utf8'));
     expect([j.ow.src, j.ow.id, j.mk.length]).toEqual(['file', 'Конь на стену.glb', n]);
     await expect(page.locator('#figSel')).toHaveValue('ver:horse_orig:1');
-    expect(await options(page)).toEqual(['Конь на стену', 'Конь на стену.1']);
+    expect(await options(page)).toEqual(['Конь на стену', 'Конь на стену.1', ...PLATES]);
     // #202: «Ластик» в версии
     await eraseOne(page);
     const left = await count(page);
@@ -213,14 +215,14 @@ test.describe('конь', () => {
     await horseReady(page);
     await expect(page.locator('#figSel')).toHaveValue('horse_orig');
     expect(await count(page)).toBe(n);
-    expect(await options(page)).toEqual(['Конь на стену', 'Конь на стену.1']);
+    expect(await options(page)).toEqual(['Конь на стену', 'Конь на стену.1', ...PLATES]);
     await pick(page, '#figSel', 'ver:horse_orig:1');
     await page.waitForFunction(() => ST.ver === 1 && OW.on && $('loading').hidden, null, {timeout: 120000});
     expect(await count(page)).toBe(left);
     await expect(page.locator('#ttl')).toHaveText('Конь на стену');
     [dl] = await Promise.all([page.waitForEvent('download'), page.click('#bSave')]);
     expect(dl.suggestedFilename()).toBe('Конь на стену.2.json');
-    expect(await options(page)).toEqual(['Конь на стену', 'Конь на стену.1', 'Конь на стену.2']);
+    expect(await options(page)).toEqual(['Конь на стену', 'Конь на стену.1', 'Конь на стену.2', ...PLATES]);
     await pick(page, '#modelSel', 'shepherd');
     await dogReady(page);
     expect((await options(page)).some(t => t.startsWith('Конь'))).toBe(false);

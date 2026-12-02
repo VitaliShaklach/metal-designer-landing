@@ -1,5 +1,5 @@
 // #199: сверка lines.json со швами на текстуре модели (тёмные пиксели) и с самой моделью. Ничего не меняет.
-// node horse-h8m2q/tools/verify.js <texture.bmp 24 бит> [out.json]
+// node workshop-m3k8w/tools/horse/verify.js <texture.bmp 24 бит> [out.json]
 // texture.bmp — картинка из horse.glb, пересохранённая в BMP (PowerShell System.Drawing); out.json — куски для снимков (shoot.js)
 const fs=require('fs'),path=require('path'),vm=require('vm');
 const {loadModel,creaseStrokes}=require('./lines.js');
@@ -18,7 +18,7 @@ function sample(s){const P=s.closed?[...s.pts,s.pts[0]]:s.pts,out=[];for(let i=1
 const mirror=p=>[-p[0],p[1],p[2]];
 
 function main(){const [tex,outF]=process.argv.slice(2);if(!tex){console.error('node verify.js <texture.bmp> [out.json]');process.exit(1);}
-  const m=loadModel(),c=m.c,mk=JSON.parse(fs.readFileSync(path.join(__dirname,'../lines.json'),'utf8')).mk;
+  const m=loadModel(),c=m.c,mk=JSON.parse(fs.readFileSync(path.join(__dirname,'../../models/horse/lines.json'),'utf8')).mk;
   // облако швов: owSeamCloud берёт светлые пиксели, поэтому картинку переворачиваем по яркости (светлота = max канала)
   const px=readBmp(tex);for(let i=0;i<px.data.length;i+=4){const v=255-Math.max(px.data[i],px.data[i+1],px.data[i+2]);px.data[i]=px.data[i+1]=px.data[i+2]=v;}
   c.V=m.V;c.F=m.F;c.T=m.T;c.px=px;c.thr=(255-DARK)/255;

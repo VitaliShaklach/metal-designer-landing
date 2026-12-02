@@ -1,7 +1,7 @@
-// #199: линии по изломам модели коня → horse-h8m2q/lines.json (разметка мастерской). Модель только читается.
-// node horse-h8m2q/tools/lines.js [ang=10] [minArea=1200] [tol=3] [minLen=0]
+// #199: линии по изломам модели коня → workshop-m3k8w/models/horse/lines.json (разметка мастерской). Модель только читается.
+// node workshop-m3k8w/tools/horse/lines.js [ang=10] [minArea=1200] [tol=3] [minLen=0]
 const fs=require('fs'),path=require('path'),vm=require('vm');
-const NAME='Конь на стену.glb',ROOT=path.join(__dirname,'../..');
+const NAME='Конь на стену.glb',ROOT=path.join(__dirname,'../../..');
 const DEF={ang:10,minArea:1200,tol:3,minLen:0};   // градусы, мм², мм, мм; minLen 0 — ничего не отбрасываем
 
 // сварка по положению: parseGLB отдаёт вершины как в файле, на стыках развёртки они раздвоены. Номера — по порядку обхода граней
@@ -78,7 +78,7 @@ function creaseStrokes(V,F,opt){const o={...DEF,...opt},{P,G}=weld(V,F),R=region
 
 // модель в кадре мастерской — теми же функциями, что у страницы
 function loadModel(){const c={console,Math,TextDecoder,Blob};vm.createContext(c);for(const f of ['mesh','tlines','markup','ow-core'])vm.runInContext(fs.readFileSync(path.join(ROOT,'workshop-m3k8w/js',f+'.js'),'utf8'),c);
-  const b=fs.readFileSync(path.join(__dirname,'../horse.glb'));c.buf=b.buffer.slice(b.byteOffset,b.byteOffset+b.length);
+  const b=fs.readFileSync(path.join(ROOT,'workshop-m3k8w/models/horse/horse.glb'));c.buf=b.buffer.slice(b.byteOffset,b.byteOffset+b.length);
   return {c,...vm.runInContext('(()=>{const m=parseGLB(buf),o=owMesh(m);return {V:o.V,F:o.F,T:o.T,img:m.img};})()',c)};}
 function artFile(c,mk){c.mk=mk;return JSON.stringify({type:'md-art',v:1,ow:{src:'file',id:NAME,name:NAME.replace(/\.glb$/,'')},name:NAME.replace(/\.glb$/,''),mk:JSON.parse(vm.runInContext('mkSave(mk)',c))});}
 
@@ -87,7 +87,7 @@ module.exports={creaseStrokes,loadModel,artFile,weld,NAME,DEF};
 if(require.main===module){const [ang,minArea,tol,minLen]=process.argv.slice(2).map(Number),opt={...DEF};
   Object.entries({ang,minArea,tol,minLen}).forEach(([k,v])=>{if(Number.isFinite(v))opt[k]=v;});
   // removed.json — кривые, которые Виталий велел удалить (по точкам: номера после удаления сдвигаются)
-  const rem=new Set(JSON.parse(fs.readFileSync(path.join(__dirname,'../removed.json'),'utf8')).map(s=>JSON.stringify(s.pts)));
+  const rem=new Set(JSON.parse(fs.readFileSync(path.join(ROOT,'workshop-m3k8w/models/horse/removed.json'),'utf8')).map(s=>JSON.stringify(s.pts)));
   console.time('всего');const m=loadModel(),mk=creaseStrokes(m.V,m.F,opt).filter(s=>!rem.has(JSON.stringify(s.pts.map(p=>p.map(x=>Math.round(x*100)/100)))));
-  fs.writeFileSync(path.join(__dirname,'../lines.json'),artFile(m.c,mk));console.timeEnd('всего');
+  fs.writeFileSync(path.join(ROOT,'workshop-m3k8w/models/horse/lines.json'),artFile(m.c,mk));console.timeEnd('всего');
   console.log(JSON.stringify(opt),'штрихов',mk.length,'точек',mk.reduce((s,q)=>s+q.pts.length,0),'длина, м',(mk.reduce((s,q)=>s+pathLen(q.closed?[...q.pts,q.pts[0]]:q.pts),0)/1000).toFixed(1));}

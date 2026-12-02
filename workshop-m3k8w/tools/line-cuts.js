@@ -64,7 +64,7 @@ function main(){
   if(!Array.isArray(keepList)||keepList.some(x=>!x||!Array.isArray(x.at)||x.at.length!==3))fail(`список «не резать» «${KEEP}» — массив [{at:[x,y,z], why}]`);
   const ID='horsep'+NS,t0=Date.now();
   // модель коня — как в line-plates.js (MODELS.horse.load): GLB → owMesh (кадр фигуры, высота 1000 мм) → сварка по положению
-  const f=path.join(ROOT,'horse-h8m2q','horse.glb');if(!fs.existsSync(f))fail(`нет модели коня «${f}» (в git её нет): положить horse.glb в horse-h8m2q/`);
+  const f=path.join(ROOT,'workshop-m3k8w','models','horse','horse.glb');if(!fs.existsSync(f))fail(`нет модели коня «${f}» (в git её нет): положить horse.glb в workshop-m3k8w/models/horse/`);
   const b=fs.readFileSync(f);ctx.buf=b.buffer.slice(b.byteOffset,b.byteOffset+b.length);const o=g('(()=>{const o=owMesh(parseGLB(buf));return {V:o.V,F:o.F};})()');delete ctx.buf;
   const M=L.lpWeldMesh(o.V,o.F),G=g('owGrid')(M.V,M.F),owNear=g('owNear'),near=p=>owNear(G,p,8)||owNear(G,p,40),polyDev=g('polyDev');
   const S0=L.lpStrokes(j.mk,{simp:O.simp}),D=L.lpMergeDup(S0,O.dup),n=L.lpNetwork(D.S,{snap:O.snap,ext:O.ext}),dr=L.lpDrape(n.N,near);

@@ -7,7 +7,7 @@ test('figModel: все овчарки — shepherd, «Конь на стену»
   ids.forEach(id=>assert.strictEqual(run(`figModel('${id}')`),'shepherd',id));
   assert.strictEqual(run("figModel('horse_orig')"),'horse');assert.strictEqual(run("figModel('zzz')"),'shepherd');});
 test('horse_orig: модель из файла, имя файла — прежнее (ключ разметки в браузере Виталия)',()=>{
-  assert.deepStrictEqual(J(run('FIGURES.horse_orig')),{name:'Конь на стену',model:'horse',file:{url:'../horse-h8m2q/horse.glb',name:'Конь на стену.glb',lines:'../horse-h8m2q/lines.json',removed:'../horse-h8m2q/removed.json'}});});
+  assert.deepStrictEqual(J(run('FIGURES.horse_orig')),{name:'Конь на стену',model:'horse',file:{url:'models/horse/horse.glb',name:'Конь на стену.glb',lines:'models/horse/lines.json',removed:'models/horse/removed.json'}});});
 // #203 Конь — плиты N: фигуры модели «Конь» (в списке — только при выбранном «Конь»), ленивый файл, без калек; пункты — сразу за «Конь на стену»
 test('horsep: «Конь — плиты N» — model horse, ленивый файл plates-horsepN, высота 1000, в гипсе, без калек',()=>{
   const HP=J(run('HP'));assert.ok(HP.length>=1);

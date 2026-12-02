@@ -1,12 +1,12 @@
 # Конь на стену: линии по изломам (#199)
 
-Модель `../horse.glb` только читается (1 280 056 треугольников, кадр мастерской 372 × 1000 × 875 мм). Линии — `../lines.json`.
+Модель `../../models/horse/horse.glb` только читается (1 280 056 треугольников, кадр мастерской 372 × 1000 × 875 мм). Линии — `../../models/horse/lines.json`.
 
 ```
-node horse-h8m2q/tools/lines.js [ang=10] [minArea=1200] [tol=3] [minLen=0]
-node horse-h8m2q/tools/verify.js <texture.bmp> [res.json]   # texture.bmp — картинка из GLB, пересохранённая в 24-битный BMP
-node horse-h8m2q/tools/shoot.js <res.json> <папка>
-node --test horse-h8m2q/tools/lines.test.js
+node workshop-m3k8w/tools/horse/lines.js [ang=10] [minArea=1200] [tol=3] [minLen=0]
+node workshop-m3k8w/tools/horse/verify.js <texture.bmp> [res.json]   # texture.bmp — картинка из GLB, пересохранённая в 24-битный BMP
+node workshop-m3k8w/tools/horse/shoot.js <res.json> <папка>
+node --test workshop-m3k8w/tools/horse/lines.test.js
 ```
 
 ## Пороги
@@ -65,7 +65,7 @@ node --test horse-h8m2q/tools/lines.test.js
 
 ## Удалено по просьбе Виталия (30.11)
 
-16 кривых: Л100, Л101, Л116, Л139, Л200, Л206, Л212, Л223, Л261, Л371, Л381, Л394, Л395, Л396, Л397, Л498 (`../removed.json`, по точкам; `lines.js` их не пишет). Осталось 484 штриха. Номера на снимках — из первой генерации (500 штрихов). Ломаные штрихи — `pen`, чтобы «Зачеркнуть» убирал их целиком.
+16 кривых: Л100, Л101, Л116, Л139, Л200, Л206, Л212, Л223, Л261, Л371, Л381, Л394, Л395, Л396, Л397, Л498 (`../../models/horse/removed.json`, по точкам; `lines.js` их не пишет). Осталось 484 штриха. Номера на снимках — из первой генерации (500 штрихов). Ломаные штрихи — `pen`, чтобы «Зачеркнуть» убирал их целиком.
 
 ## Степень уверенности — обсуждается, в линии не внесено
 

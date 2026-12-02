@@ -1,14 +1,14 @@
 // #199: снимки коня с текстурой без освещения и линиями поверх: зелёные — шов на картинке есть, красные — нет (номер Л…), жёлтые точки — шов без линии (номер П…).
-// node horse-h8m2q/tools/shoot.js <res.json от verify.js> <папка> [views.json] [plain] — «plain»: все линии одним цветом, без номеров
+// node workshop-m3k8w/tools/horse/shoot.js <res.json от verify.js> <папка> [views.json] [plain] — «plain»: все линии одним цветом, без номеров
 const fs=require('fs'),path=require('path');
 const {chromium}=require('@playwright/test');
-const ROOT=path.join(__dirname,'../..');
+const ROOT=path.join(__dirname,'../../..');
 const VIEWS=[{n:'front',az:0,el:5},{n:'right',az:90,el:5},{n:'left',az:-90,el:5},{n:'quarter',az:40,el:10},{n:'input',az:-42,el:8},{n:'muzzle',az:35,el:5,at:[0,330,330],zoom:2.6},{n:'eye',az:70,el:8,at:[110,640,120],zoom:4}];
 const HTML=`<!doctype html><meta charset="utf-8"><style>body{margin:0;background:#d5d7dc;overflow:hidden}b{position:absolute;font:bold 13px sans-serif;color:#fff;background:#b00020;border-radius:3px;padding:0 3px;transform:translate(-50%,-50%);white-space:nowrap}b.m{color:#000;background:#ffd400}</style>
 <script src="/vendor/three/three.min.js"></script>`+['mesh','tlines','markup','ow-core'].map(f=>`<script src="/workshop-m3k8w/js/${f}.js"></script>`).join('');
 
 async function setup([res,plain]){
-  const buf=await (await fetch('/horse-h8m2q/horse.glb')).arrayBuffer(),m=parseGLB(buf),o=owMesh(m);
+  const buf=await (await fetch('/workshop-m3k8w/models/horse/horse.glb')).arrayBuffer(),m=parseGLB(buf),o=owMesh(m);
   const R=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});R.setSize(innerWidth,innerHeight);R.setClearColor(0xd5d7dc);document.body.appendChild(R.domElement);
   const scene=new THREE.Scene(),img=await createImageBitmap(m.img),cv=document.createElement('canvas');cv.width=img.width;cv.height=img.height;cv.getContext('2d').drawImage(img,0,0);
   const tex=new THREE.CanvasTexture(cv);tex.anisotropy=8;
