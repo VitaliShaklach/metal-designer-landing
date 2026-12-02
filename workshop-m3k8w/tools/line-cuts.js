@@ -45,7 +45,9 @@ function keepPlates(pl,list){const V=pl.V,out=new Set();if(!list.length)return o
   list.forEach(({at})=>{let best=-1,bd=Infinity;pl.P.forEach((_,k)=>{const d=far(at,k);if(d<bd){bd=d;best=k;}});if(best>=0)out.add(best);});
   return out;}
 
-module.exports={cutRounds,cutsInput,keepPlates};
+// #213: подпись плит «Из разметки N» — имя входного файла без .json в markup/<dir>/plates.json (root — для теста)
+function recordSource(id,file,root){return require('./markup-source.js').setSource(id,path.basename(file).replace(/\.json$/i,''),root);}
+module.exports={cutRounds,cutsInput,keepPlates,recordSource};
 if(require.main===module)main();
 
 function main(){
@@ -95,6 +97,7 @@ function main(){
   console.log(`${ID}: сборка line-plates.js ${NS} ${path.relative(ROOT,IN)}`);
   cp.execFileSync(process.execPath,[path.join(__dirname,'line-plates.js'),NS,IN,'ticket=206'],{stdio:'inherit'});   // круг сборки — в своём тикете (Г7)
   const OJ=JSON.parse(fs.readFileSync(path.join(OUT,ID+'.json'),'utf8'));
+  recordSource(ID,FILE);   // #213: сборка прошла — «Плиты N. Из разметки M» в списке мастерской
   const r4=x=>{const r=Math.sign(x)*Math.round(Math.abs(x)*1e4)/1e4;return Object.is(r,-0)?0:r;},P4=q=>q.map(r4),C=k=>P4(cen(p.V,p.P[k]));
   if(JSON.stringify(OJ.V)!==JSON.stringify(R.out.V.map(P4))||JSON.stringify(OJ.P)!==JSON.stringify(R.out.P))fail(`выход line-plates.js (${ID}.json) не совпал с проверкой кругов: ${ID} записан, но резы по нему не проверены`);
   const list=R.cuts.map((c,i)=>({no:i+1,a:P4(c.a),b:P4(c.b),plate:C(c.plate),round:R.rounds,laid:R.laid[i]}))

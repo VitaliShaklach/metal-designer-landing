@@ -247,17 +247,20 @@ function figShow(val){const id=val.startsWith('ver:')?val.split(':')[1]:val;if(i
 const figNow=()=>ST.orig?ST.orig.id:ST.ver?'ver:'+ST.verBase+':'+ST.ver:OW.on?(OW.src==='fig'?OW.id:OW.fig):ST.fig||'';
 // последняя выбранная овчарка — к ней возвращает «Овчарка»
 const figDog=id=>{if(FIGURES[id]&&figModel(id)==='shepherd')store('shepherd-dog',id);};
-/* ---------- версии фигуры в браузере (#148): «Сохранить» кладёт версию в память браузера и скачивает .json ---------- */
-const VSTO={get:k=>localStorage.getItem(k),set:(k,v)=>localStorage.setItem(k,v)},verName=(b,n)=>((FIGURES[b]||{}).name||b)+'.'+n;   // нет памяти — бросает, verPut/verList это ловят
+/* ---------- версии фигуры (#148, #213): файлы markup/<dir>/ читаются при старте в память (markup-store.js); «Сохранить» отправляет новый файл серверу, а без сервера — скачивает .json ---------- */
+const verName=(b,n)=>((FIGURES[b]||{}).name||b)+'.'+n;
 function verOptions(){const sel=$('figSel');sel.querySelectorAll('option[data-ver]').forEach(o=>o.remove());
-  Object.keys(FIGURES).forEach(b=>{let at=[...sel.options].find(o=>o.value===b);if(!at)return;verList(VSTO,b).forEach(v=>{const o=document.createElement('option');o.value='ver:'+b+':'+v.n;o.dataset.ver=v.key;o.textContent=verName(b,v.n);at.after(o);at=o;});});}
-function save(){if(ST.mkCur)mkFinish();const j=figJSON(),b=ST.verBase,r=b?verPut(VSTO,b,j):null,file=(ST.name||'figura')+(r&&r.n?'.'+r.n:'')+'.json';
-  saveBlob(file,new Blob([JSON.stringify(j)],{type:'application/json'}));
-  if(!r)return;if(r.err){msg('Версию в браузере сохранить не удалось — сохранён только файл');return;}
-  ST.ver=r.n;if(Array.isArray(j.mk))store(mkKey(mkFig()),mkSave(j.mk));mkSync();/* #200: дальше правки — в ключ версии, а не основы */   // разметка едет в новую версию (ключ разметки — по версии), а не пропадает
-  verOptions();figShow('ver:'+b+':'+r.n);msg(`Сохранено: «${verName(b,r.n)}» — в браузере и файлом ${file}`);}
-function loadVersion(val){FIG_WANT=val;const [,base,n]=val.split(':'),back=()=>figShow(figNow()),j=verGet(VSTO,verKey(base,+n));
-  if(!j){msg('Эту версию не прочитать: в памяти браузера её нет');back();return;}
+  Object.keys(FIGURES).forEach(b=>{let at=[...sel.options].find(o=>o.value===b);if(!at)return;verList(MSTO,b).forEach(v=>{const o=document.createElement('option');o.value='ver:'+b+':'+v.n;o.dataset.ver=v.key;o.textContent=markupLabel(b,v.n);at.after(o);at=o;});});}
+async function save(){if(ST.mkCur)mkFinish();const j=figJSON(),b=ST.verBase;MSTO.pending=null;const r=b?verPut(MSTO,b,j):null;let p=null;
+  if(r&&r.n){try{p=await MSTO.pending;}catch(e){p={err:String(e&&e.message||e)};}}   // файл на сервере: номер может смениться, если он оказался занят
+  const n=p&&p.ok?p.n:r&&r.n,wrote=!!(p&&p.ok),file=(ST.name||'figura')+(n?'.'+n:'')+'.json';
+  if(!wrote)saveBlob(file,new Blob([JSON.stringify(j)],{type:'application/json'}));
+  if(!r)return;if(r.err){msg('Версию сохранить не удалось — сохранён только файл');return;}
+  ST.ver=n;if(Array.isArray(j.mk))store(mkKey(mkFig()),mkSave(j.mk));mkSync();/* #200: дальше правки — в ключ версии, а не основы */   // разметка едет в новую версию (ключ разметки — по версии), а не пропадает
+  verOptions();figShow('ver:'+b+':'+n);
+  msg(wrote?`Сохранено: файл ${p.file}`+(n!==r.n?` (номер ${r.n} был занят, взят ${n})`:''):`«${verName(b,n)}» — сервер не запущен, файл только скачан в Загрузки (${file}); до перезагрузки версия есть в списке`);}
+function loadVersion(val){FIG_WANT=val;const [,base,n]=val.split(':'),back=()=>figShow(figNow()),j=verGet(MSTO,verKey(base,+n));
+  if(!j){msg('Эту версию не прочитать: ни файла, ни версии в памяти нет');back();return;}
   if(j.ow){owVersion(j,base,+n);return;}   // версия оригинала для обводки (#176): фигура та же, разметка своя
   const go=()=>later(()=>{const {m,o}=figFromJSON(j,FIGURES[base]?FIGURES[base].name:base);const edit=ST.edit;finishOpen(m,o,{base,n:+n},edit);msg(`Открыта версия «${verName(base,+n)}»`);},'Открываю версию…'),
     rid=j.ref&&FIGURES[j.ref]?j.ref:base;
@@ -714,6 +717,8 @@ $('traceSel').addEventListener('change',e=>{if(OW.on){OW.calka=e.target.value;re
 function startFig(hash,saved){const hf=/f=([a-z0-9_]+)/.exec(hash||'');return hf&&FIGURES[hf[1]]?hf[1]:saved&&FIGURES[saved]?saved:'horse_orig';}
 // старт
 if(/og/.test(location.hash)){document.body.classList.add('og');ST.nums=false;ST.small=false;$('cNums').checked=false;}
-metalUI();verOptions();
-if(typeof THREE==='undefined'){loading(true,'Не загрузилась 3D-библиотека — проверьте интернет');}
-else{figDog(store('shepherd-fig'));const f=startFig(location.hash,store('shepherd-fig'));figShow(f);loadFigure(f);}
+metalUI();
+// сначала разметки из markup/ (нет каталога или сервера — просто без них), потом список «Фигура» и первая фигура
+markupLoad(['horse','shepherd']).catch(()=>{}).then(()=>{markupRelabel($('figSel'));verOptions();
+  if(typeof THREE==='undefined'){loading(true,'Не загрузилась 3D-библиотека — проверьте интернет');}
+  else{figDog(store('shepherd-fig'));const f=startFig(location.hash,store('shepherd-fig'));figShow(f);loadFigure(f);}});

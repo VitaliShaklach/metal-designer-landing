@@ -510,9 +510,11 @@ ok(run("HN.every(h=>h.pieces>0&&h.items===h.pieces&&h.too===0&&h.cut>=h.items&&h
 {const S7=run('S7P').map(n=>'shepherd7p'+n),HT7=fs.readFileSync(__dirname+'/../index.html','utf8'),{checkFigure,broken}=require('./check.js')(run),{lpSym}=require('./lp-core.js');
   {const mk=(v,t)=>({value:v,textContent:t,after(o){L7.splice(L7.indexOf(this)+1,0,o);}}),L7=[mk('a0',''),mk('shepherd7_orig',''),mk('x','')];
     const sel={querySelector:q=>L7.find(o=>q.includes('"'+o.value+'"'))||null},dc={console,Math,document:{getElementById:id=>id==='figSel'?sel:null,createElement:()=>mk('',''),currentScript:null}};vm.createContext(dc);
-    vm.runInContext(['mesh','models-poly','figures'].map(f=>fs.readFileSync(P+f+'.js','utf8')).join('\n;\n'),dc);
-    ok(S7.length>=1&&L7.map(o=>o.value).join()===['a0','shepherd7_orig',...S7,'x'].join()&&S7.every((id,i)=>L7[2+i].textContent==='Овчарка 7 — плиты '+id.slice(10)),
-      'Овчарка 7 — плиты (#194): круги '+S7.join(', ')+' — в выпадашке сразу за «Овчарка 7 — оригинал», подписи «Овчарка 7 — плиты N»');}
+    vm.runInContext(['mesh','models-poly','figures','markup-store'].map(f=>fs.readFileSync(P+f+'.js','utf8')).join('\n;\n'),dc);
+    const T0=L7.map(o=>o.textContent),SP=JSON.parse(fs.readFileSync(__dirname+'/../markup/shepherd/plates.json','utf8')),src=id=>SP[id]?'. Из разметки '+/\.(\d+)$/.exec(SP[id])[1]:'';
+    sel.options=L7;dc.$S=sel;vm.runInContext('Object.assign(MKPLATES,'+JSON.stringify(SP)+');markupRelabel($S);',dc);   /* #213: подпись «Из разметки M» — по markup/shepherd/plates.json, как на странице */
+    ok(S7.length>=1&&L7.map(o=>o.value).join()===['a0','shepherd7_orig',...S7,'x'].join()&&S7.every((id,i)=>T0[2+i]==='Плиты '+id.slice(10)&&L7[2+i].textContent==='Плиты '+id.slice(10)+src(id))&&L7[2].textContent==='Плиты 1. Из разметки 14',
+      'Овчарка 7 — плиты (#194, #213): круги '+S7.join(', ')+' — в выпадашке сразу за «Овчарка 7 — оригинал», подписи «Плиты N», по plates.json — «'+L7[2].textContent+'»');}
   for(const id of S7){const NM=run(`FIGURES.${id}.name`),UI7=fs.readFileSync(P+'ui.js','utf8');
     ok(run(`FIGURES.${id}.need`)==='plates-'+id&&fs.existsSync(P+'plates-'+id+'.js')&&!HT7.includes('plates-'+id+'.js')&&run(`LAZY[FIGURES.${id}.need].ok()&&figureReady('${id}')`)===true&&run(`FIGURES.${id}.plaster===true&&FIGURES.${id}.H===1000`)
       &&run(`!('ref' in FIGURES.${id})&&!('refs' in FIGURES.${id})`),NM+': файл фигуры есть, на странице не подключён — грузится по выбору; в гипсе; без калек (удалены в #211)');
@@ -625,9 +627,10 @@ ok(run("HN.every(h=>h.pieces>0&&h.items===h.pieces&&h.too===0&&h.cut>=h.items&&h
 // #148 версии фигуры в браузере: versions.js подключён, «Сохранить» кладёт версию и скачивает файл, при ошибке памяти — сообщение, версии в выпадашке и в подсказке
 {const HT=fs.readFileSync(__dirname+'/../index.html','utf8'),UI=fs.readFileSync(P+'ui.js','utf8'),TP=fs.readFileSync(P+'tips.js','utf8');
   ok(HT.indexOf('js/versions.js')>0&&HT.indexOf('js/versions.js')<HT.indexOf('js/ui.js'),'версии: versions.js подключён раньше ui.js');
-  ok(UI.includes('verPut(VSTO,b,j)')&&UI.includes("'Версию в браузере сохранить не удалось — сохранён только файл'")&&/saveBlob\(file,new Blob/.test(UI),'версии: «Сохранить» зовёт verPut и скачивает .json в любом случае; при ошибке памяти — сообщение');
-  ok(UI.includes("v.startsWith('ver:')")&&UI.includes('verOptions()')&&UI.includes('verGet(VSTO,verKey(base,+n))')&&UI.includes('figureReady(rid,'),'версии: выпадашка строится из памяти, выбор версии грузит её (сначала файл фигуры-эталона)');
-  ok(/живут только в этом браузере/.test(TP),'версии: в подсказке «?» — версии только в этом браузере');
+  ok(HT.indexOf('js/markup-store.js')>HT.indexOf('js/versions.js')&&HT.indexOf('js/markup-store.js')<HT.indexOf('js/ui.js'),'версии: markup-store.js между versions.js и ui.js');
+  ok(UI.includes('verPut(MSTO,b,j)')&&UI.includes("'Версию сохранить не удалось — сохранён только файл'")&&/saveBlob\(file,new Blob/.test(UI)&&UI.includes('if(!wrote)saveBlob'),'версии (#213): «Сохранить» зовёт verPut над MSTO; файл на сервере — без скачивания, иначе скачивает .json; при ошибке — сообщение');
+  ok(UI.includes("v.startsWith('ver:')")&&UI.includes('verOptions()')&&UI.includes('verGet(MSTO,verKey(base,+n))')&&UI.includes('figureReady(rid,'),'версии: выпадашка строится из памяти, выбор версии грузит её (сначала файл фигуры-эталона)');
+  ok(/файл \.json только скачивается, а версия живёт в списке до перезагрузки/.test(TP),'версии (#213): в подсказке «?» — с сервером файл в markup/, без сервера файл только скачивается');
   ok(['shepherd7_orig','horse_orig'].every(id=>HT.includes('value="'+id+'"')),'версии: у каждой фигуры списка есть option, под него встают её версии');}
 // #170 «в гипсе» (план Овчарки 6, Q5): у плит (Овчарка 7 — плиты, Конь — плиты) флаг plaster — build3D красит все грани одним светло-серым и рисует линии граней светлее; галочка «Линии граней» (мастерская) их выключает; у оригиналов (ow и file) флага нет — вид как раньше
 {const V3D=fs.readFileSync(P+'view3d.js','utf8'),UI=fs.readFileSync(P+'ui.js','utf8'),cm=/const PLASTER=\[(0x[0-9a-f]+),(0x[0-9a-f]+)\]/.exec(V3D);

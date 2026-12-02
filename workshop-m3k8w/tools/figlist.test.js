@@ -20,7 +20,7 @@ test('horsep: пункты выпадашки — сразу за «Конь н�
   vm.runInContext(['mesh','models-poly','figures'].map(f=>fs.readFileSync(__dirname+'/../js/'+f+'.js','utf8')).join('\n;\n'),dc);
   const S7=J(vm.runInContext('S7P',dc)).map(n=>'shepherd7p'+n),HP=J(vm.runInContext('HP',dc)).map(n=>'horsep'+n);
   assert.deepStrictEqual(L.map(o=>o.value),['shepherd7_orig',...S7,'horse_orig',...HP,'x']);
-  HP.forEach(id=>assert.strictEqual(L.find(o=>o.value===id).textContent,'Конь — плиты '+id.slice(6)));});
+  HP.forEach(id=>assert.strictEqual(L.find(o=>o.value===id).textContent,'Плиты '+id.slice(6)));});   // #213: «Конь — » убрано (модель уже выбрана), подпись «Из разметки N» добавляет markup-store.js
 // #211 состав списка: только конь (оригинал и все круги из HP) и Овчарка 7 (оригинал, плиты из S7P); ни одной ссылки на отсутствующее
 test('состав FIGURES: horse_orig, все horsepN из HP, shepherd7_orig, shepherd7pN из S7P — и больше ничего',()=>{
   const HP=J(run('HP')),S7=J(run('S7P'));assert.ok(HP.length>=9&&S7.length>=1);
@@ -47,3 +47,28 @@ test('стартовая фигура: без #f= и без запомненно
   const sf=vm.runInContext('('+m.replace(/^function startFig/,'function')+')',c);
   assert.strictEqual(sf('',null),'horse_orig');assert.strictEqual(sf('#f=zzz','zzz'),'horse_orig');assert.strictEqual(sf('#f=shepherd5','shepherd3'),'horse_orig');
   assert.strictEqual(sf('#f=shepherd7p1',null),'shepherd7p1');assert.strictEqual(sf('','horsep4'),'horsep4');});
+// #213 выпадашка по файлам markup/: подставной fetch, настоящие figures.js, versions.js, markup-store.js и verOptions из ui.js; отдаёт список <option> после старта страницы
+async function figSel(fetch){const JS=__dirname+'/../js/',L=[];
+  const mkO=(v,t)=>({value:v,textContent:t,dataset:{},after(o){L.splice(L.indexOf(this)+1,0,o);},remove(){L.splice(L.indexOf(this),1);}});
+  ['shepherd7_orig','horse_orig'].forEach(v=>L.push(mkO(v,'')));
+  const sel={get options(){return L;},querySelector:q=>L.find(o=>q.includes('"'+o.value+'"')&&!/data-ver/.test(q))||null,querySelectorAll:q=>/data-ver/.test(q)?L.filter(o=>o.dataset.ver):[]};
+  const dc={console,Math,JSON,Date,Promise,Object,Array,Map,String,Number,Error,encodeURIComponent,fetch,document:{getElementById:id=>id==='figSel'?sel:null,createElement:()=>mkO('',''),currentScript:null}};
+  dc.$=id=>id==='figSel'?sel:null;vm.createContext(dc);
+  vm.runInContext(['mesh','models-poly','figures','versions','markup-store'].map(f=>fs.readFileSync(JS+f+'.js','utf8')).join('\n;\n'),dc);
+  const vo=/function verOptions\(\)\{.*?\n(?=async function save)/s.exec(fs.readFileSync(JS+'ui.js','utf8'))[0];
+  vm.runInContext("const verName=(b,n)=>n;"+vo,dc);
+  await vm.runInContext("markupLoad(['horse','shepherd'])",dc);vm.runInContext("markupRelabel($('figSel'));verOptions();",dc);
+  return {L,HP:J(vm.runInContext('HP',dc))};}
+test('выпадашка коня: «Разметка 15» и «Плиты 4. Из разметки 15» в нужном порядке (разметки — сразу за «Конь на стену», плиты — за ними)',async()=>{
+  const R=__dirname+'/../markup/',{L}=await figSel(async u=>{const f=R+decodeURIComponent(u).replace(/^markup\//,'');return fs.existsSync(f)?{ok:true,status:200,text:async()=>fs.readFileSync(f,'utf8')}:{ok:false,status:404,text:async()=>''};});
+  const T=L.map(o=>o.textContent),h=T.indexOf('Разметка 1');
+  assert.ok(h>=0);assert.deepStrictEqual(T.slice(h,h+21),Array.from({length:21},(_,i)=>'Разметка '+(i+1)));
+  const i15=T.indexOf('Разметка 15'),p4=T.indexOf('Плиты 4. Из разметки 15');assert.ok(i15>0&&p4>i15,'плиты 4 — после разметки 15');
+  assert.strictEqual(T[T.indexOf('Плиты 5')],'Плиты 5');assert.ok(T.includes('Плиты 1. Из разметки (10)')&&T.includes('Плиты 1. Из разметки 14'));
+  const V=L.map(o=>o.value);assert.deepStrictEqual(V.slice(V.indexOf('shepherd7_orig'),V.indexOf('shepherd7_orig')+3),['shepherd7_orig','ver:shepherd7_orig:14','shepherd7p1']);
+  assert.deepStrictEqual(V.slice(V.indexOf('horse_orig'),V.indexOf('horse_orig')+23),['horse_orig',...Array.from({length:21},(_,i)=>'ver:horse_orig:'+(i+1)),'horsep1']);});
+// Review Focus 5: каталога markup/ нет (fetch → 404) — старт не падает, выпадашка без разметок, плиты без подписи «Из разметки»
+test('нет markup/: выпадашка — оригиналы и «Плиты N» без разметок и без «Из разметки»',async()=>{
+  const {L,HP}=await figSel(async()=>({ok:false,status:404,text:async()=>''})),T=L.map(o=>o.textContent);
+  assert.ok(!T.some(t=>/^Разметка|Из разметки/.test(t)),T.join('|'));assert.ok(!L.some(o=>o.dataset.ver));
+  assert.deepStrictEqual(T.slice(T.indexOf('Плиты 1',2)),HP.map(n=>'Плиты '+n));});

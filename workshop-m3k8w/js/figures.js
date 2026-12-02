@@ -52,7 +52,9 @@ const figModel=id=>(FIGURES[id]||{}).model||'shepherd';
 const HP=[1,2,3,4,5,6,7,8,9];
 HP.forEach(n=>{const id='horsep'+n,file='plates-'+id;FIGURES[id]={name:'Конь — плиты '+n,model:'horse',H:1000,poly:true,plaster:true,need:file,build:()=>modelPoly(id)};
   LAZY[file]={ok:()=>typeof MODELS_POLY!=='undefined'&&!!MODELS_POLY[id],wait:null};});
+// номер круга в подписи пункта: horsep4 → 4, shepherd7p1 → 1 (#213: «Плиты 4», с подписью «Из разметки N» её дополняет markup-store.js; FIGURES[id].name не меняется — он идёт в отчёты и DXF)
+const plateNo=id=>(/(\d+)$/.exec(id)||[,id])[1];
 // пункты кругов сборки — за своим оригиналом (index.html на каждый круг не правим)
 (()=>{const sel=typeof document!=='undefined'&&document.getElementById?document.getElementById('figSel'):null;if(!sel)return;
   [['shepherd7_orig',S7P.map(n=>'shepherd7p'+n)],['horse_orig',HP.map(n=>'horsep'+n)]].forEach(([base,ids])=>{let at=sel.querySelector('option[value="'+base+'"]');if(!at)return;
-    ids.forEach(id=>{if(sel.querySelector('option[value="'+id+'"]'))return;const o=document.createElement('option');o.value=id;o.textContent=FIGURES[id].name;at.after(o);at=o;});});})();
+    ids.forEach(id=>{if(sel.querySelector('option[value="'+id+'"]'))return;const o=document.createElement('option');o.value=id;o.textContent='Плиты '+plateNo(id);at.after(o);at=o;});});})();

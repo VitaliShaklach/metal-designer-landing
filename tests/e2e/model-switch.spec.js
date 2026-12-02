@@ -21,7 +21,13 @@ const dogReady = (page, id) => page.waitForFunction(id => typeof CUR !== 'undefi
 // Овчарка 7 — оригинал открывается в режиме обводки (OW), не как обычная фигура
 const dog7Ready = page => page.waitForFunction(() => typeof OW !== 'undefined' && OW.on && OW.id === 'shepherd7_orig' && OW.o3 && $('loading').hidden, null, {timeout: 120000});
 const DOG = '/workshop-m3k8w/#f=shepherd7_orig';
-const PLATES = Array.from({length: 9}, (_, i) => 'Конь — плиты ' + (i + 1));   // круги плит коня (#203, #206): идут в списке сразу за версиями
+// #213: версии — файлы markup/horse (.1–.21); круги плит подписаны по markup/horse/plates.json (у 5 и 6 записи нет — подписи нет)
+const MARKS = Array.from({length: 21}, (_, i) => 'Разметка ' + (i + 1));
+const PLATES = ['Плиты 1. Из разметки (10)', 'Плиты 2. Из разметки (10)', 'Плиты 3. Из разметки 15', 'Плиты 4. Из разметки 15', 'Плиты 5', 'Плиты 6', 'Плиты 7. Из разметки 18', 'Плиты 8. Из разметки 21', 'Плиты 9. Из разметки 21'];
+const MARK21 = JSON.parse(fs.readFileSync(path.join(__dirname, '../../workshop-m3k8w/markup/horse/Конь на стену.21.json'), 'utf8')).mk;
+const MARK15 = JSON.parse(fs.readFileSync(path.join(__dirname, '../../workshop-m3k8w/markup/horse/Конь на стену.15.json'), 'utf8')).mk;
+// «Сохранить» в тестах не должен писать в настоящий каталог markup/: сервер «не отвечает» (404, как на опубликованном сайте) — файл скачивается
+const noServer = page => page.route('**/api/save', r => r.fulfill({status: 404, body: ''}));
 const options = page => page.locator('#figSel option').allTextContents();
 const count = page => page.evaluate(() => ST.mk.length);
 const stored = (page, key = KEY) => page.evaluate(k => JSON.parse(localStorage.getItem(k)), key);
@@ -36,7 +42,7 @@ test('мастерская по умолчанию открывает Овчар
   await expect(page.locator('#modelSel option')).toHaveText(['Конь', 'Овчарка']);
   await expect(page.locator('#mName')).toBeHidden();
   await expect(page.locator('#figSel')).toHaveValue('shepherd7_orig');
-  expect(await options(page)).toEqual(['Овчарка 7 — оригинал', 'Овчарка 7 — плиты 1']);
+  expect(await options(page)).toEqual(['Овчарка 7 — оригинал', 'Разметка 14', 'Плиты 1. Из разметки 14']);
   expect(errs).toEqual([]);
 });
 
@@ -121,7 +127,7 @@ test.describe('конь', () => {
     await horseReady(page);
     await expect(page.locator('#modelSel')).toHaveValue('horse');
     await expect(page.locator('#figSel')).toHaveValue('horse_orig');
-    expect(await options(page)).toEqual(['Конь на стену', ...PLATES]);
+    expect(await options(page)).toEqual(['Конь на стену', ...MARKS, ...PLATES]);
     await expect(page.locator('#ttl')).toHaveText('Конь на стену');
     expect(await page.evaluate(() => [ST.edit, $('cEdit').checked, OW.calkaOn, localStorage.getItem('shepherd-fig'), mkKey(mkFig())])).toEqual([true, true, false, 'horse_orig', KEY]);
     expect(await count(page)).toBe(LINES.length);
@@ -133,7 +139,7 @@ test.describe('конь', () => {
     expect(await page.evaluate(() => GRID.visible)).toBe(true);
     await pick(page, '#modelSel', 'shepherd');
     await dog7Ready(page);
-    expect((await options(page)).every(t => t.startsWith('Овчарка'))).toBe(true);
+    expect(await options(page)).toEqual(['Овчарка 7 — оригинал', 'Разметка 14', 'Плиты 1. Из разметки 14']);
     expect(await count(page), 'разметка коня не переехала на овчарку').toBe(0);
     await pick(page, '#modelSel', 'horse');
     await horseReady(page);
@@ -176,6 +182,7 @@ test.describe('конь', () => {
 
   test('сразу после «Сохранить» «Очистить разметку» чистит новую версию, а не основную', async ({page}) => {
     test.slow();
+    await noServer(page);
     await page.goto('/workshop-m3k8w/#f=horse_orig');
     await horseReady(page);
     const n = await count(page);
@@ -183,7 +190,7 @@ test.describe('конь', () => {
     await Promise.all([page.waitForEvent('download'), page.click('#bSave')]);
     await page.click('#bMkClear');
     expect((await stored(page)).length, 'основная разметка цела').toBe(n);
-    expect(await stored(page, 'shepherd-mk-horse_orig.1')).toEqual([]);
+    expect(await stored(page, 'shepherd-mk-horse_orig.22')).toEqual([]);
   });
 
   test('«Овчарка» возвращает и к «Овчарка 7 — оригинал»', async ({page}) => {
@@ -198,18 +205,32 @@ test.describe('конь', () => {
     await expect(page.locator('#figSel')).toHaveValue('shepherd7_orig');
   });
 
-  test('версии: «Сохранить» → «Конь на стену.1» и файл; стёртое в версии — в основной на месте; F5; «.2»', async ({page}) => {
+  test('«Разметка 15» открывается с теми же линиями, что в файле Конь на стену.15.json', async ({page}) => {
     test.slow();
+    const errs = watch(page);
+    await page.goto('/workshop-m3k8w/#f=horse_orig');
+    await horseReady(page);
+    await pick(page, '#figSel', 'ver:horse_orig:15');
+    await page.waitForFunction(() => ST.ver === 15 && OW.on && $('loading').hidden, null, {timeout: 120000});
+    expect(await count(page)).toBe(MARK15.length);
+    expect(await page.evaluate(() => owJSON().mk), 'линии те же, что в файле').toEqual(MARK15);
+    expect(errs).toEqual([]);
+  });
+
+  test('версии: «Сохранить» без сервера → «Разметка 22» и скачанный файл; стёртое в версии — в основной на месте; F5; «Разметка 22» после F5 нет', async ({page}) => {
+    test.slow();
+    await noServer(page);
     const errs = watch(page);
     await page.goto('/workshop-m3k8w/#f=horse_orig');
     await horseReady(page);
     const n = await count(page);
     let [dl] = await Promise.all([page.waitForEvent('download'), page.click('#bSave')]);
-    expect(dl.suggestedFilename()).toBe('Конь на стену.1.json');
+    expect(dl.suggestedFilename()).toBe('Конь на стену.22.json');
+    await expect(page.locator('#msg')).toContainText('файл только скачан');
     const j = JSON.parse(fs.readFileSync(await dl.path(), 'utf8'));
     expect([j.ow.src, j.ow.id, j.mk.length]).toEqual(['file', 'Конь на стену.glb', n]);
-    await expect(page.locator('#figSel')).toHaveValue('ver:horse_orig:1');
-    expect(await options(page)).toEqual(['Конь на стену', 'Конь на стену.1', ...PLATES]);
+    await expect(page.locator('#figSel')).toHaveValue('ver:horse_orig:22');
+    expect(await options(page)).toEqual(['Конь на стену', ...MARKS, 'Разметка 22', ...PLATES]);
     // #202: «Ластик» в версии
     await eraseOne(page);
     const left = await count(page);
@@ -217,24 +238,25 @@ test.describe('конь', () => {
     await pick(page, '#figSel', 'horse_orig');
     await horseReady(page);
     expect(await count(page), 'в основной штрих на месте').toBe(n);
-    await pick(page, '#figSel', 'ver:horse_orig:1');
-    await page.waitForFunction(() => ST.ver === 1 && OW.on && $('loading').hidden, null, {timeout: 120000});
+    await pick(page, '#figSel', 'ver:horse_orig:22');
+    await page.waitForFunction(() => ST.ver === 22 && OW.on && $('loading').hidden, null, {timeout: 120000});
     expect(await count(page)).toBe(left);
     await page.reload();
     await horseReady(page);
     await expect(page.locator('#figSel')).toHaveValue('horse_orig');
     expect(await count(page)).toBe(n);
-    expect(await options(page)).toEqual(['Конь на стену', 'Конь на стену.1', ...PLATES]);
-    await pick(page, '#figSel', 'ver:horse_orig:1');
-    await page.waitForFunction(() => ST.ver === 1 && OW.on && $('loading').hidden, null, {timeout: 120000});
-    expect(await count(page)).toBe(left);
+    // версия, которую сервер не записал, живёт до перезагрузки: после F5 её нет, файлы на месте
+    expect(await options(page)).toEqual(['Конь на стену', ...MARKS, ...PLATES]);
+    await pick(page, '#figSel', 'ver:horse_orig:21');
+    await page.waitForFunction(() => ST.ver === 21 && OW.on && $('loading').hidden, null, {timeout: 120000});
+    expect(await count(page)).toBe(MARK21.length);
     await expect(page.locator('#ttl')).toHaveText('Конь на стену');
     [dl] = await Promise.all([page.waitForEvent('download'), page.click('#bSave')]);
-    expect(dl.suggestedFilename()).toBe('Конь на стену.2.json');
-    expect(await options(page)).toEqual(['Конь на стену', 'Конь на стену.1', 'Конь на стену.2', ...PLATES]);
+    expect(dl.suggestedFilename()).toBe('Конь на стену.22.json');
+    expect(await options(page)).toEqual(['Конь на стену', ...MARKS, 'Разметка 22', ...PLATES]);
     await pick(page, '#modelSel', 'shepherd');
     await dog7Ready(page);
     expect((await options(page)).some(t => t.startsWith('Конь'))).toBe(false);
-    expect(errs).toEqual([]);
+    expect(errs, 'только два подставных 404 от «Сохранить» (по одному на сохранение)').toEqual(Array(2).fill('Failed to load resource: the server responded with a status of 404 (Not Found)'));
   });
 });

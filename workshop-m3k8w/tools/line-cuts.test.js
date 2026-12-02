@@ -70,3 +70,10 @@ test('CLI: explicit keep= file that does not exist → error',()=>{
   fs.writeFileSync(f,JSON.stringify({type:'md-art',v:1,ow:{src:'file',id:'Конь на стену.glb'},mk:[]}));
   const r=cp.spawnSync(process.execPath,[path.join(__dirname,'line-cuts.js'),'9',f,'keep='+path.join(d,'nope.json')],{encoding:'utf8'});
   assert.equal(r.status,1); assert.match(r.stderr,/не резать/); });
+
+// #213: подпись плит — сборка по входу «Конь на стену.99.json» записывает {"horsep99":"Конь на стену.99"} в plates.json (временный каталог, настоящий не трогаем)
+test('recordSource: вход «Конь на стену.99.json» → {"horsep99":"Конь на стену.99"}; main зовёт его после сборки',()=>{
+  const fs=require('fs'),os=require('os'),path=require('path'),{recordSource}=require('./line-cuts.js'),d=fs.mkdtempSync(path.join(os.tmpdir(),'lcsrc-'));
+  recordSource('horsep99','/где/угодно/Конь на стену.99.json',d);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(d,'horse','plates.json'),'utf8')),{horsep99:'Конь на стену.99'});
+  const src=fs.readFileSync(path.join(__dirname,'line-cuts.js'),'utf8');assert.ok(src.indexOf("recordSource(ID,FILE)")>src.indexOf("line-plates.js'),[NS,IN"),'вызов после запуска сборщика');});
