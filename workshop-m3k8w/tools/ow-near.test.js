@@ -49,3 +49,49 @@ test('скорость: 2000 линий — быстро (≤ 300 мс)',()=>{co
   new Function('M',['tlines','markup','ow-near'].map(f=>fs.readFileSync(__dirname+'/../js/'+f+'.js','utf8')).join('\n')+';M.s=owNearSpots;')(M);
   const mk=Array.from({length:2000},(_,i)=>L([i%50*20,Math.floor(i/50)*20,0],[i%50*20+17,Math.floor(i/50)*20+(i%3),0]));
   const t0=Date.now(),S=M.s(mk,{end:6,crumb:5,step:6}),dt=Date.now()-t0;assert.ok(dt<=300,dt+' мс');assert.ok(S.length>0);});
+
+// ---------- Task 2: owFixSpot, owMirrorSpot ----------
+const fix=(mk,spot,sym,o)=>{c.MK=mk;c.SP=spot;c.SY=!!sym;c.O=o||{end:6,crumb:5,step:6};return JSON.parse(JSON.stringify(run('owFixSpot(MK,SP,SY,O)')));};
+const first=(mk,kind)=>{c.MK=mk;return run(`owNearSpots(MK,{end:6,crumb:5,step:6}).find(s=>s.kind==='${kind}')`);};
+
+test('«Свести» конец: конец короткой линии встаёт ровно на конец длинной, длинная не меняется',()=>{
+  const mk=[L([0,0,0],[100,0,0]),L([102,1,0],[102,30,0])],r=fix(mk,first(mk,'end'));
+  assert.deepStrictEqual(r.mk[0],mk[0]);assert.deepStrictEqual(r.mk[1].pts,[[100,0,0],[102,30,0]]);assert.strictEqual(r.mirrored,false);
+  c.MK=r.mk;assert.strictEqual(run('owNearSpots(MK,{end:6,crumb:5,step:6}).length'),0);});
+
+test('равные длины — двигается линия с бо́льшим номером',()=>{
+  const mk=[L([0,0,0],[50,0,0]),L([52,0,0],[102,0,0])],r=fix(mk,first(mk,'end'));
+  assert.deepStrictEqual(r.mk[0].pts,[[0,0,0],[50,0,0]]);assert.deepStrictEqual(r.mk[1].pts,[[50,0,0],[102,0,0]]);});
+
+test('узел едет целиком: соединённые в нём концы не рвутся',()=>{
+  const mk=[L([0,0,0],[100,0,0]),L([102,0,0],[110,0,0]),L([102,0,0],[102,20,0])],r=fix(mk,first(mk,'end'));
+  assert.deepStrictEqual(r.mk[1].pts[0],[100,0,0]);assert.deepStrictEqual(r.mk[2].pts[0],[100,0,0]);assert.deepStrictEqual(r.mk[0],mk[0]);});
+
+test('«Свести» ступеньку: конец встаёт на чужую линию, чужая линия не меняется (не режется)',()=>{
+  const mk=[L([0,0,0],[100,0,0]),L([50,4,0],[50,60,0])],r=fix(mk,first(mk,'step'));
+  assert.deepStrictEqual(r.mk[0],mk[0]);assert.deepStrictEqual(r.mk[1].pts,[[50,0,0],[50,60,0]]);});
+
+test('«Удалить крошку»: крошки нет, концы соседей — теперь место «end»',()=>{
+  const mk=[L([0,0,0],[50,0,0]),L([50,0,0],[52,0,0]),L([52,0,0],[100,0,0])];
+  c.MK=mk;assert.deepStrictEqual(JSON.parse(run('JSON.stringify(owNearSpots(MK,{end:6,crumb:5,step:6}).map(s=>s.kind))')),['crumb'],'пока крошка на месте — одно место');
+  const r=fix(mk,first(mk,'crumb'));assert.strictEqual(r.mk.length,2);assert.deepStrictEqual(r.mk,[mk[0],mk[2]]);
+  c.MK=r.mk;const S=run('owNearSpots(MK,{end:6,crumb:5,step:6})');assert.strictEqual(S.length,1);assert.strictEqual(S[0].kind,'end');assert.ok(Math.abs(S[0].d-2)<1e-9);});
+
+test('симметрия: зеркальное место правится тем же нажатием (mirrored)',()=>{
+  const mk=[L([10,0,0],[100,0,0]),L([102,1,0],[102,30,0]),L([-10,0,0],[-100,0,0]),L([-102,1,0],[-102,30,0])],sp=first(mk,'end');
+  c.MK=mk;c.SP=sp;const m=run('owMirrorSpot(MK,SP,owNearSpots(MK,{end:6,crumb:5,step:6}))');assert.ok(m&&m.kind==='end'&&Math.abs(m.at[0]+sp.at[0])<0.5);
+  const r=fix(mk,sp,true);assert.strictEqual(r.mirrored,true);assert.deepStrictEqual(r.mk[1].pts[0],[100,0,0]);assert.deepStrictEqual(r.mk[3].pts[0],[-100,0,0]);
+  const r2=fix(mk,sp,false);assert.strictEqual(r2.mirrored,false);assert.strictEqual(r2.mk.filter((q,k)=>JSON.stringify(q)!==JSON.stringify(mk[k])).length,1,'без симметрии — только своё');});
+
+test('симметрия: зеркальная крошка уходит вместе с крошкой',()=>{
+  const mk=[L([20,0,0],[22,0,0]),L([30,40,0],[90,40,0]),L([-20,0,0],[-22,0,0])],r=fix(mk,first(mk,'crumb'),true);
+  assert.strictEqual(r.mirrored,true);assert.deepStrictEqual(r.mk,[mk[1]]);});
+
+test('место на оси (x = 0) правится один раз: зеркала нет',()=>{
+  const mk=[L([0,0,0],[0,100,0]),L([0,103,0],[0,200,0])],sp=first(mk,'end');
+  c.MK=mk;c.SP=sp;assert.strictEqual(run('owMirrorSpot(MK,SP,owNearSpots(MK,{end:6,crumb:5,step:6}))'),null);
+  const r=fix(mk,sp,true);assert.strictEqual(r.mirrored,false);assert.deepStrictEqual(r.mk[1].pts,[[0,100,0],[0,200,0]]);});
+
+test('вход не меняется',()=>{
+  const mk=[L([0,0,0],[100,0,0]),L([102,1,0],[102,30,0]),L([200,0,0],[202,0,0])],was=JSON.stringify(mk);
+  fix(mk,first(mk,'end'));fix(mk,first(mk,'crumb'));c.MK=mk;c.SP=first(mk,'end');run('owFixSpot(MK,SP,true,{end:6,crumb:5,step:6})');assert.strictEqual(JSON.stringify(mk),was);});

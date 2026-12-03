@@ -47,3 +47,13 @@ function owNearSpots(mk,o={}){const E=o.end??6,C=o.crumb??5,T=o.step??6,out=[],l
       if(!s.closed){const f=s.pts[0],l=s.pts[s.pts.length-1];if(owNearD(b.q,f)<=OW_NEAR_EPS||owNearD(b.q,l)<=OW_NEAR_EPS||owNearD(N.p,f)<E||owNearD(N.p,l)<E)return;}   // у конца чужой линии — это 'end'
       const m=ends[owNearPick(N,ends,len,true)];out.push({kind:'step',i:m.i,ei:m.ei,j,ej:b.k,at:N.p.slice(),d:b.d,mv:mv(N),to:b.q});});});
   return out.sort((a,b)=>b.at[1]-a.at[1]||a.at[0]-b.at[0]||a.at[2]-b.at[2]);}
+/* зеркальное место (x → −x) из списка spots: тот же вид, at — в 0,5 мм от зеркала at. Место на оси (|x| ≤ 0,25 мм — зеркало совпадает с собой) и нет такого — null */
+const OW_NEAR_MIR=0.5;
+function owMirrorSpot(mk,spot,spots){if(!spot||Math.abs(spot.at[0])<=OW_NEAR_MIR/2)return null;const m=[-spot.at[0],spot.at[1],spot.at[2]];let best=null,bd=OW_NEAR_MIR;
+  for(const s of spots||[]){if(s===spot||s.kind!==spot.kind)continue;const d=owNearD(s.at,m);if(d<=bd){bd=d;best=s;}}return best;}
+/* правка одного места → {mk — новая разметка (вход не меняется, нетронутые штрихи — те же объекты), mirrored — поправлено и зеркальное}.
+   'end' / 'step': узел короткой линии (spot.mv) — в spot.to (mkMovePoint, как «Точки»); 'crumb': линия spot.i уходит. sym — искать зеркальное место среди owNearSpots(mk, o) и править его тем же шагом */
+function owFixSpot(mk,spot,sym,o){const m=sym?owMirrorSpot(mk,spot,owNearSpots(mk,o)):null,mv=new Map(),del=new Set();
+  [spot,m].filter(Boolean).forEach(s=>{if(s.kind==='crumb'){del.add(s.i);return;}s.mv.forEach(([i,e])=>{if(!mv.has(i))mv.set(i,[]);mv.get(i).push([e,s.to]);});});
+  const out=[];mk.forEach((s,i)=>{if(del.has(i))return;let q=s;(mv.get(i)||[]).forEach(([e,to])=>{q=mkMovePoint(q,e?q.pts.length-1:0,to);});out.push(q);});
+  return {mk:out,mirrored:!!m};}
