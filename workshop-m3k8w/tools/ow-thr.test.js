@@ -30,3 +30,10 @@ test('OW_THR: пороги изломов (#193) — угол 10° (3–30), о�
   assert.deepStrictEqual({...T.creaseAng},{def:10,min:3,max:30,unit:'°',label:'Угол от'});
   assert.deepStrictEqual({...T.creaseLen},{def:15,min:5,max:100,unit:'мм',label:'Обрывки короче'});
   assert.strictEqual(run(c,"owThrClamp('creaseAng',50)"),30);assert.strictEqual(run(c,"owThrClamp('creaseAng',1)"),3);assert.strictEqual(run(c,"owThrGet('creaseAng')"),10);assert.strictEqual(run(c,"owThrGet('creaseLen')"),15);});
+
+// #204 «Близкие места»: «Концы ближе», «Крошка короче», «Ступенька ближе» (план docs/superpowers/plans/2026-12-03-ws-near-spots.md, Task 1)
+test('OW_THR: пороги близких мест (#204) — концы 6 мм, крошка 5 мм, ступенька 6 мм (все 1–20)',()=>{const c=fresh(),T=run(c,'OW_THR');
+  assert.deepStrictEqual({...T.nearEnd},{def:6,min:1,max:20,unit:'мм',label:'Концы ближе'});
+  assert.deepStrictEqual({...T.crumb},{def:5,min:1,max:20,unit:'мм',label:'Крошка короче'});
+  assert.deepStrictEqual({...T.step},{def:6,min:1,max:20,unit:'мм',label:'Ступенька ближе'});
+  assert.strictEqual(run(c,"owThrClamp('crumb',50)"),20);assert.strictEqual(run(c,"owThrGet('nearEnd')"),6);});
