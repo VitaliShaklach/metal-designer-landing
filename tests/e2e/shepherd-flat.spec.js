@@ -10,7 +10,7 @@ async function open(page, f = 'shepherd7_orig') {
   const errs = [];
   page.on('pageerror', e => errs.push(e.message));
   page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
-  await page.goto('/shepherd-v6j3w/#f=' + f);
+  await page.goto('/workshop-m3k8w/#f=' + f);
   if (f === 'shepherd7_orig') await page.waitForFunction(() => typeof OW !== 'undefined' && OW.on && OW.o3, null, {timeout: 120000});
   else await page.waitForFunction(f => typeof CUR !== 'undefined' && CUR && !OW.on && ST.fig === f, f, {timeout: 120000});
   return errs;
@@ -47,9 +47,9 @@ test('«Спереди» и «Сбоку» у Овчарки 7 — ортока�
   expect(errs).toEqual([]);
 });
 
-test('Овчарка 6 «Спереди» — перспектива, как раньше', async ({page}) => {
+test('Овчарка 7 — плиты 1 «Спереди» — перспектива, как раньше', async ({page}) => {
   test.slow();
-  const errs = await open(page, 'shepherd6');
+  const errs = await open(page, 'shepherd7p1');
   await view(page, 'front');
   expect(await page.evaluate(() => [VIEW.ortho, !!curCam().isPerspectiveCamera])).toEqual([false, true]);
   expect(errs).toEqual([]);
@@ -234,9 +234,9 @@ test('галочка «Модель»: видна только с плоской
   expect(await modelState(page), '«Модель» снова включена').toMatchObject({chk: true, on: true, mat: 'plaster', op: 0.5});
   await setModel(page, false);
   // другая фигура и снова Овчарка 7 — «Модель» включена
-  await page.evaluate(() => { $('figSel').value = 'shepherd6'; $('figSel').dispatchEvent(new Event('change')); });
-  await page.waitForFunction(() => !OW.on && CUR && ST.fig === 'shepherd6', null, {timeout: 120000});
-  expect(await page.evaluate(() => $('modelRow').hidden && !$('modelRow').getClientRects().length), 'Овчарка 6 — галочки нет').toBe(true);
+  await page.evaluate(() => { $('figSel').value = 'shepherd7p1'; $('figSel').dispatchEvent(new Event('change')); });
+  await page.waitForFunction(() => !OW.on && CUR && ST.fig === 'shepherd7p1', null, {timeout: 120000});
+  expect(await page.evaluate(() => $('modelRow').hidden && !$('modelRow').getClientRects().length), 'плиты 1 — галочки нет').toBe(true);
   await page.evaluate(() => { $('figSel').value = 'shepherd7_orig'; $('figSel').dispatchEvent(new Event('change')); });
   await page.waitForFunction(() => OW.on && OW.o3, null, {timeout: 120000});
   expect(await page.evaluate(() => [OW.modelOn, $('cModel').checked]), 'снова Овчарка 7 — «Модель» включена').toEqual([true, true]);

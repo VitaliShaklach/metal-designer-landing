@@ -6,14 +6,14 @@ const {test, expect} = require('@playwright/test');
 test.use({viewport: {width: 1440, height: 1400}, launchOptions: {args: ['--use-angle=d3d11', '--ignore-gpu-blocklist', '--enable-gpu']}});
 test.skip(({isMobile}) => isMobile, 'мастерская — только десктоп');
 
-const ready = page => page.waitForFunction(() => (typeof OW !== 'undefined' && OW.on && OW.o3 && OW.o3.mask) || (typeof CUR !== 'undefined' && CUR && !OW.on && ST.fig === 'shepherd6'), null, {timeout: 120000});
+const ready = page => page.waitForFunction(() => (typeof OW !== 'undefined' && OW.on && OW.o3 && OW.o3.mask) || (typeof CUR !== 'undefined' && CUR && !OW.on && ST.fig === 'shepherd7p1'), null, {timeout: 120000});
 const set = (page, id, on) => page.evaluate(([id, on]) => { const c = $(id); c.checked = on; c.dispatchEvent(new Event('change')); }, [id, on]);
 // фигура с чистым браузером, «Править фигуру», раздел «Редактор» раскрыт, магнит и симметрия выключены, вид «Спереди»
 async function open(page, f = 'shepherd7_orig') {
   const errs = [];
   page.on('pageerror', e => errs.push(e.message));
   page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
-  await page.goto('/shepherd-v6j3w/#f=' + f);
+  await page.goto('/workshop-m3k8w/#f=' + f);
   await page.evaluate(() => localStorage.clear());
   await page.reload();
   await ready(page);
@@ -289,7 +289,7 @@ const faces = page => page.evaluate(() => {
 
 test('обычная фигура: «Зачеркнуть» поперёк линии убирает её; поперёк шва без линии — пометка для «Нарезать»; «Точки» и Ctrl+Z без инструмента', async ({page}) => {
   test.slow();
-  const errs = await open(page, 'shepherd6');
+  const errs = await open(page, 'shepherd7p1');
   const F = await faces(page);
   expect(F.seam, 'видимый спереди шов').not.toBeNull();
   await page.click('#mk_line');
@@ -471,7 +471,7 @@ test('«Магнит»: перетаскивание «Точками» и ко�
 
 test('обычная фигура: «Магнит» — в конец своей линии ровно', async ({page}) => {
   test.slow();
-  const errs = await open(page, 'shepherd6');
+  const errs = await open(page, 'shepherd7p1');
   const F = await faces(page);
   await page.click('#mk_line');
   for (const p of F.line) await click(page, p);
@@ -499,7 +499,7 @@ async function release(page, shift) {
   });
 }
 
-for (const f of ['shepherd7_orig', 'shepherd6']) {
+for (const f of ['shepherd7_orig', 'shepherd7p1']) {
   test(`камера без доворота при «Править фигуру», без неё — с доворотом (${f})`, async ({page}) => {
     test.slow();
     const errs = await open(page, f);
@@ -551,7 +551,7 @@ async function hold(page, from, to, steps = 8) {
 }
 const lift = async page => { await page.mouse.up(); await page.waitForTimeout(100); };
 
-for (const f of ['shepherd7_orig', 'shepherd6']) {
+for (const f of ['shepherd7_orig', 'shepherd7p1']) {
   test(`«Ластик»: клик стирает одну сторону линии, перед этим она красная; Ctrl+Z возвращает (${f})`, async ({page}) => {
     test.slow();
     const errs = await open(page, f);

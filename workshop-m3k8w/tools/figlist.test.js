@@ -1,0 +1,74 @@
+// модели мастерской (#200): node --test workshop-m3k8w/tools/figlist.test.js
+const test=require('node:test'),assert=require('node:assert'),fs=require('fs'),vm=require('vm');
+const c={console,Math,Buffer};vm.createContext(c);vm.runInContext(['mesh','models-poly','figures'].map(f=>fs.readFileSync(__dirname+'/../js/'+f+'.js','utf8')).join('\n;\n'),c);
+const run=s=>vm.runInContext(s,c),J=x=>JSON.parse(JSON.stringify(x));
+test('figModel: все овчарки — shepherd, «Конь на стену» — horse, неизвестный id — shepherd',()=>{
+  const ids=J(run('Object.keys(FIGURES)')).filter(id=>id!=='horse_orig'&&!/^horsep\d+$/.test(id));assert.deepStrictEqual(ids.sort(),['shepherd7_orig','shepherd7p1']);
+  ids.forEach(id=>assert.strictEqual(run(`figModel('${id}')`),'shepherd',id));
+  assert.strictEqual(run("figModel('horse_orig')"),'horse');assert.strictEqual(run("figModel('zzz')"),'shepherd');});
+test('horse_orig: модель из файла, имя файла — прежнее (ключ разметки в браузере Виталия)',()=>{
+  assert.deepStrictEqual(J(run('FIGURES.horse_orig')),{name:'Конь на стену',model:'horse',file:{url:'models/horse/horse.glb',name:'Конь на стену.glb',lines:'models/horse/lines.json',removed:'models/horse/removed.json'}});});
+// #203 Конь — плиты N: фигуры модели «Конь» (в списке — только при выбранном «Конь»), ленивый файл, без калек; пункты — сразу за «Конь на стену»
+test('horsep: «Конь — плиты N» — model horse, ленивый файл plates-horsepN, высота 1000, в гипсе, без калек',()=>{
+  const HP=J(run('HP'));assert.ok(HP.length>=1);
+  HP.forEach(n=>{const id='horsep'+n,f=J(run(`({name:FIGURES.${id}.name,model:FIGURES.${id}.model,H:FIGURES.${id}.H,poly:FIGURES.${id}.poly,plaster:FIGURES.${id}.plaster,need:FIGURES.${id}.need,ref:FIGURES.${id}.ref,refs:FIGURES.${id}.refs})`));
+    assert.deepStrictEqual(f,{name:'Конь — плиты '+n,model:'horse',H:1000,poly:true,plaster:true,need:'plates-'+id});assert.strictEqual(run(`figModel('${id}')`),'horse');
+    assert.strictEqual(run(`typeof LAZY['plates-${id}'].ok`),'function');});});
+test('horsep: пункты выпадашки — сразу за «Конь на стену», круги S7P — за «Овчарка 7 — оригинал»',()=>{
+  const L=[],mk=(v,t)=>({value:v,textContent:t,after(o){L.splice(L.indexOf(this)+1,0,o);}});L.push(mk('shepherd7_orig',''),mk('horse_orig',''),mk('x',''));
+  const sel={querySelector:q=>L.find(o=>q.includes('"'+o.value+'"'))||null},dc={console,Math,document:{getElementById:id=>id==='figSel'?sel:null,createElement:()=>mk('',''),currentScript:null}};vm.createContext(dc);
+  vm.runInContext(['mesh','models-poly','figures'].map(f=>fs.readFileSync(__dirname+'/../js/'+f+'.js','utf8')).join('\n;\n'),dc);
+  const S7=J(vm.runInContext('S7P',dc)).map(n=>'shepherd7p'+n),HP=J(vm.runInContext('HP',dc)).map(n=>'horsep'+n);
+  assert.deepStrictEqual(L.map(o=>o.value),['shepherd7_orig',...S7,'horse_orig',...HP,'x']);
+  HP.forEach(id=>assert.strictEqual(L.find(o=>o.value===id).textContent,'Плиты '+id.slice(6)));});   // #213: «Конь — » убрано (модель уже выбрана), подпись «Из разметки N» добавляет markup-store.js
+// #211 состав списка: только конь (оригинал и все круги из HP) и Овчарка 7 (оригинал, плиты из S7P); ни одной ссылки на отсутствующее
+test('состав FIGURES: horse_orig, все horsepN из HP, shepherd7_orig, shepherd7pN из S7P — и больше ничего',()=>{
+  const HP=J(run('HP')),S7=J(run('S7P'));assert.ok(HP.length>=9&&S7.length>=1);
+  const want=['horse_orig',...HP.map(n=>'horsep'+n),'shepherd7_orig',...S7.map(n=>'shepherd7p'+n)].sort();
+  assert.deepStrictEqual(J(run('Object.keys(FIGURES)')).sort(),want);
+  want.forEach(id=>assert.ok(['horse','shepherd'].includes(run(`figModel('${id}')`)),id));});
+test('ссылки фигур: view/orig/ow/need/ref/refs указывают на существующее (фигура, LAZY-файл, файл на диске)',()=>{
+  const F=J(run('FIGURES')),L=J(run('Object.keys(LAZY)')),dir=__dirname+'/../js/';
+  Object.entries(F).forEach(([id,f])=>{
+    if(f.view)assert.ok(F[f.view],id+': view');
+    const tr=x=>assert.ok(F[x]||fs.existsSync(dir+'trace-'+x+'.js'),id+': ref/refs → '+x+' (нет ни фигуры, ни js/trace-'+x+'.js)');
+    if(f.ref)tr(f.ref);(f.refs||[]).forEach(r=>{tr(r[0]);if(r[2])tr(r[2]);});
+    if(f.need&&f.need!=='models'){assert.ok(L.includes(f.need),id+': LAZY '+f.need);assert.ok(fs.existsSync(dir+f.need+'.js'),id+': нет js/'+f.need+'.js');}
+    if(f.photos)assert.ok(fs.existsSync(dir+'photos-'+f.photos+'.js'),id+': photos');});
+  L.filter(n=>n!=='models').forEach(n=>assert.ok(fs.existsSync(dir+n+'.js'),'LAZY '+n));});
+test('index.html: каждый <script src> и <option> figSel ведут на существующее; по умолчанию — Конь и horse_orig',()=>{
+  const h=fs.readFileSync(__dirname+'/../index.html','utf8'),F=J(run('FIGURES')),root=__dirname+'/../';
+  [...h.matchAll(/<script src="([^"?]+)/g)].forEach(m=>assert.ok(fs.existsSync(root+m[1]),'нет файла '+m[1]));
+  const sel=/<select id="figSel">(.*?)<\/select>/s.exec(h)[1];[...sel.matchAll(/<option value="([^"]+)"/g)].forEach(m=>assert.ok(F[m[1]],'figSel: нет фигуры '+m[1]));
+  const ms=/<select id="modelSel">(.*?)<\/select>/s.exec(h)[1];assert.match(ms,/<option value="horse" selected>/);assert.doesNotMatch(ms,/value="shepherd" selected/);
+  assert.match(sel,/<option value="horse_orig" selected>/);});
+test('стартовая фигура: без #f= и без запомненной — horse_orig; неизвестный id — тоже; известный из адреса / запомненный — он',()=>{
+  const ui=fs.readFileSync(__dirname+'/../js/ui.js','utf8'),m=/function startFig\(.*/.exec(ui)[0];
+  const sf=vm.runInContext('('+m.replace(/^function startFig/,'function')+')',c);
+  assert.strictEqual(sf('',null),'horse_orig');assert.strictEqual(sf('#f=zzz','zzz'),'horse_orig');assert.strictEqual(sf('#f=shepherd5','shepherd3'),'horse_orig');
+  assert.strictEqual(sf('#f=shepherd7p1',null),'shepherd7p1');assert.strictEqual(sf('','horsep4'),'horsep4');});
+// #213 выпадашка по файлам markup/: подставной fetch, настоящие figures.js, versions.js, markup-store.js и verOptions из ui.js; отдаёт список <option> после старта страницы
+async function figSel(fetch){const JS=__dirname+'/../js/',L=[];
+  const mkO=(v,t)=>({value:v,textContent:t,dataset:{},after(o){L.splice(L.indexOf(this)+1,0,o);},remove(){L.splice(L.indexOf(this),1);}});
+  ['shepherd7_orig','horse_orig'].forEach(v=>L.push(mkO(v,'')));
+  const sel={get options(){return L;},querySelector:q=>L.find(o=>q.includes('"'+o.value+'"')&&!/data-ver/.test(q))||null,querySelectorAll:q=>/data-ver/.test(q)?L.filter(o=>o.dataset.ver):[]};
+  const dc={console,Math,JSON,Date,Promise,Object,Array,Map,String,Number,Error,encodeURIComponent,fetch,document:{getElementById:id=>id==='figSel'?sel:null,createElement:()=>mkO('',''),currentScript:null}};
+  dc.$=id=>id==='figSel'?sel:null;vm.createContext(dc);
+  vm.runInContext(['mesh','models-poly','figures','versions','markup-store'].map(f=>fs.readFileSync(JS+f+'.js','utf8')).join('\n;\n'),dc);
+  const vo=/function verOptions\(\)\{.*?\n(?=async function save)/s.exec(fs.readFileSync(JS+'ui.js','utf8'))[0];
+  vm.runInContext("const verName=(b,n)=>n;"+vo,dc);
+  await vm.runInContext("markupLoad(['horse','shepherd'])",dc);vm.runInContext("markupRelabel($('figSel'));verOptions();",dc);
+  return {L,HP:J(vm.runInContext('HP',dc))};}
+test('выпадашка коня: «Разметка 15» и «Плиты 4. Из разметки 15» в нужном порядке (разметки — сразу за «Конь на стену», плиты — за ними)',async()=>{
+  const R=__dirname+'/../markup/',{L}=await figSel(async u=>{const f=R+decodeURIComponent(u).replace(/^markup\//,'');return fs.existsSync(f)?{ok:true,status:200,text:async()=>fs.readFileSync(f,'utf8')}:{ok:false,status:404,text:async()=>''};});
+  const T=L.map(o=>o.textContent),h=T.indexOf('Разметка 1');
+  assert.ok(h>=0);assert.deepStrictEqual(T.slice(h,h+21),Array.from({length:21},(_,i)=>'Разметка '+(i+1)));
+  const i15=T.indexOf('Разметка 15'),p4=T.indexOf('Плиты 4. Из разметки 15');assert.ok(i15>0&&p4>i15,'плиты 4 — после разметки 15');
+  assert.strictEqual(T[T.indexOf('Плиты 5')],'Плиты 5');assert.ok(T.includes('Плиты 1. Из разметки (10)')&&T.includes('Плиты 1. Из разметки 14'));
+  const V=L.map(o=>o.value);assert.deepStrictEqual(V.slice(V.indexOf('shepherd7_orig'),V.indexOf('shepherd7_orig')+3),['shepherd7_orig','ver:shepherd7_orig:14','shepherd7p1']);
+  assert.deepStrictEqual(V.slice(V.indexOf('horse_orig'),V.indexOf('horse_orig')+23),['horse_orig',...Array.from({length:21},(_,i)=>'ver:horse_orig:'+(i+1)),'horsep1']);});
+// Review Focus 5: каталога markup/ нет (fetch → 404) — старт не падает, выпадашка без разметок, плиты без подписи «Из разметки»
+test('нет markup/: выпадашка — оригиналы и «Плиты N» без разметок и без «Из разметки»',async()=>{
+  const {L,HP}=await figSel(async()=>({ok:false,status:404,text:async()=>''})),T=L.map(o=>o.textContent);
+  assert.ok(!T.some(t=>/^Разметка|Из разметки/.test(t)),T.join('|'));assert.ok(!L.some(o=>o.dataset.ver));
+  assert.deepStrictEqual(T.slice(T.indexOf('Плиты 1',2)),HP.map(n=>'Плиты '+n));});

@@ -60,7 +60,7 @@ test('home: на телефоне без горизонтальной прокр
 });
 
 // Пасхалка (#197): 2 быстрых клика (тапа) по надписи — меню скрытых страниц
-const HIDDEN = [['Доберман', 'dog-k7q2m'], ['Овчарка', 'shepherd-v6j3w'], ['Конь', 'horse-r4t9p'], ['Каркас', 'karkas-w5n8x'], ['Дровокол', 'drovokol-q7m4z']];
+const HIDDEN = [['Доберман', 'dog-k7q2m'], ['Мастерская', 'workshop-m3k8w'], ['Конь', 'horse-r4t9p'], ['Каркас', 'karkas-w5n8x'], ['Дровокол', 'drovokol-q7m4z']];
 
 async function tapBrand(page, info, times) {
   const brand = page.locator('.home .top .brand');
