@@ -44,7 +44,7 @@ S7P.forEach(n=>{const id='shepherd7p'+n,file='plates-'+id;FIGURES[id]={name:'О�
 /* ---------- #200 модели мастерской: «Конь | Овчарка» (#modelSel); список «Фигура» — только выбранной (figList в ui.js). model нет — овчарка.
    file — фигура из файла модели: открывается как «Открыть модель» (owFigFile в owork.js), lines и removed — линии по изломам (#199) и кривые, велённые удалить.
    Имя файла — ключ разметки в браузере: не переименовывать. horse.glb в git нет (workshop-m3k8w/models/horse/, в .gitignore) — на сайте конь пока не откроется */
-FIGURES.horse_orig={name:'Конь на стену',model:'horse',file:{url:'models/horse/horse.glb',name:'Конь на стену.glb',lines:'models/horse/lines.json',removed:'models/horse/removed.json'}};
+FIGURES.horse_orig={name:'Конь на стену',model:'horse',seam:'dark',file:{url:'models/horse/horse.glb',name:'Конь на стену.glb',lines:'models/horse/lines.json',removed:'models/horse/removed.json'}};
 const figModel=id=>(FIGURES[id]||{}).model||'shepherd';
 /* ---------- Конь — плиты N (#203, план docs/superpowers/plans/2026-11-30-horse-plates.md): плиты по линиям Виталия на «Конь на стену» ----------
    Собирает tools/line-plates.js N "<разметка коня.json>" (дальше tools/make-shepherd.js horsepN). HP — круги сборки, как S7P. Модель «Конь» — в списке только при выбранном «Конь».

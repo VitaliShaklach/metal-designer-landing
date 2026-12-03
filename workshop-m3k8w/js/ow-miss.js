@@ -29,3 +29,12 @@ function owMissPieces(cloud,grid,o={}){const len=o.len??15,gap=o.gap??3,cell=o.c
     let at=idx[0],ad=Infinity;for(const i of idx){const d=(cloud[i]-c[0])**2+(cloud[i+1]-c[1])**2+(cloud[i+2]-c[2])**2;if(d<ad){ad=d;at=i;}}
     out.push({no:0,pts,len:L,at:[cloud[at],cloud[at+1],cloud[at+2]]});}
   out.sort((a,b)=>b.len-a.len);out.forEach((q,i)=>{q.no=i+1;});return out;}
+/* ---------- #207 тёмные швы (у коня): та же owSeamCloud по перевёрнутой яркости — светлота шва max(r,g,b) < 60 → после переворота ≥ 195 ----------
+   px — как getImageData → новый {W, H, data}: каждый канал = 255 − max(r,g,b), альфа 255 (как horse-h8m2q/tools/verify.js); исходная картинка не меняется */
+const OW_DARK=60;
+function owPxInvert(px){const {W,H,data}=px,d=new Uint8ClampedArray(data.length);for(let i=0;i<data.length;i+=4){const v=255-Math.max(data[i],data[i+1],data[i+2]);d[i]=d[i+1]=d[i+2]=v;d[i+3]=255;}return {W,H,data:d};}
+// порог для owSeamCloud: тёмные — по перевёрнутой картинке, светлые — как облако кальки «Текстура» (OW_SEAM в owork.js)
+function owMissThr(dark){return dark?(255-OW_DARK)/255:OW_SEAM[1];}
+/* искать тёмные швы? Галочку «Тёмные швы» на этой модели не трогали (store('ow-seam-dark:<id>') пуст) — по модели (fig.seam === 'dark'), иначе — её значение.
+   Ключ — свой у каждой модели (id — фигура или имя файла): галочка, поставленная на коне, не переключает овчарку */
+function owSeamDark(fig,id){const v=store('ow-seam-dark'+(id?':'+id:''));return v===null||v===undefined?(fig||{}).seam==='dark':v==='1';}

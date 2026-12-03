@@ -1,6 +1,6 @@
 // #207 «Где нет линии»: куски шва текстуры, рядом с которыми нет линии разметки (план docs/superpowers/plans/2026-12-03-ws-miss-seams.md, Task 2–3): node --test workshop-m3k8w/tools/ow-miss.test.js
 const test=require('node:test'),assert=require('node:assert'),fs=require('fs'),vm=require('vm');
-const c={console,Math,Float32Array,Uint32Array,Int32Array,Uint8ClampedArray,Uint8Array,Map,Set};vm.createContext(c);['tlines','markup','ow-core','ow-miss'].forEach(f=>vm.runInContext(fs.readFileSync(__dirname+'/../js/'+f+'.js','utf8'),c));   // mkMirror (markup), owSeamCloud (ow-core) — как на странице
+const S=new Map(),c={console,Math,Float32Array,Uint32Array,Int32Array,Uint8ClampedArray,Uint8Array,Map,Set,S,OW_SEAM:[0.65,0.80],store:(k,v)=>{if(v===undefined)return S.has(k)?S.get(k):null;S.set(k,String(v));}};vm.createContext(c);['tlines','markup','ow-core','ow-miss'].forEach(f=>vm.runInContext(fs.readFileSync(__dirname+'/../js/'+f+'.js','utf8'),c));   // mkMirror (markup), owSeamCloud (ow-core) — как на странице; OW_SEAM — как в owork.js; store — как в ui.js, на Map
 const run=s=>vm.runInContext(s,c);
 // облако — точки шва через 1 мм от a до b
 const seam=(a,b)=>{const n=Math.round(Math.hypot(b[0]-a[0],b[1]-a[1],b[2]-a[2])),o=[];for(let i=0;i<=n;i++)for(let k=0;k<3;k++)o.push(a[k]+(b[k]-a[k])*i/n);return o;};
@@ -45,3 +45,23 @@ test('500 тыс. точек облака, 500 линий — быстро (≤ 
   let s=3;const rnd=()=>(s=(s*16807)%2147483647)/2147483647,C=new Float32Array(1.5e6);for(let i=0;i<C.length;i+=3){const a=Math.floor(i/3/1000);C[i]=a%20*20+rnd();C[i+1]=Math.floor(a/20)*20+(i/3%1000)*.02;C[i+2]=rnd();}
   const mk=Array.from({length:500},(_,i)=>({k:'line',pts:[[i%20*20,Math.floor(i/20)*40,0],[i%20*20,Math.floor(i/20)*40+20,0]]}));
   const t0=Date.now(),P=M.p(C,M.g(mk,true),{len:10,gap:3}),dt=Date.now()-t0;assert.ok(dt<=1500,dt+' мс');assert.ok(P.length>0);});
+
+// Task 3: тёмные швы (у коня) — та же owSeamCloud по перевёрнутой яркости, как verify.js
+test('owPxInvert: (20,30,10) → (225,225,225), альфа 255; исходная картинка не меняется',()=>{c.PX={W:1,H:1,data:new Uint8ClampedArray([20,30,10,0])};const q=run('owPxInvert(PX)');
+  assert.deepStrictEqual([...q.data],[225,225,225,255]);assert.strictEqual(q.W,1);assert.strictEqual(q.H,1);assert.deepStrictEqual([...c.PX.data],[20,30,10,0]);});
+
+test('тёмная полоса на сером: облако по owPxInvert + owMissThr(true) не пусто, светлое по исходной + owMissThr(false) — пусто',()=>{
+  const d=new Uint8ClampedArray(4*4*4);for(let y=0;y<4;y++)for(let x=0;x<4;x++){const o=(y*4+x)*4,v=x===1?[20,30,10]:[150,150,150];d.set([...v,255],o);}
+  c.PX={W:4,H:4,data:d};c.V=new Float32Array([0,0,0, 40,0,0, 0,40,0, 40,40,0]);c.T=new Float32Array([0,0, 1,0, 0,1, 1,1]);c.F=new Uint32Array([0,1,2, 1,3,2]);
+  const dark=run('owSeamCloud(V,T,F,owPxInvert(PX),owMissThr(true))'),light=run('owSeamCloud(V,T,F,PX,owMissThr(false))');
+  assert.ok(dark.length>0,'тёмные швы найдены');assert.strictEqual(light.length,0,'светлых швов нет');
+  for(let i=0;i<dark.length;i+=3)assert.ok(dark[i]>=10&&dark[i]<=20,'точки — на полосе x = 1 (10…20 мм): '+dark[i]);
+  assert.strictEqual(run('owMissThr(true)'),(255-60)/255);assert.strictEqual(run('owMissThr(false)'),0.80);});
+
+test('owSeamDark: по модели (seam:"dark"), пока галочку не трогали; тронули — её значение, у каждой модели своё',()=>{S.clear();
+  assert.strictEqual(run("owSeamDark({seam:'dark'})"),true);assert.strictEqual(run('owSeamDark({})'),false);
+  S.set('ow-seam-dark:horse_orig','0');assert.strictEqual(run("owSeamDark({seam:'dark'},'horse_orig')"),false);assert.strictEqual(run("owSeamDark({},'shepherd7_orig')"),false,'галочка коня овчарку не трогает');
+  S.set('ow-seam-dark:x.glb','1');assert.strictEqual(run("owSeamDark({},'x.glb')"),true);S.clear();});
+
+test('конь в списке фигур — с тёмными швами',()=>{const f={console,LAZY:{},FIGURES:{}};vm.createContext(f);
+  vm.runInContext(fs.readFileSync(__dirname+'/../js/figures.js','utf8').replace(/^const /gm,'var '),f);assert.strictEqual(f.FIGURES.horse_orig.seam,'dark');assert.notStrictEqual(f.FIGURES.shepherd7_orig&&f.FIGURES.shepherd7_orig.seam,'dark');});
