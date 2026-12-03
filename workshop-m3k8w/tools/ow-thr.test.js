@@ -24,3 +24,9 @@ test('пустой браузер → значения по умолчанию; 
 test('OW_THR: подписи и единицы ключей этого плана',()=>{const c=fresh(),T=run(c,'OW_THR');
   assert.deepStrictEqual({...T.missLen},{def:15,min:5,max:100,unit:'мм',label:'Кусок шва от'});
   assert.deepStrictEqual({...T.missGap},{def:3,min:1,max:10,unit:'мм',label:'Линия дальше'});});
+
+// #193 «Изломы»: «Угол от» и «Обрывки короче» (план docs/superpowers/plans/2026-12-03-ws-creases.md, Task 2)
+test('OW_THR: пороги изломов (#193) — угол 10° (3–30), обрывки 15 мм (5–100)',()=>{const c=fresh(),T=run(c,'OW_THR');
+  assert.deepStrictEqual({...T.creaseAng},{def:10,min:3,max:30,unit:'°',label:'Угол от'});
+  assert.deepStrictEqual({...T.creaseLen},{def:15,min:5,max:100,unit:'мм',label:'Обрывки короче'});
+  assert.strictEqual(run(c,"owThrClamp('creaseAng',50)"),30);assert.strictEqual(run(c,"owThrClamp('creaseAng',1)"),3);assert.strictEqual(run(c,"owThrGet('creaseAng')"),10);assert.strictEqual(run(c,"owThrGet('creaseLen')"),15);});

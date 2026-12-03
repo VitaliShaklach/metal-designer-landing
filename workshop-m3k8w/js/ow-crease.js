@@ -36,3 +36,6 @@ function owCreaseSeg(E,ang,minLen){const {P,a,b}=E,nv=P.length/3,sel=[];for(let 
   const keep=sel.filter(i=>L[find(a[i])]>=minLen),S=new Float32Array(keep.length*6),M=new Float32Array(keep.length*6);
   keep.forEach((i,j)=>{const p=a[i]*3,q=b[i]*3,o=j*6;S[o]=P[p];S[o+1]=P[p+1];S[o+2]=P[p+2];S[o+3]=P[q];S[o+4]=P[q+1];S[o+5]=P[q+2];for(let k=0;k<6;k++)M[o+k]=E.n[i*3+k%3];});
   S.nrm=M;return S;}
+/* «Только без линии»: отрезки изломов, у которых середина дальше gap мм от линий разметки (grid — owLineGrid, #207) → Float32Array с .nrm, как у owCreaseSeg */
+function owCreaseFree(seg,grid,gap){const keep=[],p=[0,0,0];for(let o=0;o<seg.length;o+=6){p[0]=(seg[o]+seg[o+3])/2;p[1]=(seg[o+1]+seg[o+4])/2;p[2]=(seg[o+2]+seg[o+5])/2;if(!owNearLine(grid,p,gap))keep.push(o);}
+  const S=new Float32Array(keep.length*6),M=new Float32Array(keep.length*6);keep.forEach((o,j)=>{S.set(seg.subarray(o,o+6),j*6);if(seg.nrm)M.set(seg.nrm.subarray(o,o+6),j*6);});S.nrm=M;return S;}

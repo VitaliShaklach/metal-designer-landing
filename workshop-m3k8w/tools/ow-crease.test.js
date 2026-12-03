@@ -52,3 +52,9 @@ test('200 тыс. треугольников: углы рёбер ≤ 1500 мс,
   for(let i=0;i<nu;i++)for(let j=0;j<nv;j++){const a=pt(i,j),b=pt(i+1,j),d=pt(i,j+1),e=pt(i+1,j+1);for(const t of [[a,d,b],[b,d,e]]){const o=V.length/3;t.forEach(p=>V.push(...p));F.push(o,o+1,o+2);}}
   const Vf=Float32Array.from(V),Fu=Uint32Array.from(F);let t0=Date.now();const E=M.e(Vf,Fu,3),te=Date.now()-t0;t0=Date.now();const S=M.s(E,10,15),ts=Date.now()-t0;
   assert.ok(Fu.length/3>=200000);assert.ok(te<=1500,'углы '+te+' мс');assert.ok(ts<=200,'отбор '+ts+' мс');assert.strictEqual(S.length,0,'гладкая сфера — без изломов при 10°');});
+
+// Task 2: «Только без линии» — излом, вдоль которого уже проведена линия, прячется
+test('owCreaseFree: линия в 2 мм от излома — пусто; без линии и при линии в 5 мм — отрезок остался, с нормалями',()=>{const {V,F}=fold(30);edges(V,F);run('S=owCreaseSeg(E,10,15)');
+  c.MK=[{k:'line',pts:[[0,-5,2],[0,105,2]]}];assert.strictEqual(run('owCreaseFree(S,owLineGrid(MK,false),3)').length,0);
+  c.MK=[];const R=run('owCreaseFree(S,owLineGrid(MK,false),3)');assert.strictEqual(R.length,6);assert.strictEqual(R.nrm.length,6);assert.deepStrictEqual([...R],[...c.S]);
+  c.MK=[{k:'line',pts:[[0,-5,5],[0,105,5]]}];assert.strictEqual(run('owCreaseFree(S,owLineGrid(MK,false),3)').length,6);});
