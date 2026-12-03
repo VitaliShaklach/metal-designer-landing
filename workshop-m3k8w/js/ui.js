@@ -235,7 +235,8 @@ $('cOrigTex').addEventListener('change',e=>{if(OW.on){owRender();return;}if(!ST.
 $('sTone').addEventListener('input',e=>{if(OW.on)owToneSet(+e.target.value);});   // #188 «Тон гипса» — только в режиме обводки (у вида #146 строка скрыта, style.css)
 $('cSeamW').addEventListener('change',e=>{if(OW.on)owSeamWhite(e.target.checked);});   // #188 «Белые швы» — швы кальки «Текстура» (строка видна только в режиме, при готовой маске)
 $('bMiss').addEventListener('click',()=>{if(OW.on)owMissRun();});$('bMissPrev').addEventListener('click',()=>owMissFly(-1));$('bMissNext').addEventListener('click',()=>owMissFly(1));   // #207 «Где нет линии»: кнопка, ◀ ▶
-$('cSeamDark').addEventListener('change',e=>owSeamDarkSet(e.target.checked));document.addEventListener('ow-thr',()=>{if(OW.on){owMissUpdate();req3D();}});   // #207 «Тёмные швы»; поле «Пороги» поменялось — куски заново
+$('cSeamDark').addEventListener('change',e=>owSeamDarkSet(e.target.checked));document.addEventListener('ow-thr',()=>{if(OW.on){owMissUpdate();owCreaseShow();req3D();}});   // #207 «Тёмные швы»; поле «Пороги» поменялось — куски заново (#193 — и изломы)
+$('cCrease').addEventListener('change',e=>{OW.creaseOn=e.target.checked;owRender();});$('cCreaseFree').addEventListener('change',e=>{OW.creaseFree=e.target.checked;owRender();});   // #193 «Изломы» и «Только без линии»
 $('cModel').addEventListener('change',e=>{OW.modelOn=e.target.checked;owRender();});   // #184 «Модель» у плоской фото-кальки: снята — только фото, модель заслоняет глубиной (owFlatUse)
 // #201 «Сетка пола»: по умолчанию включена, выбор помнится в браузере (shepherd-grid) — один на все фигуры, и на коня
 {const c=$('cGrid');c.checked=store('shepherd-grid')!=='0';gridShow(c.checked);c.addEventListener('change',()=>{store('shepherd-grid',c.checked?'1':'0');gridShow(c.checked);});}
@@ -543,7 +544,7 @@ function mkTargets(d){mkSync();const base=OW.on?OW.G:ST.base,k=MK.key+'|'+MK.ver
   ST.mk.forEach((s,i)=>{if(s.k==='cross')return;if(d&&i===d.i)rest(d.base,d.v);else add(s,false);});if(ST.mkCur&&ST.mkCur.k!=='cross')add(ST.mkCur,true);
   MK.tkey=k;MK.tbase=base;return MK.targets=T;}
 // куда прилипнет точка h под курсором → {p — на фигуре, kind} | null
-function mkAim(h,d){if(!ST.magnet||!h)return null;const sm=OW.on?owSeamOn()&&OW.seam?OW.seam.seg:null:traceOn()?TRC.seg:null;
+function mkAim(h,d){if(!ST.magnet||!h)return null;const sm=OW.on?owCalkaSeg():traceOn()?TRC.seg:null;
   const c=curCam(),v=c.isOrthographicCamera?c.getWorldDirection(new THREE.Vector3()):new THREE.Vector3(...h).sub(c.position).normalize();
   const a=mkSnapAt(h,mkTargets(d),MK_PX*mkPxMm(h),sm,v.toArray(),mkSeen);if(a&&a.kind!=='point'&&OW.on)a.p=owSurf(a.p);return a;}
 // метка у точки притяжения: у угла — квадратик, иначе кружок
