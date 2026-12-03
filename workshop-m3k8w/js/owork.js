@@ -2,7 +2,7 @@
    Режим фигуры, а не вид: FIGURES.<id>.ow — ключ в ORIG (данные js/orig-<id>.js, общие с видом #146). Расчёт (compute), цифры, таблицы, «Углы» в режиме не работают —
    renderAll() зовёт только owRender(). Рабочая фигура до входа (CUR) остаётся в памяти нетронутой и снова считается, когда выбрали другую фигуру (setBase → owLeave).
    Точка под курсором — owPick: луч по сетке клеток (owGrid/owRay в ow-core.js), а не перебор 158 тыс. треугольников. */
-const OW={on:false,id:'',src:'',fig:'',name:'',V:null,T:null,F:null,img:null,photos:[],calka:'',calkaOn:true,modelOn:true,seam:null,seamMs:0,mesh:null,G:null,box:null,o3:null,mk3:null,free:[],snap:null,snapK:'',tone:1,seamW:false};   // mk3 — разметка на сцене, free — свободные концы, snap — отрезки магнита (#176); calka/calkaOn/seam — калька и облако швов (#177); modelOn — галочка «Модель» у плоской кальки (#184)
+const OW={on:false,id:'',src:'',fig:'',name:'',V:null,T:null,F:null,img:null,photos:[],calka:'',calkaOn:true,modelOn:true,seam:null,seamMs:0,mesh:null,G:null,box:null,o3:null,mk3:null,free:[],snap:null,snapK:'',tone:1,seamW:false,miss:null};   // mk3 — разметка на сцене, free — свободные концы, snap — отрезки магнита (#176); calka/calkaOn/seam — калька и облако швов (#177); modelOn — галочка «Модель» у плоской кальки (#184)
 // гипс — светлый тёплый серо-бежевый (спека #175, «Цвета»); с #188 материалы режима берут цвет по «Тону гипса» — owTone(OW.tone).color (шаг 1 — #a29b90, чуть темнее этого)
 const OW_PLASTER=0xb8b0a4;
 /* #177 калька «Текстура»: светлота текселя L = max(r,g,b); L ≤ 0,65 — гипс, L ≥ 0,80 — шов (тёмно-коричневый, почти чёрный), между — плавно. Облако швов для магнита (owSeamCloud) — по тому же верхнему порогу:
@@ -38,7 +38,7 @@ function owOpen(src,kind){origLeave();owDrop3D();
   document.body.classList.add('owview');$('origBox').hidden=false;$('cOrigTex').checked=false;$('cOrigTex').disabled=!(src.T&&src.tex);$('bSave').disabled=false;   // «Сохранить» — только разметка (owJSON, #176)
   $('origNote').textContent='Оригинал для обводки: модель как есть, расчёта нет';figShow(kind==='fig'?src.id:src.fig||'');
   if(typeof lightRig==='function')lightRig(true);owToneSet(+store('ow-tone')||1);owSeamWhite(store('ow-seam-white')==='1');   // #188 свет от камеры, «Тон гипса» и «Белые швы» (из браузера) — до сборки: материалы сразу в тоне и с цветом швов
-  owThrUI();owBuild(src);fitBox(OW.box,true);renderAll();msg('Оригинал для обводки: '+fmt(OW.F.length/3)+' '+plural(OW.F.length/3,'треугольник','треугольника','треугольников')+', расчёта нет');}
+  owBuild(src);owThrUI();fitBox(OW.box,true);renderAll();msg('Оригинал для обводки: '+fmt(OW.F.length/3)+' '+plural(OW.F.length/3,'треугольник','треугольника','треугольников')+', расчёта нет');}
 /* #207 «Пороги»: поля строятся из OW_THR (ow-thr.js) один раз, при входе — значения из браузера. Ввели — owThrSet приводит к пределам, в поле — приведённое, событие ow-thr на document (по нему пересчитываются кнопки) */
 function owThrUI(){const box=$('thrBox');if(!box)return;Object.keys(OW_THR).forEach(k=>{let i=$('thr-'+k);const t=OW_THR[k];
     if(!i){const l=document.createElement('label');l.append(t.label+', '+t.unit);i=document.createElement('input');Object.assign(i,{type:'number',className:'inp',id:'thr-'+k,min:t.min,max:t.max,step:'any'});l.appendChild(i);box.appendChild(l);
@@ -46,7 +46,7 @@ function owThrUI(){const box=$('thrBox');if(!box)return;Object.keys(OW_THR).forE
     i.value=owThrGet(k);});}
 function owLeave(){if(!OW.on)return;owDrop3D();if(typeof VIEW!=='undefined'&&VIEW.ortho)viewOrtho(false);if(typeof lightRig==='function')lightRig(false);Object.assign(OW,{on:false,fig:'',V:null,T:null,F:null,img:null,G:null,box:null,photos:[],free:[],snap:null,snapK:'',calka:'',seam:null});
   document.body.classList.remove('owview');$('origBox').hidden=true;$('modelRow').hidden=true;$('seamWRow').hidden=true;$('cOrigTex').checked=true;$('cOrigTex').disabled=false;$('bSave').disabled=false;}   // «Текстура» — как была у вида #146 (по умолчанию включена)
-function owDrop3D(){owMkDrop();const o=OW.o3;if(!o)return;OW.o3=OW.mesh=null;if(typeof root!=='undefined'&&root){root.remove(o.mesh);root.remove(o.flat.g);}owFlatDrop(o.flat);o.flat.mg.dispose();o.flat.mh.dispose();o.geo.dispose();o.plaster.dispose();o.depth.dispose();o.basic.dispose();o.seam.dispose();if(o.mask)o.mask.dispose();if(o.tex)o.tex.dispose();o.photo.dispose();Object.values(o.ptex).forEach(t=>{t.dispose();if(t.mask)t.mask.dispose();});}   // #178: фото-калька и загруженные фото (#185: и маски швов); #184: плоская калька (плоскости и их материалы) и материал «только глубина»
+function owDrop3D(){owMkDrop();owMissDrop();OW.miss=null;owMissUI();const o=OW.o3;if(!o)return;OW.o3=OW.mesh=null;if(typeof root!=='undefined'&&root){root.remove(o.mesh);root.remove(o.flat.g);}owFlatDrop(o.flat);o.flat.mg.dispose();o.flat.mh.dispose();o.geo.dispose();o.plaster.dispose();o.depth.dispose();o.basic.dispose();o.seam.dispose();if(o.mask)o.mask.dispose();if(o.tex)o.tex.dispose();o.photo.dispose();Object.values(o.ptex).forEach(t=>{t.dispose();if(t.mask)t.mask.dispose();});}   // #178: фото-калька и загруженные фото (#185: и маски швов); #184: плоская калька (плоскости и их материалы) и материал «только глубина»
 // сетка на сцену: гипс с освещением; галочка «Текстура» — картинка Meshy как есть (как у вида #146)
 function owBuild(src){if(!ok)return;while(root.children.length){const c=root.children.pop();c.geometry&&c.geometry.dispose();if(c.element)c.element.remove();}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(OW.V,3));if(OW.T)g.setAttribute('uv',new THREE.BufferAttribute(OW.T,2));
@@ -66,14 +66,16 @@ function owSeamMat(){const m=new THREE.MeshLambertMaterial({color:owTone(OW.tone
 #endif`);};return m;}
 /* калька и облако швов (#177) — один раз при входе, когда пришла текстура: пиксели картинки (canvas → getImageData) → маска кальки (owSeamMips → DataTexture с готовыми уровнями)
    и облако для магнита (owSeamCloud → отрезки нулевой длины с сеткой mkSnapGrid). Время всего — в OW.seamMs и в консоль: цель ≤ 3 с на 158 тыс. треугольников */
+// пиксели картинки текстуры (canvas → getImageData) — у кальки (owSeamPrep) и у «Где нет линии» (owMissRun, #207)
+function owTexPx(im){const W=im.naturalWidth||im.width,H=im.naturalHeight||im.height,cv=document.createElement('canvas');cv.width=W;cv.height=H;const cx=cv.getContext('2d');cx.drawImage(im,0,0);return cx.getImageData(0,0,W,H);}
 function owSeamPrep(o,im){if(OW.o3!==o||!OW.T||!im)return;const t0=performance.now();let px;
-  try{const W=im.naturalWidth||im.width,H=im.naturalHeight||im.height,cv=document.createElement('canvas');cv.width=W;cv.height=H;const cx=cv.getContext('2d');cx.drawImage(im,0,0);px=cx.getImageData(0,0,W,H);}
+  try{px=owTexPx(im);}
   catch(e){console.warn('калька «Текстура»: пиксели текстуры не прочитать',e);msg('Текстуру не прочитать — калька «Текстура» недоступна');return;}
   const C=owSeamCloud(OW.V,OW.T,OW.F,{W:px.width,H:px.height,data:px.data},OW_SEAM[1]),seg=owSeamSeg(C);
   const L=owSeamMips({W:px.width,H:px.height,data:px.data},OW_SEAM),m=new THREE.DataTexture(L[0].data,L[0].W,L[0].H,THREE.LuminanceFormat,THREE.UnsignedByteType);
   m.mipmaps=L.map(l=>({data:l.data,width:l.W,height:l.H}));m.generateMipmaps=false;m.minFilter=THREE.LinearMipmapLinearFilter;m.magFilter=THREE.LinearFilter;m.unpackAlignment=1;
   m.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());m.needsUpdate=true;o.mask=m;o.seam.map=m;o.seam.needsUpdate=true;
-  OW.seam={seg};OW.seamMs=Math.round(performance.now()-t0);OW.snapK='';console.log('калька «Текстура»: облако швов '+C.length/3+' точек, '+OW.seamMs+' мс');renderAll();}
+  OW.seam={seg,C};OW.seamMs=Math.round(performance.now()-t0);OW.snapK='';console.log('калька «Текстура»: облако швов '+C.length/3+' точек, '+OW.seamMs+' мс');renderAll();}
 // калька «Текстура» на модели сейчас: «Править фигуру», галочка «Калька», выбрана «Текстура», маска готова (owSeamPrep)
 function owSeamOn(){const o=OW.o3;return !!(o&&ST.edit&&OW.calkaOn&&OW.calka==='tex'&&o.seam.map);}
 /* #188 «Тон гипса»: шаг 1…6 (owToneStep) → OW.tone и браузер (одни на всю мастерскую), лампы «от камеры» (LIGHT_CAM, view3d.js) и цвет гипса у материалов режима: гипс, калька «Текстура»,
@@ -181,10 +183,50 @@ function owCalkaUI(){const o=OW.o3,ts=$('traceSel'),L=(o&&o.mask?[['tex','Тек
 // перерисовка в режиме: только сцена и то, что видно на панели; без расчёта
 function owRender(){if(!OW.on)return;const o=OW.o3,ph=owPhoto();if(o&&ph&&ST.edit&&OW.calkaOn)owPhotoGet(o,ph);   // #178: фото грузится, когда его калька выбрана и видна
   const fl=!!(o&&ph&&!($('cOrigTex').checked&&o.tex)&&owPhotoOn()&&typeof VIEW!=='undefined'&&owFlatShow(ph.key,VIEW.key,VIEW.ortho));   // #184: плоская калька — в ортовиде своего ракурса, иначе проекция
-  if(o){OW.mesh.material=$('cOrigTex').checked&&o.tex?o.basic:fl?owFlatUse(o,ph):owSeamOn()?o.seam:owPhotoOn()?owPhotoUse(o,ph):o.plaster;o.flat.g.visible=fl;}$('modelRow').hidden=!fl;$('cModel').checked=OW.modelOn;owMk3D();req3D();
+  if(o){OW.mesh.material=$('cOrigTex').checked&&o.tex?o.basic:fl?owFlatUse(o,ph):owSeamOn()?o.seam:owPhotoOn()?owPhotoUse(o,ph):o.plaster;o.flat.g.visible=fl;}$('modelRow').hidden=!fl;$('cModel').checked=OW.modelOn;owMk3D();owMissUpdate();req3D();
   $('ttl').textContent=ST.name||OW.name;$('edBox').hidden=!ST.edit;owCalkaUI();mkUI();
   $('hint').textContent=ST.tool?mkHint(ST.tool):'Оригинал для обводки: левая кнопка — крутить, колесо — масштаб, правая — сдвиг · галочка «Текстура» — швы Meshy или гипс';
   if(ok)renderer.domElement.setAttribute('aria-label',`3D-модель «${ST.name||OW.name}»: оригинал для обводки, ${Math.round(OW.box.size[0])} × ${Math.round(OW.box.size[1])} × ${Math.round(OW.box.size[2])} мм (Ш × В × Г)`);}
+/* ---------- #207 «Где нет линии» (план docs/superpowers/plans/2026-12-03-ws-miss-seams.md): куски швов текстуры, рядом с которыми нет линии разметки — малиновым, П1…, ◀ ▶ ----------
+   Облако швов — по первому нажатию на модель (owSeamCloud; тёмные — по owPxInvert, как horse-h8m2q/tools/verify.js; светлые — облако кальки OW.seam.C, если готово) и держится, пока модель открыта:
+   OW.miss = {o3, dark, clouds: {d, l}, ms, on, key, pieces, at, g, gk}. После каждой правки разметки, симметрии и порогов (owMissUpdate из owRender и по событию ow-thr) пересчитываются только куски.
+   Кнопка разметку не меняет. Смена модели (owDrop3D) — облако и подсветка прошлой уходят. Нет текстуры — кнопка неактивна */
+const OW_MISS_C=0xff2bd6;
+const owMissId=()=>OW.fig||OW.id;
+const owMissCan=()=>!!(OW.on&&OW.T&&OW.o3&&OW.o3.tex);
+function owMissRun(){const o=OW.o3;if(!owMissCan())return;const im=o.tex.image;if(!im||!(im.naturalWidth||im.width)){msg('Текстура ещё грузится — нажмите «Где нет линии» чуть позже');return;}
+  let m=OW.miss;if(!m||m.o3!==o)m=OW.miss={o3:o,dark:false,clouds:{},ms:0,on:false,key:'',pieces:[],at:0,g:null,gk:''};m.dark=owSeamDark(FIGURES[owMissId()],owMissId());const k=m.dark?'d':'l';
+  const done=()=>{if(OW.miss!==m||OW.o3!==o)return;m.on=true;m.key='';owMissUpdate();const n=m.pieces.length;req3D();
+    msg(n?'Без линии: '+n+' '+plural(n,'кусок','куска','кусков')+' — ◀ ▶ показывают их по очереди':'Швов без линии нет: все куски длиннее '+owThrGet('missLen')+' мм покрыты линиями');};
+  if(m.clouds[k]){done();return;}
+  if(!m.dark&&OW.seam&&OW.seam.C){m.clouds.l=OW.seam.C;console.log('«Где нет линии»: облако швов (светлые) '+OW.seam.C.length/3+' точек — из кальки «Текстура»');done();return;}
+  later(()=>{if(OW.miss!==m||OW.o3!==o)return;const t0=performance.now();let px;try{px=owTexPx(im);}catch(e){console.warn('«Где нет линии»: пиксели текстуры не прочитать',e);msg('Текстуру не прочитать — «Где нет линии» недоступна');return;}
+    px={W:px.width,H:px.height,data:px.data};const C=owSeamCloud(OW.V,OW.T,OW.F,m.dark?owPxInvert(px):px,owMissThr(m.dark));m.clouds[k]=C;m.ms=Math.round(performance.now()-t0);
+    console.log('«Где нет линии»: облако швов ('+(m.dark?'тёмные':'светлые')+') '+C.length/3+' точек, '+m.ms+' мс');done();},'Ищу швы на текстуре…');}
+// куски заново, когда поменялись разметка, симметрия, пороги или выбор швов; пока штрих рисуется или точку тянут — прежние
+function owMissUpdate(){const m=OW.miss,C=m&&m.on&&m.o3===OW.o3&&m.clouds[m.dark?'d':'l'];
+  if(C&&!ST.mkCur&&!MK.drag){mkSync();const len=owThrGet('missLen'),gap=owThrGet('missGap'),key=[MK.key,MK.ver,ST.sym,len,gap,m.dark].join('|');
+    if(m.key!==key){const was=m.pieces[m.at],d=q=>Math.hypot(q.at[0]-was.at[0],q.at[1]-was.at[1],q.at[2]-was.at[2]);m.key=key;m.pieces=owMissPieces(C,owLineGrid(ST.mk,ST.sym),{len,gap});   // выбранный кусок — тот же, что был (ближайший к прежнему), а не тот же номер
+      m.at=was&&m.pieces.length?m.pieces.reduce((b,q,i)=>d(q)<d(m.pieces[b])?i:b,0):0;}}
+  owMissDraw();owMissUI();}
+// подсветка: точки кусков (через 1,5 мм) малиновым поверх разметки — как свободные концы (tlMat: подтянуты к камере, обратная сторона отсечена по нормали); у выбранного — крупнее и подпись «П k»
+function owMissDrop(){const m=OW.miss;if(!m||!m.g)return;if(typeof root!=='undefined'&&root)root.remove(m.g);m.g.children.forEach(c=>{if(c.geometry)c.geometry.dispose();if(c.element)c.element.remove();});m.g=null;m.gk='';}
+function owMissDraw(){const m=OW.miss;if(!ok||!m)return;const show=m.on&&ST.edit&&m.pieces.length>0,gk=m.key+'|'+m.at;if(!show){owMissDrop();return;}if(m.g&&m.gk===gk)return;owMissDrop();
+  const g=new THREE.Group(),pts=(list,size)=>{const Q=[],seen=new Set();list.forEach(q=>{for(let i=0;i<q.pts.length;i+=3){const x=q.pts[i],y=q.pts[i+1],z=q.pts[i+2],k=Math.round(x/1.5)+','+Math.round(y/1.5)+','+Math.round(z/1.5);if(seen.has(k))continue;seen.add(k);Q.push([x,y,z]);}});
+      const o=owDots(Q,OW_MISS_C,size,4);if(o){o.renderOrder=4;g.add(o);}};
+  const cur=m.pieces[m.at];pts(m.pieces.filter(q=>q!==cur),4);pts([cur],7);
+  const el=document.createElement('span');el.className='pno on missno';el.textContent='П'+cur.no;const lb=new THREE.CSS2DObject(el);lb.position.set(...cur.at);g.add(lb);
+  root.add(g);m.g=g;m.gk=gk;req3D();}
+// ◀ ▶: к соседнему куску по кругу, камера подлетает к нему (как к детали — focusPart)
+function owMissFly(d){const m=OW.miss;if(!m||!m.pieces.length)return;const n=m.pieces.length;m.at=((m.at+d)%n+n)%n;const q=m.pieces[m.at],h=owNear(OW.G,q.at,8);owMissDraw();owMissUI();
+  if(h&&typeof focusPart==='function')focusPart({c:q.at,n:h.n,L:Math.max(60,q.len)},OW.box);req3D();}
+// панель: кнопка (неактивна без текстуры), «Тёмные швы», счётчик «Без линии: N кусков, X м», «П k из N»
+function owMissUI(){const b=$('bMiss');if(!b)return;const can=owMissCan(),m=OW.miss,on=!!(m&&m.on&&m.o3===OW.o3),n=on?m.pieces.length:0;b.disabled=!can;
+  b.title=can?'':'«Где нет линии»: у модели нет текстуры';$('cSeamDark').checked=OW.on?owSeamDark(FIGURES[owMissId()],owMissId()):false;$('cSeamDark').disabled=!can;
+  $('missNote').textContent=!OW.on?'':!can?'«Где нет линии»: у модели нет текстуры':on?'Без линии: '+n+' '+plural(n,'кусок','куска','кусков')+', '+fmt(m.pieces.reduce((a,q)=>a+q.len,0)/1000,2)+' м':'';
+  $('missBar').hidden=!(on&&n);if(on&&n)$('missNo').textContent='П'+m.pieces[m.at].no+' из '+n;}
+// галочка «Тёмные швы»: своя у модели (ключ ow-seam-dark:<id>); счётчик открыт — облако других швов (по нажатию, один раз) и куски заново
+function owSeamDarkSet(on){if(!OW.on)return;store('ow-seam-dark:'+owMissId(),on?'1':'0');const m=OW.miss;if(m&&m.on&&m.o3===OW.o3)owMissRun();else owMissUI();}
 // точка под курсором: {p:[x,y,z], uv:[u,v]|null, n:[x,y,z], tri} или null (промах)
 function owPick(ev){if(!ok||!OW.on||!OW.G)return null;const r=renderer.domElement.getBoundingClientRect(),rc=new THREE.Raycaster();
   rc.setFromCamera(new THREE.Vector2((ev.clientX-r.left)/r.width*2-1,-(ev.clientY-r.top)/r.height*2+1),curCam());const O=rc.ray.origin,D=rc.ray.direction,h=owRay(OW.G,[O.x,O.y,O.z],[D.x,D.y,D.z]);if(!h)return null;
@@ -203,6 +245,9 @@ function owDrapeOf(s,mir){let e=OW_DR.get(s);if(!e||e.n!==s.pts.length||e.c!==!!
   if(!mir)return e.o||(e.o=owDrape(OW.G,[s]));if(e.m===undefined){const m=mkMirror(s);e.m=m?owDrape(OW.G,[m]):null;}return e.m;}
 function owCat(parts){parts=parts.filter(x=>x&&x.length);const n=parts.reduce((a,x)=>a+x.length,0),P=new Float32Array(n),N=new Float32Array(n);let o=0;parts.forEach(x=>{P.set(x,o);N.set(x.nrm,o);o+=x.length;});P.nrm=N;return P;}
 function owMkDrop(){const m=OW.mk3;if(!m)return;OW.mk3=null;if(typeof root!=='undefined'&&root)root.remove(m.g);m.g.children.forEach(c=>c.geometry.dispose());}
+// точки на поверхности модели (ближе r мм, подняты на TL_LIFT по нормали) — tlMat цвета c: подтянуты к камере, обратная сторона отсечена; на модели нет ни одной — null. Свободные концы и «Где нет линии» (#207)
+function owDots(pts,c,size,r){const P=[],N=[];pts.forEach(p=>{const h=owNear(OW.G,p,r);if(!h)return;P.push(...h.p.map((x,k)=>x+h.n[k]*TL_LIFT));N.push(...h.n);});if(!P.length)return null;
+  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(P,3));geo.setAttribute('nrm',new THREE.Float32BufferAttribute(N,3));return new THREE.Points(geo,owMat(c,size));}
 // разметка на сцену: свои штрихи, зеркальные (симметрия), свободные концы, точки текущей линии; пересборка — когда поменялась разметка или симметрия
 function owMk3D(){if(!ok||!OW.on||!OW.G)return;if(!ST.edit){owMkDrop();OW.free=[];return;}mkSync();const key=MK.key+'|'+MK.ver+'|'+ST.sym;if(OW.mk3&&OW.mk3.key===key)return;owMkDrop();
   const own=ST.mk.concat(ST.mkCur?[ST.mkCur]:[]),done=ST.sym?ST.mk.concat(ST.mk.map(mkMirror).filter(Boolean)):ST.mk,g=new THREE.Group();
@@ -210,8 +255,7 @@ function owMk3D(){if(!ok||!OW.on||!OW.G)return;if(!ST.edit){owMkDrop();OW.free=[
   OW.free=owOffDrawn(owFreeEnds(done),done,drawn);   // текущая (ещё не законченная) линия концов не даёт
   const add=o=>{o.renderOrder=3;g.add(o);},
     lines=(S,c,w)=>{if(S.length)add(rbMesh(S,rbTlMat(c,w)));},   // #181: лентой w px — подтяжка, отсечение по nrm и глубина как у кальки
-    dots=(pts,c,size)=>{const P=[],N=[];pts.forEach(p=>{const h=owNear(OW.G,p,8);if(!h)return;P.push(...h.p.map((x,k)=>x+h.n[k]*TL_LIFT));N.push(...h.n);});if(!P.length)return;
-      const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(P,3));geo.setAttribute('nrm',new THREE.Float32BufferAttribute(N,3));add(new THREE.Points(geo,owMat(c,size)));};
+    dots=(pts,c,size)=>{const o=owDots(pts,c,size,8);if(o)add(o);};
   lines(owCat(own.map(s=>owDrapeOf(s,false))),OW_PEN,MK_W);if(ST.sym)lines(owCat(own.map(s=>owDrapeOf(s,true))),OW_PEN_MIR,MK_W_MIR);
   dots(OW.free,OW_FREE,10);if(ST.mkCur)dots(ST.mkCur.pts,OW_PEN,6);
   root.add(g);OW.mk3={g,key};}

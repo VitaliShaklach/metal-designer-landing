@@ -234,6 +234,8 @@ function origReturn(){const box=meshBox(CUR.M3.V),k=camKeep(box);figShow(ST.orig
 $('cOrigTex').addEventListener('change',e=>{if(OW.on){owRender();return;}if(!ST.orig)return;ST.orig.tex=e.target.checked;origTex(ST.orig.tex);});
 $('sTone').addEventListener('input',e=>{if(OW.on)owToneSet(+e.target.value);});   // #188 «Тон гипса» — только в режиме обводки (у вида #146 строка скрыта, style.css)
 $('cSeamW').addEventListener('change',e=>{if(OW.on)owSeamWhite(e.target.checked);});   // #188 «Белые швы» — швы кальки «Текстура» (строка видна только в режиме, при готовой маске)
+$('bMiss').addEventListener('click',()=>{if(OW.on)owMissRun();});$('bMissPrev').addEventListener('click',()=>owMissFly(-1));$('bMissNext').addEventListener('click',()=>owMissFly(1));   // #207 «Где нет линии»: кнопка, ◀ ▶
+$('cSeamDark').addEventListener('change',e=>owSeamDarkSet(e.target.checked));document.addEventListener('ow-thr',()=>{if(OW.on){owMissUpdate();req3D();}});   // #207 «Тёмные швы»; поле «Пороги» поменялось — куски заново
 $('cModel').addEventListener('change',e=>{OW.modelOn=e.target.checked;owRender();});   // #184 «Модель» у плоской фото-кальки: снята — только фото, модель заслоняет глубиной (owFlatUse)
 // #201 «Сетка пола»: по умолчанию включена, выбор помнится в браузере (shepherd-grid) — один на все фигуры, и на коня
 {const c=$('cGrid');c.checked=store('shepherd-grid')!=='0';gridShow(c.checked);c.addEventListener('change',()=>{store('shepherd-grid',c.checked?'1':'0');gridShow(c.checked);});}
