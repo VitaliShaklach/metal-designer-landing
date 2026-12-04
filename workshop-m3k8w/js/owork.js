@@ -2,7 +2,7 @@
    Режим фигуры, а не вид: FIGURES.<id>.ow — ключ в ORIG (данные js/orig-<id>.js, общие с видом #146). Расчёт (compute), цифры, таблицы, «Углы» в режиме не работают —
    renderAll() зовёт только owRender(). Рабочая фигура до входа (CUR) остаётся в памяти нетронутой и снова считается, когда выбрали другую фигуру (setBase → owLeave).
    Точка под курсором — owPick: луч по сетке клеток (owGrid/owRay в ow-core.js), а не перебор 158 тыс. треугольников. */
-const OW={on:false,id:'',src:'',fig:'',name:'',V:null,T:null,F:null,img:null,photos:[],calka:'',calkaOn:true,modelOn:true,seam:null,seamMs:0,mesh:null,G:null,box:null,o3:null,mk3:null,free:[],snap:null,snapK:'',tone:1,seamW:false,miss:null,crease:null,creaseOn:false,creaseFree:false,snapC:null};   // mk3 — разметка на сцене, free — свободные концы, snap — отрезки магнита (#176); calka/calkaOn/seam — калька и облако швов (#177); modelOn — галочка «Модель» у плоской кальки (#184); crease — изломы модели, creaseOn / creaseFree — галочки «Изломы» и «Только без линии», snapC — цель кальки, с которой склеен магнит пера (#193)
+const OW={on:false,id:'',src:'',fig:'',name:'',V:null,T:null,F:null,img:null,photos:[],calka:'',calkaOn:true,modelOn:true,seam:null,seamMs:0,mesh:null,G:null,box:null,o3:null,mk3:null,free:[],snap:null,snapK:'',tone:1,seamW:false,miss:null,near:null,crease:null,creaseOn:false,creaseFree:false,snapC:null};   // mk3 — разметка на сцене, free — свободные концы, snap — отрезки магнита (#176); calka/calkaOn/seam — калька и облако швов (#177); modelOn — галочка «Модель» у плоской кальки (#184); crease — изломы модели, creaseOn / creaseFree — галочки «Изломы» и «Только без линии», snapC — цель кальки, с которой склеен магнит пера (#193)
 // гипс — светлый тёплый серо-бежевый (спека #175, «Цвета»); с #188 материалы режима берут цвет по «Тону гипса» — owTone(OW.tone).color (шаг 1 — #a29b90, чуть темнее этого)
 const OW_PLASTER=0xb8b0a4;
 /* #177 калька «Текстура»: светлота текселя L = max(r,g,b); L ≤ 0,65 — гипс, L ≥ 0,80 — шов (тёмно-коричневый, почти чёрный), между — плавно. Облако швов для магнита (owSeamCloud) — по тому же верхнему порогу:
@@ -46,7 +46,7 @@ function owThrUI(){const box=$('thrBox');if(!box)return;Object.keys(OW_THR).forE
     i.value=owThrGet(k);});}
 function owLeave(){if(!OW.on)return;owDrop3D();if(typeof VIEW!=='undefined'&&VIEW.ortho)viewOrtho(false);if(typeof lightRig==='function')lightRig(false);Object.assign(OW,{on:false,fig:'',V:null,T:null,F:null,img:null,G:null,box:null,photos:[],free:[],snap:null,snapK:'',snapC:null,calka:'',seam:null});
   document.body.classList.remove('owview');$('origBox').hidden=true;$('modelRow').hidden=true;$('seamWRow').hidden=true;$('cOrigTex').checked=true;$('cOrigTex').disabled=false;$('bSave').disabled=false;}   // «Текстура» — как была у вида #146 (по умолчанию включена)
-function owDrop3D(){owMkDrop();owMissDrop();OW.miss=null;owMissUI();owCreaseDrop();OW.crease=null;const o=OW.o3;if(!o)return;OW.o3=OW.mesh=null;if(typeof root!=='undefined'&&root){root.remove(o.mesh);root.remove(o.flat.g);}owFlatDrop(o.flat);o.flat.mg.dispose();o.flat.mh.dispose();o.geo.dispose();o.plaster.dispose();o.depth.dispose();o.basic.dispose();o.seam.dispose();if(o.mask)o.mask.dispose();if(o.tex)o.tex.dispose();o.photo.dispose();Object.values(o.ptex).forEach(t=>{t.dispose();if(t.mask)t.mask.dispose();});}   // #178: фото-калька и загруженные фото (#185: и маски швов); #184: плоская калька (плоскости и их материалы) и материал «только глубина»
+function owDrop3D(){owMkDrop();owMissDrop();OW.miss=null;owMissUI();owNearDrop();OW.near=null;owNearUI();owCreaseDrop();OW.crease=null;const o=OW.o3;if(!o)return;OW.o3=OW.mesh=null;if(typeof root!=='undefined'&&root){root.remove(o.mesh);root.remove(o.flat.g);}owFlatDrop(o.flat);o.flat.mg.dispose();o.flat.mh.dispose();o.geo.dispose();o.plaster.dispose();o.depth.dispose();o.basic.dispose();o.seam.dispose();if(o.mask)o.mask.dispose();if(o.tex)o.tex.dispose();o.photo.dispose();Object.values(o.ptex).forEach(t=>{t.dispose();if(t.mask)t.mask.dispose();});}   // #178: фото-калька и загруженные фото (#185: и маски швов); #184: плоская калька (плоскости и их материалы) и материал «только глубина»
 // сетка на сцену: гипс с освещением; галочка «Текстура» — картинка Meshy как есть (как у вида #146)
 function owBuild(src){if(!ok)return;while(root.children.length){const c=root.children.pop();c.geometry&&c.geometry.dispose();if(c.element)c.element.remove();}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(OW.V,3));if(OW.T)g.setAttribute('uv',new THREE.BufferAttribute(OW.T,2));
@@ -183,7 +183,7 @@ function owCalkaUI(){const o=OW.o3,ts=$('traceSel'),L=(o&&o.mask?[['tex','Тек
 // перерисовка в режиме: только сцена и то, что видно на панели; без расчёта
 function owRender(){if(!OW.on)return;const o=OW.o3,ph=owPhoto();if(o&&ph&&ST.edit&&OW.calkaOn)owPhotoGet(o,ph);   // #178: фото грузится, когда его калька выбрана и видна
   const fl=!!(o&&ph&&!($('cOrigTex').checked&&o.tex)&&owPhotoOn()&&typeof VIEW!=='undefined'&&owFlatShow(ph.key,VIEW.key,VIEW.ortho));   // #184: плоская калька — в ортовиде своего ракурса, иначе проекция
-  if(o){OW.mesh.material=$('cOrigTex').checked&&o.tex?o.basic:fl?owFlatUse(o,ph):owSeamOn()?o.seam:owPhotoOn()?owPhotoUse(o,ph):o.plaster;o.flat.g.visible=fl;}$('modelRow').hidden=!fl;$('cModel').checked=OW.modelOn;owMk3D();owMissUpdate();owCreaseShow();req3D();
+  if(o){OW.mesh.material=$('cOrigTex').checked&&o.tex?o.basic:fl?owFlatUse(o,ph):owSeamOn()?o.seam:owPhotoOn()?owPhotoUse(o,ph):o.plaster;o.flat.g.visible=fl;}$('modelRow').hidden=!fl;$('cModel').checked=OW.modelOn;owMk3D();owMissUpdate();owNearUpdate();owCreaseShow();req3D();
   $('ttl').textContent=ST.name||OW.name;$('edBox').hidden=!ST.edit;owCalkaUI();mkUI();
   $('hint').textContent=ST.tool?mkHint(ST.tool):'Оригинал для обводки: левая кнопка — крутить, колесо — масштаб, правая — сдвиг · галочка «Текстура» — швы Meshy или гипс';
   if(ok)renderer.domElement.setAttribute('aria-label',`3D-модель «${ST.name||OW.name}»: оригинал для обводки, ${Math.round(OW.box.size[0])} × ${Math.round(OW.box.size[1])} × ${Math.round(OW.box.size[2])} мм (Ш × В × Г)`);}
@@ -227,6 +227,43 @@ function owMissUI(){const b=$('bMiss');if(!b)return;const can=owMissCan(),m=OW.m
   $('missBar').hidden=!(on&&n);if(on&&n)$('missNo').textContent='П'+m.pieces[m.at].no+' из '+n;}
 // галочка «Тёмные швы»: своя у модели (ключ ow-seam-dark:<id>); счётчик открыт — облако других швов (по нажатию, один раз) и куски заново
 function owSeamDarkSet(on){if(!OW.on)return;store('ow-seam-dark:'+owMissId(),on?'1':'0');const m=OW.miss;if(m&&m.on&&m.o3===OW.o3)owMissRun();else owMissUI();}
+/* ---------- #204 «Близкие места» (план docs/superpowers/plans/2026-12-03-ws-near-spots.md): где линии почти сходятся — по одному месту, правка только по нажатию ----------
+   Места — owNearSpots (ow-near.js) по своей разметке и порогам «Пороги»; OW.near = {spots, k — текущее, key, on — панель открыта, save — строка после «Сохранить», g, gk}.
+   Пересчёт — когда поменялись разметка, симметрия или пороги (owNearUpdate из owRender и по событию ow-thr); текущее место — то же (вид, точка, расстояние), его не стало — следующее по списку, камера к нему.
+   «Свести» / «Удалить крошку» — owFixSpot (при «Симметрии» и зеркальное место) через mkReplace: один шаг отмены, Ctrl+Z. Сама кнопка разметку не меняет */
+const OW_NEAR_C=0xff8a00;
+const owNearO=()=>({end:owThrGet('nearEnd'),crumb:owThrGet('crumb'),step:owThrGet('step')});
+const owNearSame=(a,b)=>!!a&&!!b&&a.kind===b.kind&&mkDist(a.at,b.at)<=OW_NEAR_EPS&&Math.abs(a.d-b.d)<=OW_NEAR_EPS;
+function owNearText(s){const d=fmt(s.d,1)+' мм';return s.kind==='crumb'?'крошка '+d:s.kind==='step'?'ступенька: конец в '+d+' от чужой линии':'концы в '+d+' друг от друга';}
+function owNearUpdate(){if(!OW.on)return;let n=OW.near;if(!n)n=OW.near={spots:[],k:0,key:'',on:false,save:false,g:null,gk:''};
+  if(ST.edit&&!ST.mkCur&&!MK.drag){mkSync();const o=owNearO(),key=[MK.key,MK.ver,ST.sym,o.end,o.crumb,o.step].join('|');
+    if(n.key!==key){const was=n.spots[n.k],first=!n.key;n.key=key;n.spots=owNearSpots(ST.mk,o);const at=n.spots.findIndex(s=>owNearSame(s,was));
+      n.k=at>=0?at:Math.min(n.k,Math.max(0,n.spots.length-1));if(n.on&&!first&&at<0)owNearFly();}}
+  owNearDraw();owNearUI();}
+function owNearDrop(){const n=OW.near;if(!n||!n.g)return;if(typeof root!=='undefined'&&root)root.remove(n.g);n.g.children.forEach(c=>{if(c.geometry)c.geometry.dispose();if(c.element)c.element.remove();});n.g=null;n.gk='';}
+// текущее место: кружок (CSS, поверх модели) с номером, куда встанет конец — оранжевая точка
+function owNearDraw(){const n=OW.near;if(!ok||!n)return;const cur=n.on&&ST.edit?n.spots[n.k]:null;if(!cur){owNearDrop();return;}const gk=n.key+'|'+n.k;if(n.g&&n.gk===gk)return;owNearDrop();
+  const g=new THREE.Group();if(cur.to){const t=owDots([cur.to],OW_NEAR_C,8,8);if(t){t.renderOrder=5;g.add(t);}}
+  const el=document.createElement('span');el.className='nearring';el.textContent=String(n.k+1);const lb=new THREE.CSS2DObject(el);lb.position.set(...cur.at);g.add(lb);
+  root.add(g);n.g=g;n.gk=gk;req3D();}
+function owNearFly(){const n=OW.near,q=n&&n.spots[n.k];if(!q||!OW.G)return;const h=owNear(OW.G,q.at,8);if(h&&typeof focusPart==='function')focusPart({c:q.at,n:h.n,L:60},OW.box);req3D();}
+// открыть место k (кнопка, строка после «Сохранить»); мест нет — сказать
+function owNearOpen(k){if(!OW.on)return;owNearUpdate();const n=OW.near;n.save=false;
+  if(!n.spots.length){n.on=false;owNearDraw();owNearUI();msg('Близких мест нет');return;}n.on=true;n.k=Math.max(0,Math.min(k,n.spots.length-1));owNearDraw();owNearUI();owNearFly();}
+function owNearToggle(){const n=OW.near;if(n&&n.on){n.on=false;owNearDraw();owNearUI();return;}owNearOpen(n?n.k:0);}
+function owNearSkip(){const n=OW.near;if(!n||!n.on||!n.spots.length)return;n.k=(n.k+1)%n.spots.length;owNearDraw();owNearUI();owNearFly();}
+// «Свести» (del = false) или «Удалить крошку» (del = true) — текущее место; разметка поменялась и места на панели уже нет — не правим, панель показывает новое
+function owNearFix(del){const n=OW.near;if(!n||!n.on)return;const was=n.spots[n.k];owNearUpdate();const cur=n.spots[n.k];if(!cur)return;if(!owNearSame(cur,was)){msg('Разметка поменялась — на панели уже другое место, посмотрите и нажмите ещё раз');return;}if((cur.kind==='crumb')!==del)return;
+  const mk0=ST.mk,r=owFixSpot(mk0,cur,ST.sym,owNearO());if(!mkDo(mkReplace,r.mk))return;renderAll();
+  const mir=r.mirrored?' — и зеркальное место':!ST.sym?'':(cur.kind==='crumb'?[cur.i]:cur.mv.map(m=>m[0])).some(i=>mkMirror(mk0[i]))?' — зеркальная копия по «Симметрии» поправилась сама':' — зеркального места нет (место на оси)';
+  msg((del?'Крошка удалена':'Сведено')+mir+'. Ctrl+Z — отменить');}
+// после «Сохранить»: строка «Близких мест: N — посмотреть» (сохранение не ждёт и не блокируется)
+function owNearSaved(){if(!OW.on)return;owNearUpdate();const n=OW.near;if(n){n.save=true;owNearUI();}}
+// панель: «Близкие места (N)», место «k из N: что и сколько мм», кнопки по виду места, строка после «Сохранить»
+function owNearUI(){const b=$('bNear');if(!b)return;const n=OW.near,live=!!(n&&n.key),N=live?n.spots.length:0,cur=n&&n.on&&ST.edit?n.spots[n.k]:null;
+  $('nearLbl').textContent='Близкие места'+(live?' ('+N+')':'');b.setAttribute('aria-pressed',String(!!(n&&n.on)));$('nearBox').hidden=!cur;
+  if(cur){$('nearInfo').textContent='Место '+(n.k+1)+' из '+N+': '+owNearText(cur);$('bNearFix').hidden=cur.kind==='crumb';$('bNearDel').hidden=cur.kind!=='crumb';}
+  $('nearNote').textContent=n&&n.on&&live&&!N?'Близких мест нет':'';const s=$('nearSave'),sv=!!(OW.on&&ST.edit&&n&&n.save&&N>0);s.hidden=!sv;if(sv)s.textContent='Близких мест: '+N+' — посмотреть';}
 /* ---------- #193 «Изломы» (план docs/superpowers/plans/2026-12-03-ws-creases.md): рёбра модели, где соседние треугольники стоят под углом от «Угол от» — голубой лентой поверх любой кальки ----------
    Галочка «Изломы» (по умолчанию выключена) и «Только без линии» — на время открытой страницы. Углы рёбер (owCreaseEdges, ow-crease.js) — один раз на модель, при первом включении:
    OW.crease = {o3, E, ms, seg, key, g, gk}. Поля «Пороги», галочка «Только без линии», правка разметки — только отбор (owCreaseSeg / owCreaseFree) и лента. Смена модели (owDrop3D) — всё прошлое уходит */

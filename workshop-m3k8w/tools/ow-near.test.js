@@ -95,3 +95,9 @@ test('место на оси (x = 0) правится один раз: зерк�
 test('вход не меняется',()=>{
   const mk=[L([0,0,0],[100,0,0]),L([102,1,0],[102,30,0]),L([200,0,0],[202,0,0])],was=JSON.stringify(mk);
   fix(mk,first(mk,'end'));fix(mk,first(mk,'crumb'));c.MK=mk;c.SP=first(mk,'end');run('owFixSpot(MK,SP,true,{end:6,crumb:5,step:6})');assert.strictEqual(JSON.stringify(mk),was);});
+
+test('длинные диагонали «Линии» (400 мм по трём осям) не тормозят: 50 штук ≤ 300 мс, ступенька к середине находится',()=>{const M={};
+  new Function('M',['tlines','markup','ow-near'].map(f=>fs.readFileSync(__dirname+'/../js/'+f+'.js','utf8')).join('\n')+';M.s=owNearSpots;')(M);
+  const mk=Array.from({length:50},(_,i)=>L([i*30,0,0],[i*30+400,400,400]));mk.push(L([203,200,200],[203,260,200]));
+  const t0=Date.now(),S=M.s(mk,{end:6,crumb:5,step:6}),dt=Date.now()-t0;assert.ok(dt<=300,dt+' мс');
+  assert.ok(S.some(s=>s.kind==='step'&&s.i===50&&s.ei===0),'ступенька у (203, 200, 200)');});

@@ -235,7 +235,8 @@ $('cOrigTex').addEventListener('change',e=>{if(OW.on){owRender();return;}if(!ST.
 $('sTone').addEventListener('input',e=>{if(OW.on)owToneSet(+e.target.value);});   // #188 «Тон гипса» — только в режиме обводки (у вида #146 строка скрыта, style.css)
 $('cSeamW').addEventListener('change',e=>{if(OW.on)owSeamWhite(e.target.checked);});   // #188 «Белые швы» — швы кальки «Текстура» (строка видна только в режиме, при готовой маске)
 $('bMiss').addEventListener('click',()=>{if(OW.on)owMissRun();});$('bMissPrev').addEventListener('click',()=>owMissFly(-1));$('bMissNext').addEventListener('click',()=>owMissFly(1));   // #207 «Где нет линии»: кнопка, ◀ ▶
-$('cSeamDark').addEventListener('change',e=>owSeamDarkSet(e.target.checked));document.addEventListener('ow-thr',()=>{if(OW.on){owMissUpdate();owCreaseShow();req3D();}});   // #207 «Тёмные швы»; поле «Пороги» поменялось — куски заново (#193 — и изломы)
+$('bNear').addEventListener('click',()=>owNearToggle());$('bNearSkip').addEventListener('click',owNearSkip);$('bNearFix').addEventListener('click',()=>owNearFix(false));$('bNearDel').addEventListener('click',()=>owNearFix(true));$('nearSave').addEventListener('click',()=>owNearOpen(0));   // #204 «Близкие места»: кнопка, «Свести», «Удалить крошку», «Пропустить», строка после «Сохранить»
+$('cSeamDark').addEventListener('change',e=>owSeamDarkSet(e.target.checked));document.addEventListener('ow-thr',()=>{if(OW.on){owMissUpdate();owNearUpdate();owCreaseShow();req3D();}});   // #207 «Тёмные швы»; поле «Пороги» поменялось — куски заново (#193 — и изломы)
 $('cCrease').addEventListener('change',e=>{OW.creaseOn=e.target.checked;owRender();});$('cCreaseFree').addEventListener('change',e=>{OW.creaseFree=e.target.checked;owRender();});   // #193 «Изломы» и «Только без линии»
 $('cModel').addEventListener('change',e=>{OW.modelOn=e.target.checked;owRender();});   // #184 «Модель» у плоской фото-кальки: снята — только фото, модель заслоняет глубиной (owFlatUse)
 // #201 «Сетка пола»: по умолчанию включена, выбор помнится в браузере (shepherd-grid) — один на все фигуры, и на коня
@@ -287,7 +288,7 @@ $('figSel').addEventListener('change',e=>{const v=e.target.value;if(!v)return;FI
 $('modelSel').addEventListener('change',e=>{const dog=store('shepherd-dog'),id=e.target.value==='horse'?'horse_orig':FIGURES[dog]&&figModel(dog)==='shepherd'?dog:'shepherd7_orig';figShow(id);loadFigure(id);});
 $('bOpen').addEventListener('click',()=>$('fileIn').click());
 $('fileIn').addEventListener('change',e=>{if(e.target.files.length)openFile(e.target.files);e.target.value='';});   // #179: несколько файлов — модель и картинка текстуры
-$('bSave').addEventListener('click',save);
+$('bSave').addEventListener('click',save);$('bSave').addEventListener('click',()=>owNearSaved());   // #204: после «Сохранить» — «Близких мест: N — посмотреть»; сохранение идёт само, строка его не ждёт
 $('mName').addEventListener('input',e=>{ST.name=e.target.value;$('ttl').textContent=ST.name||'Фигура';label3D();});
 ['H','W','D'].forEach(k=>$('d'+k).addEventListener('change',e=>{const v=Math.max(50,+e.target.value||0);
   if(ST.prop){const r=v/ST.dims[k];['H','W','D'].forEach(q=>ST.dims[q]=Math.round(ST.dims[q]*r));}ST.dims[k]=v;if(isPoly()){pushUndo();setPolyDims();}recalc(true);}));
