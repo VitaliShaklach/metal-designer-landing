@@ -74,11 +74,11 @@ test('markup-index.js даёт index.json, совпадающий с катал�
   assert.deepStrictEqual(JSON.parse(fs.readFileSync(path.join(d,'index.json'),'utf8')),L);assert.ok(L.every(e=>fs.existsSync(path.join(d,e.file))&&Number.isInteger(e.at)));
   fs.writeFileSync(path.join(d,'index.json'),JSON.stringify(L.map(e=>({...e,at:5}))));assert.ok(buildIndex(d).every(e=>e.at===5),'прежний at сохраняется');});
 
-test('настоящие каталоги markup/: index.json совпадает с файлами, .1–.21 коня и .14 овчарки на месте, plates.json ссылается на существующие файлы',()=>{
+test('настоящие каталоги markup/: index.json совпадает с файлами, .1–.22 коня и .14 овчарки на месте, plates.json ссылается на существующие файлы',()=>{
   const {buildIndex}=require('./markup-index.js'),R=__dirname+'/../markup/';
   for(const d of ['horse','shepherd']){assert.deepStrictEqual(JSON.parse(fs.readFileSync(R+d+'/index.json','utf8')),buildIndex(R+d),d);
     Object.values(JSON.parse(fs.readFileSync(R+d+'/plates.json','utf8'))).forEach(n=>assert.ok(fs.existsSync(R+d+'/'+n+'.json'),d+': '+n));}
-  assert.strictEqual(buildIndex(R+'horse').length,21);assert.deepStrictEqual(buildIndex(R+'shepherd').map(e=>e.n),[14]);});
+  assert.strictEqual(buildIndex(R+'horse').length,22);assert.deepStrictEqual(buildIndex(R+'shepherd').map(e=>e.n),[14]);});
 
 test('markup-source.js: запись в plates.json нужной папки, остальные записи целы',()=>{
   const {setSource}=require('./markup-source.js'),d=fs.mkdtempSync(path.join(os.tmpdir(),'mksrc-'));
