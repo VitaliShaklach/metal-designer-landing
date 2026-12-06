@@ -252,7 +252,7 @@ const figNow=()=>ST.orig?ST.orig.id:ST.ver?'ver:'+ST.verBase+':'+ST.ver:OW.on?(O
 // последняя выбранная овчарка — к ней возвращает «Овчарка»
 const figDog=id=>{if(FIGURES[id]&&figModel(id)==='shepherd')store('shepherd-dog',id);};
 /* ---------- версии фигуры (#148, #213): файлы markup/<dir>/ читаются при старте в память (markup-store.js); «Сохранить» отправляет новый файл серверу, а без сервера — скачивает .json ---------- */
-const verName=(b,n)=>((FIGURES[b]||{}).name||b)+'.'+n;
+const verName=(b,n)=>((FIGURES[b]||{}).name||b)+'.'+n+markupNote(b,n);
 function verOptions(){const sel=$('figSel');sel.querySelectorAll('option[data-ver]').forEach(o=>o.remove());
   Object.keys(FIGURES).forEach(b=>{let at=[...sel.options].find(o=>o.value===b);if(!at)return;verList(MSTO,b).forEach(v=>{const o=document.createElement('option');o.value='ver:'+b+':'+v.n;o.dataset.ver=v.key;o.textContent=markupLabel(b,v.n);at.after(o);at=o;});});}
 async function save(){if(ST.mkCur)mkFinish();const j=figJSON(),b=ST.verBase;MSTO.pending=null;const r=b?verPut(MSTO,b,j):null;let p=null;

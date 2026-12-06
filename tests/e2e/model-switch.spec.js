@@ -22,7 +22,7 @@ const dogReady = (page, id) => page.waitForFunction(id => typeof CUR !== 'undefi
 const dog7Ready = page => page.waitForFunction(() => typeof OW !== 'undefined' && OW.on && OW.id === 'shepherd7_orig' && OW.o3 && $('loading').hidden, null, {timeout: 120000});
 const DOG = '/workshop-m3k8w/#f=shepherd7_orig';
 // #213: версии — файлы markup/horse (.1–.21); круги плит подписаны по markup/horse/plates.json (у 5 и 6 записи нет — подписи нет)
-const MARKS = Array.from({length: 22}, (_, i) => 'Разметка ' + (i + 1));
+const MARKS = Array.from({length: 22}, (_, i) => 'Разметка ' + (i + 1) + (i === 21 ? ' (из плит 9)' : ''));   // #217: у .22 пометка из файла
 const PLATES = ['Плиты 1. Из разметки (10)', 'Плиты 2. Из разметки (10)', 'Плиты 3. Из разметки 15', 'Плиты 4. Из разметки 15', 'Плиты 5', 'Плиты 6', 'Плиты 7. Из разметки 18', 'Плиты 8. Из разметки 21', 'Плиты 9. Из разметки 21'];
 const MARK21 = JSON.parse(fs.readFileSync(path.join(__dirname, '../../workshop-m3k8w/markup/horse/Конь на стену.21.json'), 'utf8')).mk;
 const MARK15 = JSON.parse(fs.readFileSync(path.join(__dirname, '../../workshop-m3k8w/markup/horse/Конь на стену.15.json'), 'utf8')).mk;
