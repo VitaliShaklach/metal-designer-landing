@@ -40,10 +40,14 @@ function owOpen(src,kind){origLeave();owDrop3D();
   if(typeof lightRig==='function')lightRig(true);owToneSet(+store('ow-tone')||1);owSeamWhite(store('ow-seam-white')==='1');   // #188 свет от камеры, «Тон гипса» и «Белые швы» (из браузера) — до сборки: материалы сразу в тоне и с цветом швов
   owBuild(src);owThrUI();fitBox(OW.box,true);renderAll();msg('Оригинал для обводки: '+fmt(OW.F.length/3)+' '+plural(OW.F.length/3,'треугольник','треугольника','треугольников')+', расчёта нет');}
 /* #207 «Пороги»: поля строятся из OW_THR (ow-thr.js) один раз, при входе — значения из браузера. Ввели — owThrSet приводит к пределам, в поле — приведённое, событие ow-thr на document (по нему пересчитываются кнопки) */
+const OW_THR_GRP={missLen:'miss',missGap:'miss',creaseAng:'crease',creaseLen:'crease',nearEnd:'near',crumb:'near',step:'near'};   // #218 поле порога — в секции своей кнопки (thrf-<секция>)
 function owThrUI(){const box=$('thrBox');if(!box)return;Object.keys(OW_THR).forEach(k=>{let i=$('thr-'+k);const t=OW_THR[k];
-    if(!i){const l=document.createElement('label');l.append(t.label+', '+t.unit);i=document.createElement('input');Object.assign(i,{type:'number',className:'inp',id:'thr-'+k,min:t.min,max:t.max,step:'any'});l.appendChild(i);box.appendChild(l);
+    if(!i){const l=document.createElement('label');l.append(t.label+', '+t.unit);i=document.createElement('input');Object.assign(i,{type:'number',className:'inp',id:'thr-'+k,min:t.min,max:t.max,step:'any'});l.appendChild(i);($('thrf-'+OW_THR_GRP[k])||box).appendChild(l);
       i.addEventListener('change',()=>{i.value=owThrSet(k,i.value);document.dispatchEvent(new CustomEvent('ow-thr',{detail:k}));});}
     i.value=owThrGet(k);});}
+/* #218 отметка у закрытой секции-выпадашки разметки: «· включены», «· 32 куска», «· 795» (у открытой CSS прячет) */
+function owFnBadge(){const t=(id,v)=>{const e=$(id);if(e)e.textContent=v?'· '+v:'';},m=OW.miss,n=OW.near;t('fnb-crease',OW.creaseOn?'включены':'');
+  t('fnb-miss',m&&m.on&&m.o3===OW.o3?fmt(m.pieces.length)+' '+plural(m.pieces.length,'кусок','куска','кусков'):'');t('fnb-near',n&&n.key?String(n.spots.length):'');}
 function owLeave(){if(!OW.on)return;owDrop3D();if(typeof VIEW!=='undefined'&&VIEW.ortho)viewOrtho(false);if(typeof lightRig==='function')lightRig(false);Object.assign(OW,{on:false,fig:'',V:null,T:null,F:null,img:null,G:null,box:null,photos:[],free:[],snap:null,snapK:'',snapC:null,calka:'',seam:null});
   document.body.classList.remove('owview');$('origBox').hidden=true;$('modelRow').hidden=true;$('seamWRow').hidden=true;$('cOrigTex').checked=true;$('cOrigTex').disabled=false;$('bSave').disabled=false;}   // «Текстура» — как была у вида #146 (по умолчанию включена)
 function owDrop3D(){owMkDrop();owMissDrop();OW.miss=null;owMissUI();owNearDrop();OW.near=null;owNearUI();owCreaseDrop();OW.crease=null;const o=OW.o3;if(!o)return;OW.o3=OW.mesh=null;if(typeof root!=='undefined'&&root){root.remove(o.mesh);root.remove(o.flat.g);}owFlatDrop(o.flat);o.flat.mg.dispose();o.flat.mh.dispose();o.geo.dispose();o.plaster.dispose();o.depth.dispose();o.basic.dispose();o.seam.dispose();if(o.mask)o.mask.dispose();if(o.tex)o.tex.dispose();o.photo.dispose();Object.values(o.ptex).forEach(t=>{t.dispose();if(t.mask)t.mask.dispose();});}   // #178: фото-калька и загруженные фото (#185: и маски швов); #184: плоская калька (плоскости и их материалы) и материал «только глубина»
@@ -221,7 +225,7 @@ function owMissDraw(){const m=OW.miss;if(!ok||!m)return;const show=m.on&&ST.edit
 function owMissFly(d){const m=OW.miss;if(!m||!m.pieces.length)return;const n=m.pieces.length;m.at=((m.at+d)%n+n)%n;const q=m.pieces[m.at],h=owNear(OW.G,q.at,8);owMissDraw();owMissUI();
   if(h&&typeof focusPart==='function')focusPart({c:q.at,n:h.n,L:Math.max(60,q.len)},OW.box);req3D();}
 // панель: кнопка (неактивна без текстуры), «Тёмные швы», счётчик «Без линии: N кусков, X м», «П k из N»
-function owMissUI(){const b=$('bMiss');if(!b)return;const can=owMissCan(),m=OW.miss,on=!!(m&&m.on&&m.o3===OW.o3),n=on?m.pieces.length:0;b.disabled=!can;
+function owMissUI(){const b=$('bMiss');if(!b)return;owFnBadge();const can=owMissCan(),m=OW.miss,on=!!(m&&m.on&&m.o3===OW.o3),n=on?m.pieces.length:0;b.disabled=!can;
   b.title=can?'':'«Где нет линии»: у модели нет текстуры';$('cSeamDark').checked=OW.on?owSeamDark(FIGURES[owMissId()],owMissId()):false;$('cSeamDark').disabled=!can;
   $('missNote').textContent=!OW.on?'':!can?'«Где нет линии»: у модели нет текстуры':on?'Без линии: '+n+' '+plural(n,'кусок','куска','кусков')+', '+fmt(m.pieces.reduce((a,q)=>a+q.len,0)/1000,2)+' м':'';
   $('missBar').hidden=!(on&&n);if(on&&n)$('missNo').textContent='П'+m.pieces[m.at].no+' из '+n;}
@@ -260,7 +264,7 @@ function owNearFix(del){const n=OW.near;if(!n||!n.on)return;const was=n.spots[n.
 // после «Сохранить»: строка «Близких мест: N — посмотреть» (сохранение не ждёт и не блокируется)
 function owNearSaved(){if(!OW.on)return;owNearUpdate();const n=OW.near;if(n){n.save=true;owNearUI();}}
 // панель: «Близкие места (N)», место «k из N: что и сколько мм», кнопки по виду места, строка после «Сохранить»
-function owNearUI(){const b=$('bNear');if(!b)return;const n=OW.near,live=!!(n&&n.key),N=live?n.spots.length:0,cur=n&&n.on&&ST.edit?n.spots[n.k]:null;
+function owNearUI(){const b=$('bNear');if(!b)return;owFnBadge();const n=OW.near,live=!!(n&&n.key),N=live?n.spots.length:0,cur=n&&n.on&&ST.edit?n.spots[n.k]:null;
   $('nearLbl').textContent='Близкие места'+(live?' ('+N+')':'');b.setAttribute('aria-pressed',String(!!(n&&n.on)));$('nearBox').hidden=!cur;
   if(cur){$('nearInfo').textContent='Место '+(n.k+1)+' из '+N+': '+owNearText(cur);$('bNearFix').hidden=cur.kind==='crumb';$('bNearDel').hidden=cur.kind!=='crumb';}
   $('nearNote').textContent=n&&n.on&&live&&!N?'Близких мест нет':'';const s=$('nearSave'),sv=!!(OW.on&&ST.edit&&n&&n.save&&N>0);s.hidden=!sv;if(sv)s.textContent='Близких мест: '+N+' — посмотреть';}
@@ -286,7 +290,7 @@ function owCreaseDrop(){const c=OW.crease;if(!c||!c.g)return;if(typeof root!=='u
 function owCalkaSeg(){const s=owSeamOn()&&OW.seam?OW.seam.seg:null,c=OW.crease,k=owCreaseVis()&&c&&c.g&&c.seg&&c.seg.length?c.seg:null;if(!k)return s;if(!s)return k;
   if(!c.join||c.join.s!==s||c.join.k!==k)c.join={s,k,out:owSnapJoin(s,k)};return c.join.out;}
 // панель: галочка; поля «Угол от», «Обрывки короче» (в «Пороги») и «Только без линии» — только при включённой
-function owCreaseUI(){const b=$('cCrease');if(!b)return;b.checked=OW.creaseOn;$('creaseBox').hidden=!OW.creaseOn;$('cCreaseFree').checked=OW.creaseFree;
+function owCreaseUI(){const b=$('cCrease');if(!b)return;owFnBadge();b.checked=OW.creaseOn;$('creaseBox').hidden=!OW.creaseOn;$('cCreaseFree').checked=OW.creaseFree;
   ['creaseAng','creaseLen'].forEach(k=>{const i=$('thr-'+k);if(i)i.closest('label').style.display=OW.creaseOn?'':'none';});
   const c=OW.crease;$('creaseNote').textContent=OW.creaseOn&&c&&c.seg&&!c.busy?'Изломов: '+fmt(c.seg.length/6)+' '+plural(c.seg.length/6,'отрезок','отрезка','отрезков'):'';}
 // точка под курсором: {p:[x,y,z], uv:[u,v]|null, n:[x,y,z], tri} или null (промах)

@@ -640,7 +640,7 @@ $('cPoints').checked=ST.points;
 $('cPoints').addEventListener('change',e=>{ST.points=e.target.checked;store('shepherd-points',ST.points?'1':'0');mkButtons();if(!ST.points)mkHoverSet(null);});
 // шпаргалка клавиш: список — по клику, он же подсказкой при наведении
 $('keysBox').innerHTML=MK_KEYS.map(k=>`<li>${esc(k.t)}</li>`).join('');$('bKeys').title=MK_KEYS.map(k=>k.t).join('\n');
-$('bKeys').addEventListener('click',()=>{const o=$('keysBox').hidden;$('keysBox').hidden=!o;$('bKeys').setAttribute('aria-expanded',String(o));});
+$('bKeys').addEventListener('click',e=>{e.preventDefault();const o=$('keysBox').hidden;$('keysBox').hidden=!o;$('bKeys').setAttribute('aria-expanded',String(o));});
 $('mkTools').addEventListener('click',e=>{const b=e.target.closest('button[data-tool]');if(!b)return;const t=b.dataset.tool;b.blur();mkFinish();ST.seam=null;ST.tool=ST.tool===t?'':t;mkCtl();renderAll();});
 $('cMagnet').addEventListener('change',e=>{ST.magnet=e.target.checked;if(!ST.magnet)mkAimShow(null);});
 // «Нарезать» (#152): вся разметка разом; одно «Отменить» возвращает всё нажатие; удачные штрихи уходят из разметки, отказы остаются красными с причиной

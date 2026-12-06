@@ -405,7 +405,7 @@ body.origview .controls .grp:not(#origBox),body.origview section.tabs,body.origv
 /* оригинал для обводки, #175: расчёта нет — цифры, «Углы», вкладки и панели расчёта скрыты; «Редактор» виден, в нём — только «Симметрия», калька, галочка «Модель» (#184) и разметка (задача 2) */
 body.owview #stats,body.owview .hside,body.owview .angbtn,body.owview .angcard,body.owview section.tabs,body.owview .controls [data-g="size"],body.owview .controls [data-g="faces"],body.owview .controls [data-g="metal"],body.owview .controls [data-g="perf"],body.owview .controls [data-g="view"],body.owview #edBox>:not(#symRow):not(#mkBox):not(#traceRow):not(#calkaRow):not(#modelRow),body.owview #bMkApply{display:none!important}
 body:not(.owview) #toneRow{display:none}   /* #188 «Тон гипса» — только мастерская: у вида оригинала #146 (тот же блок #origBox) строки нет */
-body:not(.owview) #thrGrp,body:not(.owview) #missGrp,body:not(.owview) #creaseGrp,body:not(.owview) #nearGrp,body:not(.owview) #nearSave{display:none}   /* #207 «Пороги» (owThrUI), «Где нет линии» и #193 «Изломы» — только мастерская: у обычных фигур их нет */
+body:not(.owview) #thrBox,body:not(.owview) #thrGrp,body:not(.owview) #missGrp,body:not(.owview) #creaseGrp,body:not(.owview) #nearGrp,body:not(.owview) #nearSave{display:none}   /* #207 «Пороги» (owThrUI), «Где нет линии» и #193 «Изломы» — только мастерская: у обычных фигур их нет */
 #edMore{margin:4px 0 8px;border:1px solid var(--line)}
 #edMore summary{font-size:13px;padding:7px 8px;cursor:pointer;user-select:none}
 #edMore[open] summary{border-bottom:1px solid var(--line)}
@@ -417,6 +417,18 @@ body:not(.owview) #thrGrp,body:not(.owview) #missGrp,body:not(.owview) #creaseGr
 #stage.drawing canvas{cursor:copy}
 #stage.drawing.erasing canvas{cursor:crosshair}   /* #202 «Ластик»: не «плюс» — он убирает */
 #mkBox{margin:4px 0 8px}
+#mkBox details.fn{border-top:1px solid var(--line);margin-top:8px;padding-top:4px}   /* #218 секции-выпадашки разметки */
+#mkBox details.fn0{border-top:0;margin-top:0;padding-top:0}
+#mkBox .fn>summary{cursor:pointer;user-select:none;padding:5px 0}
+#mkBox .fnh{margin:0 0 6px;font:11px var(--f-mono);color:var(--accent);text-transform:uppercase;letter-spacing:.06em}
+#mkBox .fns{font:600 14px var(--f-display);text-transform:uppercase;letter-spacing:.05em;color:var(--ink)}
+#mkBox .fns:hover{color:var(--accent)}
+#mkBox .fnb{margin-left:8px;font:12px var(--f-mono);text-transform:none;letter-spacing:0;color:var(--accent)}
+#mkBox details[open]>summary .fnb{display:none}
+#thrBox>.fnh{margin:14px 0 4px;padding:7px 8px;font-size:14px;font-weight:700;letter-spacing:.08em;color:#fff;background:var(--accent)}
+#thrBox>.fnh .tip{color:var(--ink);background:var(--panel)}
+.thrf{margin:6px 0 4px}
+.thrf:empty{display:none}
 .missbar{align-items:center}.missbar #missNo{font:500 13px var(--f-mono);padding:0 6px}   /* #207 ◀ П k из N ▶ */
 .missno{background:#ff2bd6!important;font-size:12px;padding:1px 4px}   /* #207 подпись выбранного куска шва без линии — цвет подсветки */
 .nearring{display:block;width:26px;height:26px;border:3px solid #ff8a00;border-radius:50%;box-shadow:0 0 0 1px #fff;color:#ff8a00;font:700 11px var(--f-mono);text-align:center;line-height:20px;text-shadow:0 0 2px #fff;pointer-events:none}   /* #204 текущее близкое место — кружок с номером */

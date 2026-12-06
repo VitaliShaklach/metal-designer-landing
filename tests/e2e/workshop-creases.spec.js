@@ -7,6 +7,7 @@ const HORSE_GLB = path.join(__dirname, '../../workshop-m3k8w/models/horse/horse.
 
 test.use({viewport: {width: 1440, height: 1400}, launchOptions: {args: ['--use-angle=d3d11', '--ignore-gpu-blocklist', '--enable-gpu']}});
 test.skip(({isMobile}) => isMobile, 'мастерская — только десктоп');
+test.beforeEach(({page}) => page.addInitScript(() => addEventListener('DOMContentLoaded', () => document.querySelectorAll('#mkBox details').forEach(d => { d.open = true; }))));   // #218: секции-выпадашки разметки закрыты по умолчанию — тест открывает их, как Виталий руками
 
 const DOG = '/workshop-m3k8w/#f=shepherd7_orig', HORSE = '/workshop-m3k8w/#f=horse_orig';
 const dog7Ready = page => page.waitForFunction(() => typeof OW !== 'undefined' && OW.on && OW.id === 'shepherd7_orig' && OW.o3 && OW.o3.mask && $('loading').hidden, null, {timeout: 120000});
