@@ -291,3 +291,15 @@ function earClip(V,Q){const n=Q.length;if(n<4)return [Q.slice()];let nn=[0,0,0];
 function partCam(c,n,size,box,cur,fov=35){let d=V3.norm(V3.add(n,V3.mul(cur||[0,0,1],.25)));if(Math.abs(d[1])>.97)d=V3.norm(V3.add(d,[0,0,.2]));
   const tn=Math.tan(fov*Math.PI/360),far=Math.max(...box.size)*.6/tn,dist=Math.min(far,Math.max(250,size*1.5/tn));
   return {pos:V3.add(c,V3.mul(d,dist)),target:c.slice(),dist};}
+
+/* ---------- #220 свободное вращение камеры: без упора внизу и вверху (вместо вращения OrbitControls) ----------
+   off — камера минус цель, up — «вверх» камеры, dx/dy — сдвиг мыши в px, h — высота холста в px. Угол — 2π·d/h, как у OrbitControls.
+   Сначала off и up вокруг вертикали мира W на −2π·dx/h (тянешь вправо — фигура едет за мышью; W = ±Y по знаку up.y, чтобы и вверх ногами фигура шла за мышью). Вокруг вертикали, а не вокруг up
+   камеры (как в плане): при взгляде сверху или снизу поворот вокруг наклонного up заваливает фигуру набок, а тикет #220 требует «вбок — как раньше, не заваливается».
+   Потом off и up вокруг правой оси камеры norm(up × off) на −2π·dy/h (тянешь вниз — камера поднимается), без упора в полюсах. Правая ось остаётся горизонтальной — крена нет.
+   |off| сохраняется; up — единичный и перпендикулярный off (ортогонализуем, иначе ошибка копится; up вдоль off — берём любой перпендикуляр, чтобы не обнулить) */
+function rotAx(v,k,a){const c=Math.cos(a),s=Math.sin(a),kv=V3.cross(k,v),d=V3.dot(k,v)*(1-c);return [v[0]*c+kv[0]*s+k[0]*d,v[1]*c+kv[1]*s+k[1]*d,v[2]*c+kv[2]*s+k[2]*d];}
+function rotFree(off,up,dx,dy,h){const L=V3.len(off);if(!(L>0)||!(h>0))return {off:off.slice(),up:up.slice()};
+  const W=[0,up[1]<0?-1:1,0],ah=-2*Math.PI*dx/h;let o=rotAx(off,W,ah),u=rotAx(V3.norm(up),W,ah);const rt=V3.cross(u,o);
+  if(V3.len(rt)>1e-9*L){const r=V3.norm(rt),a=-2*Math.PI*dy/h;o=rotAx(o,r,a);u=rotAx(u,r,a);}
+  o=V3.mul(V3.norm(o),L);const n=V3.norm(o),q=V3.sub(u,V3.mul(n,V3.dot(u,n)));u=V3.len(q)>1e-9?V3.norm(q):V3.norm(V3.cross(Math.abs(n[0])<.9?[1,0,0]:[0,0,1],n));return {off:o,up:u};}

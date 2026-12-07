@@ -15,7 +15,7 @@ function gridShow(on){if(GRID){GRID.visible=!!on;req3D();}}   // #201 сетка
 try{renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.domElement.setAttribute('role','img');renderer.domElement.setAttribute('aria-label','3D-модель фигуры');stage.appendChild(renderer.domElement);}catch(e){ok=false;}
 if(ok){scene=new THREE.Scene();camera=new THREE.PerspectiveCamera(35,1,5,30000);camera.position.set(700,600,1400);camO=new THREE.OrthographicCamera(-1,1,1,-1,5,30000);
   labels=new THREE.CSS2DRenderer();labels.domElement.style.cssText='position:absolute;inset:0;pointer-events:none';labels.domElement.setAttribute('aria-hidden','true');stage.appendChild(labels.domElement);
-  controls=new THREE.OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.target.set(0,300,0);
+  controls=new THREE.OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.target.set(0,300,0);freeRotateOn();
   scene.add(new THREE.HemisphereLight(0xf2f4f5,0xb4aea6,.8));
   const d=new THREE.DirectionalLight(0xffffff,.85);d.position.set(900,1600,1800);scene.add(d);
   const d2=new THREE.DirectionalLight(0xbfd0e0,.35);d2.position.set(-1500,500,-900);scene.add(d2);
@@ -108,7 +108,28 @@ function build3D(M3,R,o){if(!ok)return;req3D();while(root.children.length){const
     l.position.set(...V3.add(partLabelPt(p,M3),V3.mul(p.n,3)));l.userData.n=p.n;root.add(l);LBL.push(l);});}
 // номера — только у граней, повёрнутых к камере
 function lblVis(){const cp=curCam().position;LBL.forEach(l=>{const p=l.position,n=l.userData.n,v=(cp.x-p.x)*n[0]+(cp.y-p.y)*n[1]+(cp.z-p.z)*n[2];l.visible=v>0;});}
-function flyTo(p,t,want){if(VIEW.ortho)viewOrtho(false);VIEW.want=want||'';req3D();camAnim={p0:camera.position.clone(),t0:controls.target.clone(),p1:p,t1:t,s:performance.now()};}
+/* up — «вверх» камеры в конце полёта (#220): fitBox ставит (0, 1, 0), остальные перелёты — вертикаль (0, ±1, 0) по знаку текущего up.y: перевёрнутая фигура так и долетает вверх ногами,
+   но без крена (иначе после перелёта к детали или вдоль шва с наклонной камеры фигура лежит набок и мышью не выравнивается). «Вверх» поворачивается плавно (upTurn), без рывка */
+const UPQ=typeof THREE!=='undefined'?new THREE.Quaternion():null;
+function flyTo(p,t,want,up){if(VIEW.ortho)viewOrtho(false);VIEW.want=want||'';req3D();const u0=camera.up.clone().normalize(),u1=(up||new THREE.Vector3(0,camera.up.y<0?-1:1,0)).clone().normalize();
+  camAnim={p0:camera.position.clone(),t0:controls.target.clone(),p1:p,t1:t,u0,u1,uq:upTurn(u0,u1,camera.position.clone().sub(controls.target)),s:performance.now()};}
+// поворот «вверх» из a в b; почти противоположные — вокруг взгляда d (фигура плавно переворачивается в плоскости экрана, а не скачком)
+function upTurn(a,b,d){if(a.dot(b)>-.99)return new THREE.Quaternion().setFromUnitVectors(a,b);let ax=d.clone().sub(a.clone().multiplyScalar(d.dot(a)));
+  if(ax.lengthSq()<1e-9)ax=new THREE.Vector3(Math.abs(a.x)<.9?1:0,0,Math.abs(a.x)<.9?0:1).cross(a);return new THREE.Quaternion().setFromAxisAngle(ax.normalize(),a.angleTo(b));}
+/* #220 свободное вращение: своё вместо OrbitControls (у того упор в полюсах). Мышь крутит камеру вокруг controls.target вместе с её «вверх» (rotFree в mesh.js); приближение и сдвиг — OrbitControls.
+   Крутит кнопка, которой в controls.mouseButtons сейчас сопоставлен ROTATE (читаем при каждом нажатии), без Ctrl / Meta / Shift (с ними OrbitControls сдвигает), или PAN с ними (как у OrbitControls);
+   палец — только один на экране. Мышь без нажатых кнопок (отпускание потерялось: Alt+Tab, меню) — вращение кончилось.
+   controls.enabled проверяем на каждом движении: ui.js выключает его уже после нашего pointerdown, когда тянут точку. Движение и отпускание — на документе: протяжка уходит за холст. Инерции нет */
+function freeRotateOn(){controls.enableRotate=false;const el=renderer.domElement,doc=el.ownerDocument,P=new Map();let rot=null;
+  const act=b=>{const m=controls.mouseButtons;return b===0?m.LEFT:b===1?m.MIDDLE:b===2?m.RIGHT:-1;},touches=()=>[...P.values()].filter(t=>t==='touch').length;
+  el.addEventListener('pointerdown',e=>{P.set(e.pointerId,e.pointerType);rot=null;if(!controls.enabled)return;
+    if(e.pointerType==='touch'){if(touches()===1)rot={id:e.pointerId,x:e.clientX,y:e.clientY};return;}
+    const a=act(e.button),md=e.ctrlKey||e.metaKey||e.shiftKey;if(a===THREE.MOUSE.ROTATE&&!md||a===THREE.MOUSE.PAN&&md)rot={id:e.pointerId,x:e.clientX,y:e.clientY};});
+  doc.addEventListener('pointermove',e=>{if(!rot||e.pointerId!==rot.id)return;const dx=e.clientX-rot.x,dy=e.clientY-rot.y;rot.x=e.clientX;rot.y=e.clientY;
+    if(e.pointerType==='touch'?touches()!==1:!e.buttons){rot=null;return;}if(!controls.enabled||!dx&&!dy)return;
+    const o=controls.object,t=controls.target,r=rotFree(o.position.clone().sub(t).toArray(),o.up.toArray(),dx,dy,el.clientHeight||1);
+    o.position.copy(t).add(new THREE.Vector3(...r.off));o.up.set(...r.up);o.lookAt(t);o.updateMatrixWorld();controls.dispatchEvent({type:'change'});req3D();});
+  const end=e=>{P.delete(e.pointerId);if(rot&&rot.id===e.pointerId)rot=null;};doc.addEventListener('pointerup',end);doc.addEventListener('pointercancel',end);}
 // полёт по дуге вокруг цели, а не по прямой (иначе при повороте на другую сторону камера проходит сквозь фигуру)
 function arcDir(A,e){const d0=A.p0.clone().sub(A.t0),d1=A.p1.clone().sub(A.t1),l=d0.length()*(1-e)+d1.length()*e,u0=d0.normalize(),u1=d1.normalize();let w=u0.angleTo(u1);
   if(w<1e-3)return u0.lerp(u1,e).normalize().multiplyScalar(l);if(w>3.1){u1.add(new THREE.Vector3(0,.05,0)).normalize();w=u0.angleTo(u1);}
@@ -121,7 +142,7 @@ function fitBox(b,instant,k){if(!ok)return;viewOrtho(false);sizeStage();const w=
   // расстояние — чтобы все 8 углов габарита влезли и по высоте, и по ширине кадра
   const up=new THREE.Vector3(0,1,0),rt=new THREE.Vector3().crossVectors(up,dir).normalize(),u2=new THREE.Vector3().crossVectors(dir,rt),tv=Math.tan(camera.fov*Math.PI/360)*.88,th=tv*camera.aspect;let dist=0;
   for(let k=0;k<8;k++){const q=new THREE.Vector3(k&1?b.max[0]:b.min[0],k&2?b.max[1]:b.min[1],k&4?b.max[2]:b.min[2]).sub(c),z=q.dot(dir);dist=Math.max(dist,Math.abs(q.dot(rt))/th+z,Math.abs(q.dot(u2))/tv+z);}
-  const p=c.clone().add(dir.multiplyScalar(dist+20));if(instant){camera.position.copy(p);controls.target.copy(c);VIEW.want='';if(w)viewOrtho(true,w);req3D();}else flyTo(p,c,w);}
+  const p=c.clone().add(dir.multiplyScalar(dist+20));if(instant){camera.position.copy(p);camera.up.set(0,1,0);controls.target.copy(c);VIEW.want='';if(w)viewOrtho(true,w);req3D();}else flyTo(p,c,w,new THREE.Vector3(0,1,0));}
 function viewDir(k,b,inst){if(!ok)return;viewOrtho(false);const D={front:[0,0,1],side:[1,0,0],top:[0,1,.0001],iso:[.45,.3,.85]}[k];camera.position.copy(controls.target.clone().add(new THREE.Vector3(...D).normalize().multiplyScalar(camera.position.distanceTo(controls.target))));fitBox(b,inst,k);}
 // под курсором: номер треугольника
 function pickTri(ev){if(!ok)return -1;const r=renderer.domElement.getBoundingClientRect(),m=new THREE.Vector2((ev.clientX-r.left)/r.width*2-1,-(ev.clientY-r.top)/r.height*2+1),rc=new THREE.Raycaster();rc.setFromCamera(m,curCam());
@@ -143,10 +164,10 @@ function sizeStage(){if(!ok)return;req3D();const w=stage.clientWidth,h=stage.cli
 function orthoFrame(){if(!camO)return;const h=VIEW.half,a=camera.aspect;camO.left=-h*a;camO.right=h*a;camO.top=h;camO.bottom=-h;camO.updateProjectionMatrix();}
 function viewOrtho(on,k){if(!ok)return;const t=controls.target;
   if(on){VIEW.half=owOrthoHalf(camera.position.distanceTo(t),camera.fov);VIEW.axis=camera.position.clone().sub(t).normalize();camO.position.copy(camera.position);camO.up.copy(camera.up);camO.zoom=1;orthoFrame();camO.lookAt(t);camO.updateMatrixWorld();controls.object=camO;VIEW.ortho=true;VIEW.key=k;}
-  else if(VIEW.ortho){camera.position.copy(t).add(camO.position.clone().sub(t).normalize().multiplyScalar(VIEW.half/camO.zoom/Math.tan(camera.fov*Math.PI/360)));camera.lookAt(t);camera.updateMatrixWorld();controls.object=camera;VIEW.ortho=false;VIEW.key='';}else{req3D();return;}
+  else if(VIEW.ortho){camera.up.copy(camO.up);camera.position.copy(t).add(camO.position.clone().sub(t).normalize().multiplyScalar(VIEW.half/camO.zoom/Math.tan(camera.fov*Math.PI/360)));camera.lookAt(t);camera.updateMatrixWorld();controls.object=camera;VIEW.ortho=false;VIEW.key='';}else{req3D();return;}
   if(typeof OW!=='undefined'&&OW.on&&OW.o3)renderAll();req3D();}   // #184: вошли в орто или вышли — плоская калька или проекция фото (owRender)
 if(ok){new ResizeObserver(sizeStage).observe(stage);sizeStage();
-  (function loop(){requestAnimationFrame(loop);if(camAnim){const k=Math.min(1,(performance.now()-camAnim.s)/600),e=k<.5?2*k*k:1-(-2*k+2)**2/2;controls.target.lerpVectors(camAnim.t0,camAnim.t1,e);camera.position.copy(controls.target).add(arcDir(camAnim,e));if(k>=1){camAnim=null;if(VIEW.want){const w=VIEW.want;VIEW.want='';viewOrtho(true,w);}}}
+  (function loop(){requestAnimationFrame(loop);if(camAnim){const k=Math.min(1,(performance.now()-camAnim.s)/600),e=k<.5?2*k*k:1-(-2*k+2)**2/2;controls.target.lerpVectors(camAnim.t0,camAnim.t1,e);camera.position.copy(controls.target).add(arcDir(camAnim,e));{const A=camAnim;camera.up.copy(A.u0).applyQuaternion(UPQ.identity().slerp(A.uq,e));if(k>=1)camera.up.copy(A.u1);}if(k>=1){camAnim=null;if(VIEW.want){const w=VIEW.want;VIEW.want='';viewOrtho(true,w);}}}
     controls.update();if(!camAnim&&need<=0)return;need--;lblVis();renderer.render(scene,curCam());labels.render(scene,curCam());})();
   // рисуем только когда что-то изменилось
   controls.addEventListener('change',req3D);
