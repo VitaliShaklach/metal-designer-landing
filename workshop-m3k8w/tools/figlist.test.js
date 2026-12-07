@@ -62,11 +62,11 @@ async function figSel(fetch){const JS=__dirname+'/../js/',L=[];
 test('выпадашка коня: «Разметка 15» и «Плиты 4. Из разметки 15» в нужном порядке (разметки — сразу за «Конь на стену», плиты — за ними)',async()=>{
   const R=__dirname+'/../markup/',{L}=await figSel(async u=>{const f=R+decodeURIComponent(u).replace(/^markup\//,'');return fs.existsSync(f)?{ok:true,status:200,text:async()=>fs.readFileSync(f,'utf8')}:{ok:false,status:404,text:async()=>''};});
   const T=L.map(o=>o.textContent),h=T.indexOf('Разметка 1');
-  assert.ok(h>=0);assert.deepStrictEqual(T.slice(h,h+22),Array.from({length:22},(_,i)=>'Разметка '+(i+1)+(i===21?' (из плит 9)':'')));
+  assert.ok(h>=0);assert.deepStrictEqual(T.slice(h,h+28),Array.from({length:28},(_,i)=>'Разметка '+(i+1)+(i===21?' (из плит 9)':i===25?' (лобик из .18, без кончика уха)':i===26?' (узел 5, за ухом, кончик уха)':i===27?' (узел 5, за ухом, слияния)':'')));
   const i15=T.indexOf('Разметка 15'),p4=T.indexOf('Плиты 4. Из разметки 15');assert.ok(i15>0&&p4>i15,'плиты 4 — после разметки 15');
   assert.strictEqual(T[T.indexOf('Плиты 5')],'Плиты 5');assert.ok(T.includes('Плиты 1. Из разметки (10)')&&T.includes('Плиты 1. Из разметки 14'));
   const V=L.map(o=>o.value);assert.deepStrictEqual(V.slice(V.indexOf('shepherd7_orig'),V.indexOf('shepherd7_orig')+3),['shepherd7_orig','ver:shepherd7_orig:14','shepherd7p1']);
-  assert.deepStrictEqual(V.slice(V.indexOf('horse_orig'),V.indexOf('horse_orig')+24),['horse_orig',...Array.from({length:22},(_,i)=>'ver:horse_orig:'+(i+1)),'horsep1']);});
+  assert.deepStrictEqual(V.slice(V.indexOf('horse_orig'),V.indexOf('horse_orig')+30),['horse_orig',...Array.from({length:28},(_,i)=>'ver:horse_orig:'+(i+1)),'horsep1']);});
 // Review Focus 5: каталога markup/ нет (fetch → 404) — старт не падает, выпадашка без разметок, плиты без подписи «Из разметки»
 test('нет markup/: выпадашка — оригиналы и «Плиты N» без разметок и без «Из разметки»',async()=>{
   const {L,HP}=await figSel(async()=>({ok:false,status:404,text:async()=>''})),T=L.map(o=>o.textContent);
