@@ -129,3 +129,69 @@ test('1.7 перелёт к детали с наклонной камеры (в�
   }
   expect(errs).toEqual([]);
 });
+
+// ---------- #221 «Прозрачность»: плиты просвечивают, рёбра поверх ----------
+// состояние материалов: сетка плит (userData.pick) и все LineSegments в root
+const xrayState = page => page.evaluate(() => { const m = root.children.find(o => o.userData.pick).material, L = root.children.filter(o => o.isLineSegments);
+  return {tr: m.transparent, op: m.opacity, dw: m.depthWrite, lines: L.length, ldt: L.map(l => l.material.depthTest), ldw: L.map(l => l.material.depthWrite), lro: L.map(l => l.renderOrder), checked: $('cXray').checked}; });
+
+test('2.1 Прозрачность: галочка под «Сеткой пола», по умолчанию выключена; включить — плиты полупрозрачные, рёбра поверх; выключить — как было', async ({page}) => {
+  const errs = await open(page);
+  await expect(page.locator('#xrayRow')).toBeVisible();
+  expect(await page.evaluate(() => $('xrayRow').previousElementSibling && $('xrayRow').previousElementSibling.id)).toBe('gridRow');
+  let s = await xrayState(page);
+  expect(s.checked).toBe(false); expect(s.tr).toBe(false); expect(s.dw).toBe(true); expect(s.ldt.every(x => x === true)).toBe(true);
+  await page.click('#cXray');
+  s = await xrayState(page);
+  expect(s.checked).toBe(true); expect(s.tr).toBe(true); expect(s.op).toBeLessThanOrEqual(.4); expect(s.dw).toBe(false);
+  expect(s.lines).toBeGreaterThan(0); expect(s.ldt.every(x => x === false)).toBe(true);
+  // швы глубину не пишут и рисуются после плит, но до кальки (renderOrder 2) и разметки (3–5) — ревью #221
+  expect(s.ldw.every(x => x === false)).toBe(true); expect(s.lro.every(x => x === 1)).toBe(true);
+  await page.click('#cXray');
+  s = await xrayState(page);
+  expect(s.tr).toBe(false); expect(s.dw).toBe(true); expect(s.ldt.every(x => x === true)).toBe(true);
+  expect(errs).toEqual([]);
+});
+
+test('2.2 Прозрачность: клавиша X (и Ч) переключает; в поле ввода и с Ctrl — нет', async ({page}) => {
+  const errs = await open(page);
+  await page.locator('#stage canvas').first().hover();
+  await page.keyboard.press('x'); expect((await xrayState(page)).checked).toBe(true);
+  await page.keyboard.press('x'); expect((await xrayState(page)).checked).toBe(false);
+  // русская раскладка: Playwright не знает клавишу «ч» — событие keydown с key 'ч', как его шлёт браузер
+  await page.evaluate(() => dispatchEvent(new KeyboardEvent('keydown', {key: 'ч', code: 'KeyX', bubbles: true}))); expect((await xrayState(page)).checked).toBe(true);
+  await page.keyboard.press('Shift+X'); expect((await xrayState(page)).checked).toBe(false);
+  await page.keyboard.press('Control+x'); expect((await xrayState(page)).checked).toBe(false);
+  await page.evaluate(() => { const g = $('controls').querySelector('[data-g="size"]'); if (g) g.classList.remove('shut'); });
+  await page.focus('#dH'); await page.keyboard.press('x');
+  expect((await xrayState(page)).checked).toBe(false);
+  expect(errs).toEqual([]);
+});
+
+test('2.3 Прозрачность и выбор: клик по плите — деталь оранжевая; клик по другой — прозрачность на месте', async ({page}) => {
+  const errs = await open(page);
+  await page.click('#cXray');
+  const p = await plateAt(page);
+  expect(p).not.toBeNull();
+  await page.mouse.click(p.x, p.y);
+  await page.waitForFunction(() => ST.sel >= 0);
+  const c = await page.evaluate(() => { const m = root.children.find(o => o.userData.pick), col = m.geometry.getAttribute('color'), t = CUR.R.partOf.findIndex(x => x === ST.sel); return [col.getX(t * 3), col.getY(t * 3), col.getZ(t * 3)]; });
+  [0xd0 / 255, 0x56 / 255, 0x1f / 255].forEach((v, i) => expect(Math.abs(c[i] - v)).toBeLessThan(.01));
+  const sel1 = await page.evaluate(() => ST.sel), q = await plateAt(page, sel1);
+  expect(q).not.toBeNull();
+  await page.mouse.click(q.x, q.y);
+  await page.waitForFunction(s => ST.sel >= 0 && ST.sel !== s, sel1);
+  const s = await xrayState(page);
+  expect(s.checked).toBe(true); expect(s.tr).toBe(true); expect(s.ldt.every(x => x === false)).toBe(true);
+  expect(errs).toEqual([]);
+});
+
+test('2.4 у оригинала в режиме обводки (Овчарка 7) галочки «Прозрачность» нет', async ({page}) => {
+  const errs = [];
+  page.on('pageerror', e => errs.push(e.message));
+  await page.goto('/workshop-m3k8w/#f=shepherd7_orig');
+  await page.waitForFunction(() => typeof OW !== 'undefined' && OW.on && OW.id === 'shepherd7_orig' && OW.o3 && $('loading').hidden, null, {timeout: 120000});
+  expect(await page.locator('#xrayRow').count()).toBe(1);
+  await expect(page.locator('#xrayRow')).toBeHidden();
+  expect(errs).toEqual([]);
+});
