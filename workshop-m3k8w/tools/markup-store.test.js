@@ -88,11 +88,11 @@ test('old entries without note: файлы без note → в записях п�
   fs.writeFileSync(path.join(d,'index.json'),JSON.stringify([{n:1,base:'horse_orig',name:'Конь на стену',file:'Конь на стену.1.json',at:7},{n:2,base:'horse_orig',name:'Конь на стену',file:'Конь на стену.2.json',at:9}]));
   const L=buildIndex(d);assert.deepStrictEqual(L.map(e=>[e.n,e.at]).slice(0,2),[[1,7],[2,9]]);assert.ok(L.every(e=>!('note' in e)));});
 
-test('настоящие каталоги markup/: index.json совпадает с файлами, .1–.28 коня и .14 овчарки на месте, plates.json ссылается на существующие файлы',()=>{
+test('настоящие каталоги markup/: index.json совпадает с файлами, .1–.28 коня, .14 и .15 овчарки на месте, plates.json ссылается на существующие файлы',()=>{
   const {buildIndex}=require('./markup-index.js'),R=__dirname+'/../markup/';
   for(const d of ['horse','shepherd']){assert.deepStrictEqual(JSON.parse(fs.readFileSync(R+d+'/index.json','utf8')),buildIndex(R+d),d);
     Object.values(JSON.parse(fs.readFileSync(R+d+'/plates.json','utf8'))).forEach(n=>assert.ok(fs.existsSync(R+d+'/'+n+'.json'),d+': '+n));}
-  assert.strictEqual(buildIndex(R+'horse').length,28);assert.deepStrictEqual(buildIndex(R+'shepherd').map(e=>e.n),[14]);});
+  assert.strictEqual(buildIndex(R+'horse').length,28);assert.deepStrictEqual(buildIndex(R+'shepherd').map(e=>e.n),[14,15]);});
 
 test('markup-source.js: запись в plates.json нужной папки, остальные записи целы',()=>{
   const {setSource}=require('./markup-source.js'),d=fs.mkdtempSync(path.join(os.tmpdir(),'mksrc-'));
