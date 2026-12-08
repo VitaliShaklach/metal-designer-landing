@@ -256,6 +256,9 @@ svg.cutsk .fl{fill:var(--accent);fill-opacity:.25}
 .wide{width:100%}
 .vbar{position:absolute;right:12px;top:10px;display:flex;gap:4px;z-index:2}
 .vbar button{font-size:12px;padding:5px 9px}
+.vbar select{font:inherit;font-size:12px;padding:4px 6px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer;max-width:100%;min-width:0}   /* #223 список «Вид» — рядом с кнопками видов, того же размера */
+.vbar select:hover{border-color:var(--accent);color:var(--accent)}
+#stage.fin .pno,#stage.fin .mkwhy,#stage.fin .hovtag{display:none!important}   /* #223 в отделке номера деталей и подсказка под курсором не видны */
 .gitem{display:grid;grid-template-columns:1fr 70px auto auto;gap:6px;align-items:center;padding:8px;border:1px solid var(--line);background:var(--bg)}
 .gitem.on{border-color:var(--accent)}
 .gitem label{display:flex;align-items:center;gap:4px;font:12px var(--f-mono)}
@@ -496,7 +499,7 @@ svg.mini .engr{stroke-width:.6}
   /* 7: «Перейти к листу / карте» и кнопки скачивания — нормальной высоты */
   #shGo,#cdGo{min-height:44px;padding:8px 10px;flex:1 1 220px}
   .dimbar button{min-height:44px}
-  .vbar button{min-height:36px}
+  .vbar button,.vbar select{min-height:36px}
   .lnk{padding:8px 0;margin:-8px 0}   /* ссылка «все детали» над таблицей: зона нажатия выше, строка та же */
 }
 /* внутренние вкладки «Лазер · DXF»: Лазер | Гильотина (как в мангале) */

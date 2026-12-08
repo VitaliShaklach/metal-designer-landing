@@ -1,7 +1,7 @@
 // проверка страницы коня (#226): node horse-r4t9p/tools/smoke.js — движок страницы (копия мастерской) на единственной фигуре «Конь» (плиты 34)
 const fs=require('fs'),vm=require('vm'),path=require('path'),P=__dirname+'/../js/',ROOT=path.join(__dirname,'../..');
 const c={console,TextDecoder,Math};vm.createContext(c);
-vm.runInContext(['mesh','edit','models-poly','figures','plates-horse','prod','slots','sheets','bend','bend3d','angles-core','tlines','ow-core','dims3d'].map(f=>fs.readFileSync(P+f+'.js','utf8')).join('\n;\n'),c);
+vm.runInContext(['mesh','edit','models-poly','figures','plates-horse','prod','slots','sheets','bend','bend3d','angles-core','tlines','ow-core','dims3d','finish'].map(f=>fs.readFileSync(P+f+'.js','utf8')).join('\n;\n'),c);
 const run=s=>vm.runInContext(s,c);let bad=0;
 const ok=(b,t)=>{console.log((b?'ok  ':'FAIL')+' '+t);if(!b)bad++;};
 
@@ -68,5 +68,18 @@ ok(run('Lfr.w.off[2]')>0&&run('Lfr.w.off[1]')===0&&run('Lfr.h.off[0]')>0,'габ
 {const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8'),grp=(/data-g="size">([\s\S]*?)<\/div>\s*<div class="grp/.exec(html)||[,''])[1];
   ok(/<input type="checkbox" id="cGab">/.test(grp)&&grp.includes('Габариты на модели')&&!/id="cGab"[^>]*checked/.test(grp),'галочка «Габариты на модели» в «Размер фигуры», по умолчанию снята');
   const js=[...html.matchAll(/<script src="js\/([a-z0-9-]+)\.js/g)].map(m=>m[1]);ok(js.includes('dims3d')&&js.indexOf('dims3d')<js.indexOf('ui'),'js/dims3d.js подключён до ui.js');}
+
+// #223 список «Вид» — отделка только для просмотра: рабочий и четыре гладкие отделки по тикету, по порядку
+ok(run("typeof FINISHES!=='undefined'&&FINISHES.map(f=>f.id).join()")==='work,white,black,mirror,gold','вид: пять вариантов по порядку — рабочий, белая, чёрная, зеркало, золото');
+ok(run("typeof FINISHES!=='undefined'&&FINISHES.map(f=>f.name).join('|')")==='Рабочий|Белая порошковая краска|Чёрная порошковая краска|Нержавейка зеркальная|Под золото (нитрид титана)','вид: названия как в тикете');
+ok(run("typeof FINISHES!=='undefined'&&FINISHES.slice(1).every(f=>typeof f.color==='number'&&f.metal>=0&&f.metal<=1&&f.rough>=0&&f.rough<=1)"),'вид: у каждой отделки цвет, металл и шероховатость 0…1');
+ok(run("typeof FINISHES!=='undefined'&&FINISHES.filter(f=>f.metal===1).map(f=>f.id).join()")==='mirror,gold'&&run("FINISHES.find(f=>f.id==='white').metal")===0,'вид: зеркало и золото — металл (отражают окружение), белая краска — мат');
+{const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8'),vbar=(/<div class="vbar">([\s\S]*?)<\/div>/.exec(html)||[,''])[1];
+  ok(/id="bFit"[^>]*>[^<]*<\/button><select id="look"/.test(vbar),'список «Вид» (#look) в полосе видов сразу справа от «Всё»');
+  const js=[...html.matchAll(/<script src="js\/([a-z0-9-]+)\.js/g)].map(m=>m[1]);ok(js.includes('finish')&&js.indexOf('finish')<js.indexOf('ui'),'js/finish.js подключён до ui.js');
+  const v=[...html.matchAll(/<(?:script src|link rel="stylesheet" href)="[^"]*\?v=([^"]+)"/g)].map(m=>m[1]),n=(html.match(/<script src=|<link rel="stylesheet"/g)||[]).length;
+  ok(v.length===n&&v.every(x=>x==='2026-12-09d'),'метка ?v=2026-12-09d у всех скриптов и стилей');
+  const ui=fs.readFileSync(P+'ui.js','utf8');ok(/function setBase\(m,o=\{\}\)\{lookWork\(\);/.test(ui)&&/\$\('cEdit'\)\.addEventListener\('change',e=>\{lookWork\(\);/.test(ui)&&/\$\('cNums'\)\.addEventListener\('change',e=>\{lookWork\(\);/.test(ui)&&/if\(!tb&&!tr\)return;lookWork\(\);/.test(ui)&&/if\(t>=0\)lookWork\(\);/.test(ui)&&/function openFile\(files\)\{lookWork\(\);/.test(ui),
+    'вид: рабочие действия возвращают «Рабочий» — смена фигуры и заготовка (setBase), открытие файла (openFile — модель идёт мимо setBase), «Править фигуру», «Номера деталей», строка таблицы, клик по грани');}
 
 console.log(bad?'\nFAIL: '+bad:'\nвсё ок');process.exit(bad?1:0);

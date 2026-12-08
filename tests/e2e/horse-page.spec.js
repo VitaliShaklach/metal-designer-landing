@@ -113,3 +113,111 @@ test('конь: «Габариты на модели» — три подписи
   await expect(page.locator('#stage .d3')).toHaveCount(0);
   expect(errs).toEqual([]);
 });
+
+// #223 список «Вид»: отделка только для просмотра; рабочие действия возвращают «Рабочий»
+const look = page => page.evaluate(() => ({val: $('look').value, st: ST.look, fin: !!FIN, root: root.visible, env: !!scene.environment}));
+const finH = page => page.evaluate(() => Math.round(new THREE.Box3().setFromObject(FIN).getSize(new THREE.Vector3()).y));
+
+test('конь: «Вид» — четыре отделки включаются без ошибок и сторонних запросов, «Итого» не меняется, номера спрятаны, клик по грани — «Рабочий»', async ({page}) => {
+  const ext = []; page.on('request', q => { if (!/^(data|blob):/.test(q.url()) && new URL(q.url()).host !== 'localhost:8000') ext.push(q.url()); });
+  const errs = await open(page);
+  expect(await page.locator('#look option').evaluateAll(o => o.map(x => x.value + '|' + x.textContent))).toEqual(['work|Рабочий', 'white|Белая порошковая краска', 'black|Чёрная порошковая краска', 'mirror|Нержавейка зеркальная', 'gold|Под золото (нитрид титана)']);
+  expect(await look(page)).toEqual({val: 'work', st: 'work', fin: false, root: true, env: false});
+  await page.evaluate(() => { const c = $('cNums'); c.checked = true; c.dispatchEvent(new Event('change')); });
+  await expect(page.locator('#stage .pno').first()).toBeVisible();
+  const sum = () => page.locator('#sum').textContent(), before = await sum();
+  expect(before.length).toBeGreaterThan(0);
+  for (const id of ['white', 'black', 'mirror', 'gold']) {
+    await page.locator('#look').selectOption(id);
+    expect(await look(page)).toEqual({val: id, st: id, fin: true, root: false, env: true});
+    await expect(page.locator('#stage .pno:visible')).toHaveCount(0);
+  }
+  expect(await sum()).toBe(before);
+  const p = await plateAt(page); await page.mouse.click(p.x, p.y);
+  expect(await look(page)).toEqual({val: 'work', st: 'work', fin: false, root: true, env: false});
+  await expect(page.locator('#stage .pno').first()).toBeVisible();
+  expect(await sum()).toBe(before);
+  expect(errs).toEqual([]); expect(ext).toEqual([]);
+});
+
+test('конь: «Вид» — золото с габаритами: три подписи; поменял высоту — отделка той же высоты, список остался «золото»', async ({page}) => {
+  const errs = await open(page);
+  await page.click('[data-g="size"] .gt');
+  await page.locator('#cGab').check();
+  await page.locator('#look').selectOption('gold');
+  await expect(page.locator('#stage .d3:visible')).toHaveCount(3);
+  const h0 = await finH(page), h1 = Math.round(h0 * 1.3 / 10) * 10;
+  await page.locator('#cProp').uncheck();
+  await page.locator('#dH').fill(String(h1)); await page.locator('#dH').press('Enter');
+  await expect.poll(() => finH(page)).toBe(h1);
+  expect(await look(page)).toEqual({val: 'gold', st: 'gold', fin: true, root: false, env: true});
+  await expect(page.locator('#stage .d3:visible')).toHaveCount(3);
+  await expect.poll(() => page.evaluate(() => +document.querySelector('#stage .d3[data-dim="h"]').textContent)).toBe(h1);
+  expect(errs).toEqual([]);
+});
+
+test('конь: «Вид» — «Править фигуру», «Начать с заготовки», строка таблицы, «Номера деталей», «Прозрачность» и «Углы» возвращают «Рабочий»', async ({page}) => {
+  const errs = await open(page), work = {val: 'work', st: 'work', fin: false, root: true, env: false};
+  await page.click('[data-g="edit"] .gt');
+  await page.locator('#look').selectOption('mirror');
+  await page.locator('#cEdit').check();
+  expect(await look(page)).toEqual(work);
+  await page.locator('#look').selectOption('mirror');
+  await page.click('#bBlank');
+  await expect.poll(() => page.evaluate(() => ST.name)).toBe('Заготовка — куб');
+  expect(await look(page)).toEqual(work);
+  // в «Править фигуру» нажатие по холсту — сначала «Рабочий» (невидимую точку угла не утащить)
+  await page.locator('#look').selectOption('white');
+  expect((await look(page)).fin).toBe(true);
+  const cv = await page.locator('#stage canvas').first().boundingBox();
+  await page.mouse.move(cv.x + 20, cv.y + cv.height - 20); await page.mouse.down(); await page.mouse.up();
+  expect(await look(page)).toEqual(work);
+  // выбор не запоминается: открыли заново — «Рабочий»
+  await page.locator('#look').selectOption('gold');
+  await page.reload(); await horseReady(page);
+  expect(await look(page)).toEqual(work);
+  await expect(page.locator('#look')).toHaveValue('work');
+  await page.locator('#look').selectOption('black');
+  await page.locator('#parts tr[data-p]').first().click();
+  expect(await look(page)).toEqual(work);
+  await page.click('[data-g="view"] .gt').catch(() => {});
+  await page.locator('#look').selectOption('white');
+  await page.evaluate(() => { const c = $('cNums'); c.checked = !c.checked; c.dispatchEvent(new Event('change')); });
+  expect(await look(page)).toEqual(work);
+  await page.locator('#look').selectOption('gold');
+  await page.evaluate(() => { const c = $('cXray'); c.checked = true; c.dispatchEvent(new Event('change')); });
+  expect(await look(page)).toEqual(work);
+  await page.locator('#look').selectOption('gold');
+  await page.click('#bAng');
+  expect(await look(page)).toEqual(work);
+  // «Углы» включены — выбор отделки их выключает: градусы и карточка не висят поверх отделки
+  expect(await page.evaluate(() => ANG.on)).toBe(true);
+  await page.locator('#look').selectOption('mirror');
+  expect(await page.evaluate(() => ({on: ANG.on, card: $('angCard').hidden, angl: [...document.querySelectorAll('#stage .angl')].filter(e => e.offsetParent).length}))).toEqual({on: false, card: true, angl: 0});
+  expect((await look(page)).fin).toBe(true);
+  expect(errs).toEqual([]);
+});
+
+test('конь: «Вид» — «Открыть модель» в отделке возвращает «Рабочий»; в обводке модели список не действует', async ({page}) => {
+  const errs = await open(page);
+  await page.locator('#look').selectOption('gold');
+  const obj = 'v -50 0 -50\nv 50 0 -50\nv 50 0 50\nv -50 0 50\nv -50 100 -50\nv 50 100 -50\nv 50 100 50\nv -50 100 50\nf 1 2 3\nf 1 3 4\nf 5 7 6\nf 5 8 7\nf 1 5 6\nf 1 6 2\nf 2 6 7\nf 2 7 3\nf 3 7 8\nf 3 8 4\nf 4 8 5\nf 4 5 1\n';
+  await page.locator('#fileIn').setInputFiles({name: 'cube.obj', mimeType: 'text/plain', buffer: Buffer.from(obj)});
+  await expect.poll(() => page.evaluate(() => $('look').value)).toBe('work');
+  expect(await page.evaluate(() => ({st: ST.look, fin: !!FIN, root: root.visible, env: !!scene.environment}))).toEqual({st: 'work', fin: false, root: true, env: false});
+  await page.waitForFunction(() => OW.on && $('loading').hidden, null, {timeout: 60000});
+  await page.locator('#look').selectOption('gold');
+  expect(await page.evaluate(() => ({val: $('look').value, st: ST.look, fin: !!FIN, env: !!scene.environment}))).toEqual({val: 'work', st: 'work', fin: false, env: false});
+  expect(errs).toEqual([]);
+});
+
+test('конь: «Вид» — телефон 390: список виден, прокрутки вбок нет; отделка включается', async ({page}) => {
+  await page.setViewportSize({width: 390, height: 844});
+  const errs = await open(page);
+  await expect(page.locator('#look')).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await page.locator('#look').selectOption('gold');
+  expect((await look(page)).fin).toBe(true);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  expect(errs).toEqual([]);
+});
