@@ -1,7 +1,7 @@
 // проверка страницы коня (#226): node horse-r4t9p/tools/smoke.js — движок страницы (копия мастерской) на единственной фигуре «Конь» (плиты 34)
 const fs=require('fs'),vm=require('vm'),path=require('path'),P=__dirname+'/../js/',ROOT=path.join(__dirname,'../..');
 const c={console,TextDecoder,Math};vm.createContext(c);
-vm.runInContext(['mesh','edit','models-poly','figures','plates-horse','prod','slots','sheets','bend','bend3d','angles-core','tlines','ow-core'].map(f=>fs.readFileSync(P+f+'.js','utf8')).join('\n;\n'),c);
+vm.runInContext(['mesh','edit','models-poly','figures','plates-horse','prod','slots','sheets','bend','bend3d','angles-core','tlines','ow-core','dims3d'].map(f=>fs.readFileSync(P+f+'.js','utf8')).join('\n;\n'),c);
 const run=s=>vm.runInContext(s,c);let bad=0;
 const ok=(b,t)=>{console.log((b?'ok  ':'FAIL')+' '+t);if(!b)bad++;};
 
@@ -51,5 +51,22 @@ ok(run('HR.parts.length')>=150&&run('HCNT.every(n=>n===1)'),'конь: дета�
   const ui=fs.readFileSync(P+'ui.js','utf8'),v3=fs.readFileSync(P+'view3d.js','utf8'),css=fs.readFileSync(path.join(__dirname,'../css/style.css'),'utf8');
   ok(ui.includes('ST.sel=xsetTap(ST.xset,ST.sel,pi)')&&ui.includes('xset:xs,xonly:xo')&&ui.includes("$('xrayGrp').getClientRects()")&&v3.includes('function pickGhost')&&css.includes('body.owview #xrayGrp,body.origview #xrayGrp{display:none!important}'),
     'клик набирает детали, с галочкой видны только они (build3D xonly), клавиша X — пока видна выпадашка');}
+
+// #222 габариты на модели: линии на ближней к камере стороне, числа = габарит, высота от пола до верха, вынос не меньше 15 мм
+run(`B={min:[-100,0,-50],max:[100,600,50],size:[200,600,100]};Lf=dimLayout(B,[300,400,900]);Lb=dimLayout(B,[-300,400,-900]);`);
+ok(run('Lf.val.w')===200&&run('Lf.val.h')===600&&run('Lf.val.d')===100,'габариты: числа = размеры габарита');
+ok(run('Lf.w.a[2]')===50&&run('Lf.w.b[2]')===50&&run('Lf.w.off[2]')>0&&run('Lf.w.a[1]')===0&&run('Lf.w.b[1]')===0&&run('Math.abs(Lf.w.b[0]-Lf.w.a[0])')===200,'габариты: ширина — на полу, спереди (глаз спереди), вынос вперёд');
+ok(run('Lf.d.a[0]')===100&&run('Lf.d.b[0]')===100&&run('Lf.d.off[0]')>0&&run('Lf.d.a[1]')===0&&run('Math.abs(Lf.d.b[2]-Lf.d.a[2])')===100,'габариты: глубина — на полу, справа (глаз справа), вынос вправо');
+ok(run('Lb.w.a[2]')===-50&&run('Lb.w.off[2]')<0&&run('Lb.d.a[0]')===-100&&run('Lb.d.off[0]')<0&&run('Lb.h.a[0]')===-100&&run('Lb.h.off[0]')<0,'габариты: глаз сзади слева — линии сзади и слева, вынос наружу');
+ok(run('Math.min(Lf.h.a[1],Lf.h.b[1])')===0&&run('Math.max(Lf.h.a[1],Lf.h.b[1])')===600&&run('Lf.h.a[0]')===100&&run('Lf.h.a[2]')===-50&&run('Lf.h.off[0]')>0,'габариты: высота от пола до верха, в углу сбоку (x ближний, z дальний)');
+run(`Ls=dimLayout({min:[0,0,0],max:[40,30,20],size:[40,30,20]},[100,100,100])`);
+ok(['w','d','h'].every(k=>run(`Math.hypot(...Ls.${k}.off)`)===15),'габариты: маленькая фигура — вынос 15 мм');
+ok(run('Math.hypot(...dimLayout({min:[0,0,0],max:[400,1000,300],size:[400,1000,300]},[0,500,2000]).w.off)')===80,'габариты: большая фигура — вынос 8 % наибольшего размера');
+run(`Lsd=dimLayout(B,[2000,300,0]);Lfr=dimLayout(B,[0,300,2000]);`);
+ok(run('Lsd.h.off[0]')===0&&run('Lsd.h.off[2]')<0&&run('Lsd.h.a[2]')===-50&&run('Lsd.d.off[0]')>0&&run('Lsd.d.off[1]')===0&&run('Lsd.side')!==run('Lf.side'),'габариты: вид точно сбоку — высота выносится вбок от дальнего края (вынос на камеру не виден), глубина остаётся на полу; сторона для перестройки другая');
+ok(run('Lfr.w.off[2]')>0&&run('Lfr.w.off[1]')===0&&run('Lfr.h.off[0]')>0,'габариты: вид точно спереди — ширина на полу, высота выносится вбок');
+{const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8'),grp=(/data-g="size">([\s\S]*?)<\/div>\s*<div class="grp/.exec(html)||[,''])[1];
+  ok(/<input type="checkbox" id="cGab">/.test(grp)&&grp.includes('Габариты на модели')&&!/id="cGab"[^>]*checked/.test(grp),'галочка «Габариты на модели» в «Размер фигуры», по умолчанию снята');
+  const js=[...html.matchAll(/<script src="js\/([a-z0-9-]+)\.js/g)].map(m=>m[1]);ok(js.includes('dims3d')&&js.indexOf('dims3d')<js.indexOf('ui'),'js/dims3d.js подключён до ui.js');}
 
 console.log(bad?'\nFAIL: '+bad:'\nвсё ок');process.exit(bad?1:0);

@@ -59,6 +59,7 @@ section{display:flex;flex-direction:column;gap:14px}
 .chk{display:flex;gap:10px;align-items:flex-start;font-size:14px;cursor:pointer}
 .chk input{margin-top:3px;accent-color:var(--accent);width:16px;height:16px}
 .chk small{display:block;color:var(--muted);font-size:12px}
+.d3{font:500 11px/1.2 var(--f-mono);background:var(--panel);color:var(--ink);border:1px solid var(--accent);padding:1px 5px;white-space:nowrap}   /* #222 подпись габарита на 3D — как у мангала (editor/mangal/css/style.css) */
 button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 @media (max-width:900px){.studio{grid-template-columns:1fr}#stage{position:relative;height:60vh;min-height:380px}.controls{border-left:0;border-top:1px solid var(--line);height:auto;overflow:visible}}
 

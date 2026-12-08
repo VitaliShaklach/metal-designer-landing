@@ -90,3 +90,26 @@ test('конь: «Прозрачность» — выпадашка после �
   expect((await xs(page)).set).toEqual([]);
   expect(errs).toEqual([]);
 });
+
+test('конь: «Габариты на модели» — три подписи = поля размера, меняются с высотой, вид «Сбоку» — три подписи на месте', async ({page}) => {
+  const errs = await open(page);
+  await page.click('[data-g="size"] .gt');
+  await expect(page.locator('#cGab')).not.toBeChecked();
+  await expect(page.locator('#stage .d3')).toHaveCount(0);
+  await page.locator('#cGab').check();
+  // подпись каждой линии (data-dim: w — ширина, h — высота, d — глубина) = своё поле
+  const nums = () => page.evaluate(() => Object.fromEntries([...document.querySelectorAll('#stage .d3')].map(e => [e.dataset.dim, +e.textContent])));
+  const fields = () => page.evaluate(() => ({w: +$('dW').value, h: +$('dH').value, d: +$('dD').value}));
+  await expect.poll(nums).toEqual(await fields());
+  await page.locator('#cProp').uncheck();
+  await page.locator('#dH').fill('800'); await page.locator('#dH').press('Enter');
+  await expect.poll(async () => (await nums()).h).toBe(800);
+  await expect.poll(nums).toEqual(await fields());
+  await page.click('.vbar [data-v="side"]');
+  await page.waitForFunction(() => !camAnim);
+  await expect(page.locator('#stage .d3')).toHaveCount(3);
+  await expect.poll(nums).toEqual(await fields());
+  await page.locator('#cGab').uncheck();
+  await expect(page.locator('#stage .d3')).toHaveCount(0);
+  expect(errs).toEqual([]);
+});
