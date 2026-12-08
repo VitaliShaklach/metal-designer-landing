@@ -70,16 +70,31 @@ ok(run('Lfr.w.off[2]')>0&&run('Lfr.w.off[1]')===0&&run('Lfr.h.off[0]')>0,'габ
   const js=[...html.matchAll(/<script src="js\/([a-z0-9-]+)\.js/g)].map(m=>m[1]);ok(js.includes('dims3d')&&js.indexOf('dims3d')<js.indexOf('ui'),'js/dims3d.js подключён до ui.js');}
 
 // #223 список «Вид» — отделка только для просмотра: рабочий и четыре гладкие отделки по тикету, по порядку
-ok(run("typeof FINISHES!=='undefined'&&FINISHES.map(f=>f.id).join()")==='work,white,black,mirror,gold','вид: пять вариантов по порядку — рабочий, белая, чёрная, зеркало, золото');
-ok(run("typeof FINISHES!=='undefined'&&FINISHES.map(f=>f.name).join('|')")==='Рабочий|Белая порошковая краска|Чёрная порошковая краска|Нержавейка зеркальная|Под золото (нитрид титана)','вид: названия как в тикете');
+ok(run("typeof FINISHES!=='undefined'&&FINISHES.map(f=>f.id).slice(0,5).join()")==='work,white,black,mirror,gold','вид: первые пять вариантов по порядку — рабочий, белая, чёрная, зеркало, золото');
+ok(run("typeof FINISHES!=='undefined'&&FINISHES.slice(0,5).map(f=>f.name).join('|')")==='Рабочий|Белая порошковая краска|Чёрная порошковая краска|Нержавейка зеркальная|Под золото (нитрид титана)','вид: названия как в тикете');
 ok(run("typeof FINISHES!=='undefined'&&FINISHES.slice(1).every(f=>typeof f.color==='number'&&f.metal>=0&&f.metal<=1&&f.rough>=0&&f.rough<=1)"),'вид: у каждой отделки цвет, металл и шероховатость 0…1');
-ok(run("typeof FINISHES!=='undefined'&&FINISHES.filter(f=>f.metal===1).map(f=>f.id).join()")==='mirror,gold'&&run("FINISHES.find(f=>f.id==='white').metal")===0,'вид: зеркало и золото — металл (отражают окружение), белая краска — мат');
+ok(run("typeof FINISHES!=='undefined'&&FINISHES.filter(f=>f.metal===1).map(f=>f.id).join()")==='mirror,gold,brushed'&&run("FINISHES.find(f=>f.id==='white').metal")===0,'вид: зеркало, золото и шлифованная нержавейка — металл (отражают окружение), белая краска — мат');
 {const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8'),vbar=(/<div class="vbar">([\s\S]*?)<\/div>/.exec(html)||[,''])[1];
   ok(/id="bFit"[^>]*>[^<]*<\/button><select id="look"/.test(vbar),'список «Вид» (#look) в полосе видов сразу справа от «Всё»');
   const js=[...html.matchAll(/<script src="js\/([a-z0-9-]+)\.js/g)].map(m=>m[1]);ok(js.includes('finish')&&js.indexOf('finish')<js.indexOf('ui'),'js/finish.js подключён до ui.js');
   const v=[...html.matchAll(/<(?:script src|link rel="stylesheet" href)="[^"]*\?v=([^"]+)"/g)].map(m=>m[1]),n=(html.match(/<script src=|<link rel="stylesheet"/g)||[]).length;
-  ok(v.length===n&&v.every(x=>x==='2026-12-09d'),'метка ?v=2026-12-09d у всех скриптов и стилей');
+  ok(v.length===n&&v.every(x=>x==='2026-12-09e'),'метка ?v=2026-12-09e у всех скриптов и стилей');
   const ui=fs.readFileSync(P+'ui.js','utf8');ok(/function setBase\(m,o=\{\}\)\{lookWork\(\);/.test(ui)&&/\$\('cEdit'\)\.addEventListener\('change',e=>\{lookWork\(\);/.test(ui)&&/\$\('cNums'\)\.addEventListener\('change',e=>\{lookWork\(\);/.test(ui)&&/if\(!tb&&!tr\)return;lookWork\(\);/.test(ui)&&/if\(t>=0\)lookWork\(\);/.test(ui)&&/function openFile\(files\)\{lookWork\(\);/.test(ui),
     'вид: рабочие действия возвращают «Рабочий» — смена фигуры и заготовка (setBase), открытие файла (openFile — модель идёт мимо setBase), «Править фигуру», «Номера деталей», строка таблицы, клик по грани');}
+
+// #224 шлифованная нержавейка и сталь со сварными швами: швы — только рёбра между деталями, без гнутых; шлифовка вдоль длинной стороны детали
+run(`cube=parseOBJ("v 0 0 0\\nv 100 0 0\\nv 100 100 0\\nv 0 100 0\\nv 0 0 100\\nv 100 0 100\\nv 100 100 100\\nv 0 100 100\\nf 1 4 3 2\\nf 5 6 7 8\\nf 1 2 6 5\\nf 2 3 7 6\\nf 3 4 8 7\\nf 4 1 5 8");CR=buildParts(cube);`);
+ok(run("typeof seamSegs==='function'&&seamSegs(CR,cube.V).length")===12,'швы: у куба 12 рёбер между деталями');
+ok(run("typeof seamSegs==='function'&&seamSegs(CR,cube.V,()=>true).length")===0,'швы: гнутые рёбра — не швы');
+ok(run("typeof seamSegs==='function'&&seamSegs(CR,cube.V,e=>e.p.includes(0)).length")===8,'швы: гнутые только у детали 1 — остальные 8 рёбер остаются швами');
+ok(run("typeof seamSegs==='function'&&seamSegs(CR,cube.V).every(([a,b])=>Math.abs(Math.hypot(b[0]-a[0],b[1]-a[1],b[2]-a[2])-100)<1e-9)"),'швы: отрезок = ребро куба, 100 мм');
+ok(run("typeof seamSegs==='function'&&seamSegs(HR,HE.V).length")===400,'швы: у коня 400 рёбер между деталями (открытых краёв нет) — все швы');
+ok(run('typeof brushAxis==="function"&&CR.parts.every(p=>{const u=brushAxis(p,cube.V);return Math.abs(Math.hypot(...u)-1)<1e-9&&Math.abs(u[0]*p.n[0]+u[1]*p.n[1]+u[2]*p.n[2])<1e-9;})'),'шлифовка: ось единичная и лежит в плоскости детали');
+run(`bar=parseOBJ("v 0 0 0\\nv 300 0 0\\nv 300 100 0\\nv 0 100 0\\nv 0 0 100\\nv 300 0 100\\nv 300 100 100\\nv 0 100 100\\nf 1 4 3 2\\nf 5 6 7 8\\nf 1 2 6 5\\nf 2 3 7 6\\nf 3 4 8 7\\nf 4 1 5 8");BR=buildParts(bar);`);
+ok(run('typeof brushAxis==="function"&&BR.parts.filter(p=>Math.abs(p.n[0])<.5).every(p=>Math.abs(Math.abs(brushAxis(p,bar.V)[0])-1)<1e-9)'),'шлифовка: брус 300×100×100 — на длинных плитах полосы вдоль 300 мм');
+ok(run("typeof brushAxis==='function'&&HR.parts.every(p=>{const u=brushAxis(p,HE.V);return Math.abs(Math.hypot(...u)-1)<1e-6&&Math.abs(u[0]*p.n[0]+u[1]*p.n[1]+u[2]*p.n[2])<1e-6;})"),'шлифовка: у всех деталей коня ось единичная и в плоскости');
+ok(run("FINISHES.map(f=>f.id).join()")==='work,white,black,mirror,gold,brushed,steel','вид: все семь вариантов по порядку');
+ok(run("FINISHES.slice(5).map(f=>f.name).join('|')")==='Нержавейка шлифованная, швы|Сталь, сварные швы','вид: названия шестого и седьмого как в тикете');
+ok(run("(f=>!!f&&f.brush===true&&f.seam&&f.seam.r>0)(FINISHES.find(f=>f.id==='brushed'))")&&run("(f=>!!f&&f.tone===.12&&f.seam&&f.seam.r>FINISHES.find(x=>x.id==='brushed').seam.r)(FINISHES.find(f=>f.id==='steel'))"),'вид: шлифовка — полосы и тонкие швы; сталь — разнотон ±12 % и швы толще');
 
 console.log(bad?'\nFAIL: '+bad:'\nвсё ок');process.exit(bad?1:0);

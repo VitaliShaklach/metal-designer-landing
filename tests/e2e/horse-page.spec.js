@@ -118,16 +118,16 @@ test('конь: «Габариты на модели» — три подписи
 const look = page => page.evaluate(() => ({val: $('look').value, st: ST.look, fin: !!FIN, root: root.visible, env: !!scene.environment}));
 const finH = page => page.evaluate(() => Math.round(new THREE.Box3().setFromObject(FIN).getSize(new THREE.Vector3()).y));
 
-test('конь: «Вид» — четыре отделки включаются без ошибок и сторонних запросов, «Итого» не меняется, номера спрятаны, клик по грани — «Рабочий»', async ({page}) => {
+test('конь: «Вид» — шесть отделок включаются без ошибок и сторонних запросов, «Итого» не меняется, номера спрятаны, клик по грани — «Рабочий»', async ({page}) => {
   const ext = []; page.on('request', q => { if (!/^(data|blob):/.test(q.url()) && new URL(q.url()).host !== 'localhost:8000') ext.push(q.url()); });
   const errs = await open(page);
-  expect(await page.locator('#look option').evaluateAll(o => o.map(x => x.value + '|' + x.textContent))).toEqual(['work|Рабочий', 'white|Белая порошковая краска', 'black|Чёрная порошковая краска', 'mirror|Нержавейка зеркальная', 'gold|Под золото (нитрид титана)']);
+  expect(await page.locator('#look option').evaluateAll(o => o.map(x => x.value + '|' + x.textContent))).toEqual(['work|Рабочий', 'white|Белая порошковая краска', 'black|Чёрная порошковая краска', 'mirror|Нержавейка зеркальная', 'gold|Под золото (нитрид титана)', 'brushed|Нержавейка шлифованная, швы', 'steel|Сталь, сварные швы']);
   expect(await look(page)).toEqual({val: 'work', st: 'work', fin: false, root: true, env: false});
   await page.evaluate(() => { const c = $('cNums'); c.checked = true; c.dispatchEvent(new Event('change')); });
   await expect(page.locator('#stage .pno').first()).toBeVisible();
   const sum = () => page.locator('#sum').textContent(), before = await sum();
   expect(before.length).toBeGreaterThan(0);
-  for (const id of ['white', 'black', 'mirror', 'gold']) {
+  for (const id of ['white', 'black', 'mirror', 'gold', 'brushed', 'steel']) {
     await page.locator('#look').selectOption(id);
     expect(await look(page)).toEqual({val: id, st: id, fin: true, root: false, env: true});
     await expect(page.locator('#stage .pno:visible')).toHaveCount(0);
@@ -219,5 +219,29 @@ test('конь: «Вид» — телефон 390: список виден, пр
   await page.locator('#look').selectOption('gold');
   expect((await look(page)).fin).toBe(true);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  expect(errs).toEqual([]);
+});
+
+// #224 шлифованная нержавейка и сталь со сварными швами: швы — один InstancedMesh по рёбрам между деталями, без гнутых
+const seams = page => page.evaluate(() => { const ims = []; FIN.traverse(o => { if (o.isInstancedMesh) ims.push(o.count); });
+  const bk = CUR.bentKey && CUR.bentKey.size ? CUR.bentKey : null, want = CUR.R.edges.filter(e => e.p.length === 2 && !(bk && bk.has(bendKey(e.p[0], e.p[1])))).length;
+  const m = FIN.children[0]; return {ims, want, uv: !!m.geometry.getAttribute('uv'), map: !!m.material.map, tone: !!m.geometry.getAttribute('color')}; });
+
+test('конь: «Вид» со швами — все швы одним объектом, по числу рёбер между деталями; шлифовка с полосами, сталь разнотоном', async ({page}) => {
+  const errs = await open(page);
+  await page.locator('#look').selectOption('brushed');
+  const b = await seams(page);
+  expect(b.ims.length).toBe(1); expect(b.ims[0]).toBe(b.want); expect(b.want).toBeGreaterThan(300);
+  expect({uv: b.uv, map: b.map, tone: b.tone}).toEqual({uv: true, map: true, tone: false});
+  await page.locator('#look').selectOption('steel');
+  const s = await seams(page);
+  expect(s.ims.length).toBe(1); expect(s.ims[0]).toBe(s.want);
+  expect({uv: s.uv, map: s.map, tone: s.tone}).toEqual({uv: false, map: false, tone: true});
+  const r = await page.evaluate(() => { let k = 0; FIN.traverse(o => { if (o.isInstancedMesh) k = o.geometry.parameters.radiusTop; }); return k; });
+  expect(r).toBeGreaterThan(1);
+  // ревью #224: швы не пропадают, когда начало координат вне кадра (r128 отсекает InstancedMesh по сфере одного цилиндра); при смене вида буфер матриц освобождается
+  const gone = await page.evaluate(() => { let im = null; FIN.traverse(o => { if (o.isInstancedMesh) im = o; }); const res = {culled: im.frustumCulled, disposed: false}; im.addEventListener('dispose', () => { res.disposed = true; });
+    const s = $('look'); s.value = 'work'; s.dispatchEvent(new Event('change')); return res; });
+  expect(gone).toEqual({culled: false, disposed: true});
   expect(errs).toEqual([]);
 });
