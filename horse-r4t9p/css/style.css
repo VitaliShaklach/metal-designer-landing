@@ -59,6 +59,7 @@ section{display:flex;flex-direction:column;gap:14px}
 .chk{display:flex;gap:10px;align-items:flex-start;font-size:14px;cursor:pointer}
 .chk input{margin-top:3px;accent-color:var(--accent);width:16px;height:16px}
 .chk small{display:block;color:var(--muted);font-size:12px}
+.d3{font:500 11px/1.2 var(--f-mono);background:var(--panel);color:var(--ink);border:1px solid var(--accent);padding:1px 5px;white-space:nowrap}   /* #222 подпись габарита на 3D — как у мангала (editor/mangal/css/style.css) */
 button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 @media (max-width:900px){.studio{grid-template-columns:1fr}#stage{position:relative;height:60vh;min-height:380px}.controls{border-left:0;border-top:1px solid var(--line);height:auto;overflow:visible}}
 
@@ -108,6 +109,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 .controls .gt:hover{color:var(--accent)}
 .pick{display:flex;gap:14px;align-items:end;flex-wrap:wrap}
 .pick label,.pick .lbl{display:flex;flex-direction:column;gap:4px}
+.pick label[hidden]{display:none}   /* #200 «Название» спрятано: имя файла — по модели и версии */
 .pick select{font:inherit;font-size:14px;padding:7px 10px;min-width:220px;max-width:100%;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
 .pick select:disabled{opacity:.5}
 .pick .t{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-family:var(--f-mono)}
@@ -118,7 +120,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 /* панель: галочки по две в строку, пояснения — во всплывающей подсказке «?» */
 .controls .grp{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;align-items:start}
 .controls .grp>*{grid-column:1/-1}
-.controls .grp>.chk{grid-column:auto;font-size:13px;line-height:1.3;gap:7px}
+.controls .grp>.chk,.controls>.chk{grid-column:auto;font-size:13px;line-height:1.3;gap:7px}   /* .controls>.chk — #201 «Сетка пола» вне групп (их прячут origview и owview) */
 .controls .grp>.chk.sub{margin-left:22px}
 .controls .grp>.chk.full{grid-column:1/-1}
 .nw{white-space:nowrap}
@@ -241,6 +243,7 @@ svg.cutsk .fl{fill:var(--accent);fill-opacity:.25}
 .btns button:hover,.xyz button:hover,.row2 button:hover,.wide:hover,.axes button:hover,.vbar button:hover{border-color:var(--accent);color:var(--accent)}
 .danger{color:#b3261e!important}
 .controls .grp{display:flex!important;flex-direction:column;gap:8px}
+.controls .grp[hidden]{display:none!important}   /* блок оригинала (#146) скрыт у рабочей фигуры: правило выше с !important иначе сильнее [hidden] */
 .controls .grp>.chk{font-size:13px}
 .note{margin:0;font-size:12.5px;color:var(--muted);line-height:1.4}
 .note b{color:var(--ink);font-weight:600}
@@ -253,6 +256,9 @@ svg.cutsk .fl{fill:var(--accent);fill-opacity:.25}
 .wide{width:100%}
 .vbar{position:absolute;right:12px;top:10px;display:flex;gap:4px;z-index:2}
 .vbar button{font-size:12px;padding:5px 9px}
+.vbar select{font:inherit;font-size:12px;padding:4px 6px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer;max-width:100%;min-width:0}   /* #223 список «Вид» — рядом с кнопками видов, того же размера */
+.vbar select:hover{border-color:var(--accent);color:var(--accent)}
+#stage.fin .pno,#stage.fin .mkwhy,#stage.fin .hovtag{display:none!important}   /* #223 в отделке номера деталей и подсказка под курсором не видны */
 .gitem{display:grid;grid-template-columns:1fr 70px auto auto;gap:6px;align-items:center;padding:8px;border:1px solid var(--line);background:var(--bg)}
 .gitem.on{border-color:var(--accent)}
 .gitem label{display:flex;align-items:center;gap:4px;font:12px var(--f-mono)}
@@ -397,10 +403,52 @@ body.og #stage{position:fixed!important;inset:0;width:100vw!important;height:100
 .edbtns button:hover:not(:disabled):not(.off){border-color:var(--accent)}
 .edbtns button:disabled,.controls button.off{opacity:.45;cursor:default}
 .edbtns button.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 16%,var(--bg))}
+.laynote{margin:6px 0 2px}
+/* оригинал (вид), #146: только 3D и галочка «Текстура» — панели расчёта, вкладки и цифры скрыты */
+body.origview .controls .grp:not(#origBox),body.origview section.tabs,body.origview .hside,body.origview .angbtn,body.origview .angcard{display:none!important}
+/* оригинал для обводки, #175: расчёта нет — цифры, «Углы», вкладки и панели расчёта скрыты; «Редактор» виден, в нём — только «Симметрия», калька, галочка «Модель» (#184) и разметка (задача 2) */
+body.owview #stats,body.owview .hside,body.owview .angbtn,body.owview .angcard,body.owview section.tabs,body.owview .controls [data-g="size"],body.owview .controls [data-g="faces"],body.owview .controls [data-g="metal"],body.owview .controls [data-g="perf"],body.owview .controls [data-g="view"],body.owview #edBox>:not(#symRow):not(#mkBox):not(#traceRow):not(#calkaRow):not(#modelRow),body.owview #bMkApply{display:none!important}
+body:not(.owview) #toneRow{display:none}   /* #188 «Тон гипса» — только мастерская: у вида оригинала #146 (тот же блок #origBox) строки нет */
+body:not(.owview) #thrBox,body:not(.owview) #thrGrp,body:not(.owview) #missGrp,body:not(.owview) #creaseGrp,body:not(.owview) #nearGrp,body:not(.owview) #nearSave{display:none}   /* #207 «Пороги» (owThrUI), «Где нет линии» и #193 «Изломы» — только мастерская: у обычных фигур их нет */
+#edMore{margin:4px 0 8px;border:1px solid var(--line)}
+#edMore summary{font-size:13px;padding:7px 8px;cursor:pointer;user-select:none}
+#edMore[open] summary{border-bottom:1px solid var(--line)}
+#edMore>:not(summary){margin:8px}
 .edsel{font-size:13px}
 .edsel .xyz3{margin-top:6px}
 #edPlan.warn{color:#b0700a}
 #stage.editing canvas{cursor:crosshair}
+#stage.drawing canvas{cursor:copy}
+#stage.drawing.erasing canvas{cursor:crosshair}   /* #202 «Ластик»: не «плюс» — он убирает */
+#mkBox{margin:4px 0 8px}
+#mkBox details.fn{border-top:1px solid var(--line);margin-top:8px;padding-top:4px}   /* #218 секции-выпадашки разметки */
+#mkBox details.fn0{border-top:0;margin-top:0;padding-top:0}
+#mkBox .fn>summary{cursor:pointer;user-select:none;padding:5px 0}
+#mkBox .fnh{margin:0 0 6px;font:11px var(--f-mono);color:var(--accent);text-transform:uppercase;letter-spacing:.06em}
+#mkBox .fns{font:600 14px var(--f-display);text-transform:uppercase;letter-spacing:.05em;color:var(--ink)}
+#mkBox .fns:hover{color:var(--accent)}
+#mkBox .fnb{margin-left:8px;font:12px var(--f-mono);text-transform:none;letter-spacing:0;color:var(--accent)}
+#mkBox details[open]>summary .fnb{display:none}
+#thrBox>.fnh{margin:14px 0 4px;padding:7px 8px;font-size:14px;font-weight:700;letter-spacing:.08em;color:#fff;background:var(--accent)}
+#thrBox>.fnh .tip{color:var(--ink);background:var(--panel)}
+.thrf{margin:6px 0 4px}
+.thrf:empty{display:none}
+.missbar{align-items:center}.missbar #missNo{font:500 13px var(--f-mono);padding:0 6px}   /* #207 ◀ П k из N ▶ */
+.missno{background:#ff2bd6!important;font-size:12px;padding:1px 4px}   /* #207 подпись выбранного куска шва без линии — цвет подсветки */
+.nearring{display:block;width:26px;height:26px;border:3px solid #ff8a00;border-radius:50%;box-shadow:0 0 0 1px #fff;color:#ff8a00;font:700 11px var(--f-mono);text-align:center;line-height:20px;text-shadow:0 0 2px #fff;pointer-events:none}   /* #204 текущее близкое место — кружок с номером */
+.nearsave{background:none;border:0;padding:0;color:var(--accent);text-decoration:underline;cursor:pointer;font:inherit}   /* #204 «Близких мест: N — посмотреть» после «Сохранить» */
+/* #192: метка «Магнита» — кружок на линии и шве, квадратик на углу */
+.mkaim{position:absolute;width:12px;height:12px;margin:-6px 0 0 -6px;border:2px solid #d0561f;border-radius:50%;box-shadow:0 0 0 1px #fff;pointer-events:none;z-index:3}
+.mkaim[data-kind=point]{border-radius:0}
+.mkaim[hidden]{display:none}
+/* #191: «Белые швы» — справа от выбора кальки; шпаргалка клавиш */
+#calkaRow{display:flex;gap:12px;align-items:center;margin-left:26px}
+#calkaRow>:not([hidden]){margin-bottom:8px}
+#traceSel{width:auto}
+#bKeys{font:inherit;font-size:14px;line-height:1;padding:2px 7px;margin-left:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+#bKeys:hover,#bKeys[aria-expanded="true"]{border-color:var(--accent)}
+#keysBox{margin:4px 0 8px;padding-left:18px}
+.mkwhy{font:500 12px var(--f-body);padding:2px 6px;background:#d01f1f;color:#fff;white-space:nowrap;transform:translate(8px,-50%)}
 .controls button:disabled{opacity:.45;cursor:default}
 /* чертежи и раскрой */
 .sheets{display:flex;flex-direction:column;gap:18px;margin-top:10px}
@@ -443,7 +491,7 @@ svg.mini .engr{stroke-width:.6}
   /* 6: галочка 24 px, вся строка с подписью — зона нажатия */
   .chk input,.controls .chk input{width:24px;height:24px;margin-top:0}
   .chk{align-items:center}
-  .controls .grp>.chk{min-height:40px}
+  .controls .grp>.chk,.controls>.chk{min-height:40px}
   /* «?»: зона нажатия 32 × 32, кружок 20 px; отрицательные поля — строка не раздувается */
   .tip{position:relative;width:32px;height:32px;margin:-8px -6px -8px -1px;border:0;font-size:12px;vertical-align:middle}
   .tip::before{content:'';position:absolute;inset:6px;border:1px solid var(--line);border-radius:50%}
@@ -451,7 +499,7 @@ svg.mini .engr{stroke-width:.6}
   /* 7: «Перейти к листу / карте» и кнопки скачивания — нормальной высоты */
   #shGo,#cdGo{min-height:44px;padding:8px 10px;flex:1 1 220px}
   .dimbar button{min-height:44px}
-  .vbar button{min-height:36px}
+  .vbar button,.vbar select{min-height:36px}
   .lnk{padding:8px 0;margin:-8px 0}   /* ссылка «все детали» над таблицей: зона нажатия выше, строка та же */
 }
 /* внутренние вкладки «Лазер · DXF»: Лазер | Гильотина (как в мангале) */
@@ -523,3 +571,5 @@ svg.mini .engr{stroke-width:.6}
 .angcard.fold .angh{cursor:pointer;border-bottom:0}
 .angcard.fold .angh span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal}
 @media (max-width:900px){.angcard{bottom:30px;max-height:42%}}
+/* #221 «Прозрачность» — только у плит: у оригинала с разметкой (режим обводки) и у вида оригинала галочки нет; #225 — всей выпадашки «Прозрачность» (#xrayGrp) */
+body.owview #xrayGrp,body.origview #xrayGrp{display:none!important}

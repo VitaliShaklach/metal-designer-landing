@@ -12,10 +12,27 @@ const horseReady = page => page.waitForFunction(() => typeof CUR !== 'undefined'
 const cam = page => page.evaluate(() => { const o = controls.object; return {up: o.up.toArray(), pos: o.position.toArray(), tgt: controls.target.toArray(), dist: o.position.distanceTo(controls.target)}; });
 const box = page => page.locator('#stage canvas').first().boundingBox();
 // точка холста над плитой, ближе всего к центру (pickTri по сетке точек)
-const plateAt = (page, skip = -1) => page.evaluate(skip => { const r = renderer.domElement.getBoundingClientRect(); let best = null;
+// avoid (#225) — ещё детали, которые пропустить (набор)
+const plateAt = (page, skip = -1, avoid = []) => page.evaluate(([skip, avoid]) => { const r = renderer.domElement.getBoundingClientRect(); let best = null;
   for (let i = 1; i < 30; i++) for (let j = 1; j < 30; j++) { const x = r.left + r.width * i / 30, y = r.top + r.height * j / 30, t = pickTri({clientX: x, clientY: y});
-    if (t < 0 || CUR.R.partOf[t] === skip) continue; const d = Math.hypot(x - r.left - r.width / 2, y - r.top - r.height / 2); if (!best || d < best.d) best = {x, y, d, p: CUR.R.partOf[t]}; }
-  return best; }, skip);
+    if (t < 0 || CUR.R.partOf[t] === skip || avoid.includes(CUR.R.partOf[t])) continue; const d = Math.hypot(x - r.left - r.width / 2, y - r.top - r.height / 2); if (!best || d < best.d) best = {x, y, d, p: CUR.R.partOf[t]}; }
+  return best; }, [skip, avoid]);
+// #225: точка холста мимо фигуры (ни одной плиты под ней, сверху ничего не лежит)
+const missAt = page => page.evaluate(() => { const r = renderer.domElement.getBoundingClientRect();
+  for (let i = 2; i < 30; i++) for (let j = 2; j < 30; j++) { const x = r.left + r.width * i / 30, y = r.top + r.height * j / 30;
+    if (pickTri({clientX: x, clientY: y}) < 0 && document.elementFromPoint(x, y) === renderer.domElement) return {x, y}; }
+  return null; });
+// набор, выбранная деталь, счётчик
+const xs = page => page.evaluate(() => ({set: [...ST.xset], sel: ST.sel, n: $('xsetN').textContent}));
+// цвет первой вершины первого треугольника детали p; оранжевый — как у выбранной (view3d sel)
+const partColor = (page, p) => page.evaluate(p => { const m = root.children.find(o => o.userData.pick), col = m.geometry.getAttribute('color'), t = CUR.R.partOf.indexOf(p); return [col.getX(t * 3), col.getY(t * 3), col.getZ(t * 3)]; }, p);
+const isOrange = c => [0xd0 / 255, 0x56 / 255, 0x1f / 255].every((v, i) => Math.abs(c[i] - v) < .01);
+// что нарисовано: детали с треугольниками ненулевой площади, вершины швов (все LineSegments, кроме кальки renderOrder 2) и сколько их ждём по рёбрам набора, номера деталей
+const shown = page => page.evaluate(() => { const m = root.children.find(o => o.userData.pick), P = m.geometry.getAttribute('position'), vis = new Set(), A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3();
+  for (let t = 0; t < P.count / 3; t++) { A.fromBufferAttribute(P, t * 3); B.fromBufferAttribute(P, t * 3 + 1).sub(A); C.fromBufferAttribute(P, t * 3 + 2).sub(A); if (B.cross(C).length() > 1e-9) vis.add(CUR.R.partOf[t]); }
+  const segs = root.children.filter(o => o.isLineSegments && o.renderOrder !== 2).reduce((s, l) => s + l.geometry.getAttribute('position').count, 0);
+  const XO = ST.xray && ST.xset.size ? ST.xset : null, want = CUR.R.edges.filter(e => !XO || e.p.some(p => XO.has(p))).length * 2;
+  return {vis: [...vis].sort((a, b) => a - b), segs, want, nums: LBL.filter(l => l.element && l.element.classList.contains('pno')).length}; });
 const settle = page => page.waitForFunction(() => !camAnim);
 const vdist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 
@@ -135,10 +152,12 @@ test('1.7 перелёт к детали с наклонной камеры (в�
 const xrayState = page => page.evaluate(() => { const m = root.children.find(o => o.userData.pick).material, L = root.children.filter(o => o.isLineSegments);
   return {tr: m.transparent, op: m.opacity, dw: m.depthWrite, lines: L.length, ldt: L.map(l => l.material.depthTest), ldw: L.map(l => l.material.depthWrite), lro: L.map(l => l.renderOrder), checked: $('cXray').checked}; });
 
-test('2.1 Прозрачность: галочка под «Сеткой пола», по умолчанию выключена; включить — плиты полупрозрачные, рёбра поверх; выключить — как было', async ({page}) => {
+// #225: галочка переехала из-под «Сетки пола» в свою выпадашку «Прозрачность» после «Вида» — тест 2.1 переписан под это
+test('2.1 Прозрачность: галочка в выпадашке «Прозрачность» после «Вида», по умолчанию выключена; включить — плиты полупрозрачные, рёбра поверх; выключить — как было', async ({page}) => {
   const errs = await open(page);
+  expect(await page.evaluate(() => { const g = $('xrayRow').closest('.grp'); return g && g.id + '|' + (g.previousElementSibling && g.previousElementSibling.dataset.g); })).toBe('xrayGrp|view');
+  await page.click('#xrayGrp .gt');
   await expect(page.locator('#xrayRow')).toBeVisible();
-  expect(await page.evaluate(() => $('xrayRow').previousElementSibling && $('xrayRow').previousElementSibling.id)).toBe('gridRow');
   let s = await xrayState(page);
   expect(s.checked).toBe(false); expect(s.tr).toBe(false); expect(s.dw).toBe(true); expect(s.ldt.every(x => x === true)).toBe(true);
   await page.click('#cXray');
@@ -168,30 +187,116 @@ test('2.2 Прозрачность: клавиша X (и Ч) переключа�
   expect(errs).toEqual([]);
 });
 
-test('2.3 Прозрачность и выбор: клик по плите — деталь оранжевая; клик по другой — прозрачность на месте', async ({page}) => {
+// #225 (правило поменял Виталий): клик по другой детали больше не снимает прежнюю — обе в наборе. Раньше 2.3 кликал вторую деталь при галочке;
+// теперь при галочке видна только первая, поэтому вторую кликаем до галочки, а при галочке проверяем, что видны обе и прозрачность на месте
+test('2.3 Прозрачность и выбор: клик по плите — деталь оранжевая; клик по другой — обе в наборе, прозрачность на месте', async ({page}) => {
   const errs = await open(page);
-  await page.click('#cXray');
   const p = await plateAt(page);
   expect(p).not.toBeNull();
   await page.mouse.click(p.x, p.y);
   await page.waitForFunction(() => ST.sel >= 0);
-  const c = await page.evaluate(() => { const m = root.children.find(o => o.userData.pick), col = m.geometry.getAttribute('color'), t = CUR.R.partOf.findIndex(x => x === ST.sel); return [col.getX(t * 3), col.getY(t * 3), col.getZ(t * 3)]; });
-  [0xd0 / 255, 0x56 / 255, 0x1f / 255].forEach((v, i) => expect(Math.abs(c[i] - v)).toBeLessThan(.01));
-  const sel1 = await page.evaluate(() => ST.sel), q = await plateAt(page, sel1);
+  expect(isOrange(await partColor(page, p.p))).toBe(true);
+  const q = await plateAt(page, p.p);
   expect(q).not.toBeNull();
   await page.mouse.click(q.x, q.y);
-  await page.waitForFunction(s => ST.sel >= 0 && ST.sel !== s, sel1);
+  await page.waitForFunction(s => ST.sel >= 0 && ST.sel !== s, p.p);
+  await page.click('#xrayGrp .gt'); await page.click('#cXray');
   const s = await xrayState(page);
   expect(s.checked).toBe(true); expect(s.tr).toBe(true); expect(s.ldt.every(x => x === false)).toBe(true);
+  expect((await shown(page)).vis).toEqual([p.p, q.p].sort((a, b) => a - b));
   expect(errs).toEqual([]);
 });
 
-test('2.4 у оригинала в режиме обводки (Овчарка 7) галочки «Прозрачность» нет', async ({page}) => {
+// #225: галочка живёт в выпадашке #xrayGrp — у оригинала нет всей выпадашки
+test('2.4 у оригинала в режиме обводки (Овчарка 7) выпадашки «Прозрачность» нет', async ({page}) => {
   const errs = [];
   page.on('pageerror', e => errs.push(e.message));
   await page.goto('/workshop-m3k8w/#f=shepherd7_orig');
   await page.waitForFunction(() => typeof OW !== 'undefined' && OW.on && OW.id === 'shepherd7_orig' && OW.o3 && $('loading').hidden, null, {timeout: 120000});
-  expect(await page.locator('#xrayRow').count()).toBe(1);
-  await expect(page.locator('#xrayRow')).toBeHidden();
+  expect(await page.locator('#xrayGrp').count()).toBe(1);
+  await expect(page.locator('#xrayGrp')).toBeHidden();
+  await page.keyboard.press('x');
+  expect(await page.evaluate(() => $('cXray').checked)).toBe(false);
+  expect(errs).toEqual([]);
+});
+
+// ---------- #225 набор деталей: клик набирает, «Прозрачность» в своей выпадашке показывает только набор ----------
+test('3.1 набор: два клика — две детали, обе оранжевые, выбрана последняя; повторный клик убирает; клик мимо фигуры снимает набор', async ({page}) => {
+  const errs = await open(page);
+  await page.click('#xrayGrp .gt');
+  await expect(page.locator('#xsetN')).toHaveText('выбрано: 0');
+  const p = await plateAt(page); await page.mouse.click(p.x, p.y);
+  const q = await plateAt(page, p.p); await page.mouse.click(q.x, q.y);
+  let s = await xs(page);
+  expect(s.set.sort((a, b) => a - b)).toEqual([p.p, q.p].sort((a, b) => a - b)); expect(s.sel).toBe(q.p);
+  await expect(page.locator('#xsetN')).toHaveText('выбрано: 2');
+  expect(isOrange(await partColor(page, p.p))).toBe(true); expect(isOrange(await partColor(page, q.p))).toBe(true);
+  await expect(page.locator('#selBox')).toContainText(String(await page.evaluate(i => CUR.R.parts[i].no, q.p)));
+  await page.mouse.click(p.x, p.y);
+  s = await xs(page);
+  expect(s.set).toEqual([q.p]); expect(s.sel).toBe(q.p); expect(isOrange(await partColor(page, p.p))).toBe(false);
+  await page.mouse.click(p.x, p.y);
+  const m = await missAt(page); expect(m).not.toBeNull();
+  await page.mouse.click(m.x, m.y);
+  s = await xs(page);
+  expect(s.set).toEqual([]); expect(s.sel).toBe(-1);
+  await expect(page.locator('#xsetN')).toHaveText('выбрано: 0');
+  expect(errs).toEqual([]);
+});
+
+test('3.2 галочка и набор: видны только детали набора, без чужих швов и номеров; чужую не выбрать; сняли — фигура целиком, набор на месте', async ({page}) => {
+  const errs = await open(page);
+  await page.evaluate(() => { const c = $('cNums'); c.checked = true; c.dispatchEvent(new Event('change')); });
+  const all = (await shown(page)).vis.length;
+  const p = await plateAt(page); await page.mouse.click(p.x, p.y);
+  const q = await plateAt(page, p.p); await page.mouse.click(q.x, q.y);
+  const set = [p.p, q.p].sort((a, b) => a - b);
+  const r = await plateAt(page, -1, set);   // чужая деталь — её место на холсте
+  expect(r).not.toBeNull();
+  await page.keyboard.press('x');
+  let v = await shown(page), st = await xrayState(page);
+  expect(st.checked).toBe(true); expect(st.tr).toBe(true);
+  expect(v.vis).toEqual(set); expect(v.segs).toBe(v.want); expect(v.nums).toBe(2);
+  await page.mouse.click(r.x, r.y);
+  let s = await xs(page);
+  expect(s.set.sort((a, b) => a - b)).toEqual(set); expect(s.sel).toBe(q.p);
+  await page.keyboard.press('x');
+  v = await shown(page); st = await xrayState(page);
+  expect(st.checked).toBe(false); expect(st.tr).toBe(false); expect(v.vis.length).toBe(all); expect(v.nums).toBe(await page.evaluate(() => CUR.R.parts.length));
+  s = await xs(page);
+  expect(s.set.sort((a, b) => a - b)).toEqual(set);
+  expect(errs).toEqual([]);
+});
+
+test('3.3 галочка и пустой набор — вся фигура прозрачная; «Сбросить набор» — набор пуст', async ({page}) => {
+  const errs = await open(page);
+  const all = (await shown(page)).vis.length;
+  await page.click('#xrayGrp .gt'); await page.click('#cXray');
+  let v = await shown(page);
+  expect((await xrayState(page)).tr).toBe(true); expect(v.vis.length).toBe(all);
+  const p = await plateAt(page); await page.mouse.click(p.x, p.y);
+  expect((await shown(page)).vis).toEqual([p.p]);
+  await page.click('#bXsetClr');
+  expect((await xs(page)).set).toEqual([]);
+  await expect(page.locator('#xsetN')).toHaveText('выбрано: 0');
+  v = await shown(page);
+  expect((await xrayState(page)).tr).toBe(true); expect(v.vis.length).toBe(all);
+  expect(errs).toEqual([]);
+});
+
+test('3.4 смена фигуры и перезагрузка — набор пуст', async ({page}) => {
+  const errs = await open(page);
+  const p = await plateAt(page); await page.mouse.click(p.x, p.y);
+  expect((await xs(page)).set).toEqual([p.p]);
+  await page.selectOption('#figSel', 'horsep8');
+  await page.waitForFunction(() => CUR && ST.fig === 'horsep8' && $('loading').hidden, null, {timeout: 120000});
+  expect((await xs(page)).set).toEqual([]);
+  await page.selectOption('#figSel', 'horsep9');
+  await page.waitForFunction(() => CUR && ST.fig === 'horsep9' && $('loading').hidden, null, {timeout: 120000});
+  await settle(page);
+  const q = await plateAt(page); await page.mouse.click(q.x, q.y);
+  expect((await xs(page)).set).toEqual([q.p]);
+  await page.reload(); await horseReady(page);
+  expect((await xs(page)).set).toEqual([]);
   expect(errs).toEqual([]);
 });
