@@ -1,9 +1,19 @@
 /* ---------- 3D: грани-детали, швы, номера, выбор ---------- */
 const stage=document.getElementById('stage');
-let renderer,scene,camera,controls,labels,root,ok=true,camAnim=null,need=3;
+let renderer,scene,camera,camO=null,controls,labels,root,GRID=null,ok=true,camAnim=null,need=3;
+// #184 ортокамера: VIEW.ortho — активна camO (только «Спереди» / «Сбоку» у фигур режима обводки), key — 'front' | 'side' в орто, иначе ''; want — вид, в который войти в конце полёта камеры;
+// half — полувысота кадра camO при zoom 1; axis — ось вида при входе (повернули дальше 1° — выход в перспективу). Все лучи, проекции и рендер — от curCam()
+const VIEW={ortho:false,key:'',want:'',half:1,axis:null};
+function curCam(){return VIEW.ortho?camO:camera;}
+/* #188 два набора ламп: LIGHT_SCENE — свет сцены (как был у всех фигур), LIGHT_CAM — свет мастерской «от камеры» (режим обводки): hemi — рассеянный (небо — вверх мира, как у сцены),
+   key — ключевой над зрителем (0, 1, 0,35 в кадре камеры), fill — подсветка от зрителя (0, 0, 1); цель обеих — точка (0, 0, −1) в кадре камеры. key и fill — в группе rig, которая перед каждым
+   кадром встаёт на место той камеры, которой рисуют (scene.onBeforeRender): так одни и те же лампы светят и в перспективе (camera), и в ортокамере (camO, #184). Создаются один раз — ламп не прибавляется */
+const LIGHT_SCENE=[],LIGHT_CAM={hemi:null,key:null,fill:null,rig:null};
+function lightRig(on){if(!ok||!LIGHT_CAM.key)return;LIGHT_SCENE.forEach(l=>{l.visible=!on;});[LIGHT_CAM.hemi,LIGHT_CAM.key,LIGHT_CAM.fill].forEach(l=>{l.visible=!!on;});req3D();}
 function req3D(){need=Math.max(need,3);}
+function gridShow(on){if(GRID){GRID.visible=!!on;req3D();}}   // #201 сетка пола — галочка «Сетка пола» (ui.js); без 3D сетки нет
 try{renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.domElement.setAttribute('role','img');renderer.domElement.setAttribute('aria-label','3D-модель фигуры');stage.appendChild(renderer.domElement);}catch(e){ok=false;}
-if(ok){scene=new THREE.Scene();camera=new THREE.PerspectiveCamera(35,1,5,30000);camera.position.set(700,600,1400);
+if(ok){scene=new THREE.Scene();camera=new THREE.PerspectiveCamera(35,1,5,30000);camera.position.set(700,600,1400);camO=new THREE.OrthographicCamera(-1,1,1,-1,5,30000);
   labels=new THREE.CSS2DRenderer();labels.domElement.style.cssText='position:absolute;inset:0;pointer-events:none';labels.domElement.setAttribute('aria-hidden','true');stage.appendChild(labels.domElement);
   controls=new THREE.OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.target.set(0,300,0);
   scene.add(new THREE.HemisphereLight(0xf2f4f5,0xb4aea6,.8));
@@ -11,13 +21,50 @@ if(ok){scene=new THREE.Scene();camera=new THREE.PerspectiveCamera(35,1,5,30000);
   const d2=new THREE.DirectionalLight(0xbfd0e0,.35);d2.position.set(-1500,500,-900);scene.add(d2);
   // подсветка снизу-спереди: подбородок и низ шеи не проваливаются в черноту, детали различимы
   const d3=new THREE.DirectionalLight(0xfff4e8,.45);d3.position.set(400,-1400,1300);scene.add(d3);
+  scene.children.forEach(o=>{if(o.isLight)LIGHT_SCENE.push(o);});
+  {const L=LIGHT_CAM,t=new THREE.Object3D();L.hemi=new THREE.HemisphereLight(0xf2f4f5,0xb4aea6,.3);L.key=new THREE.DirectionalLight(0xffffff,.9);L.fill=new THREE.DirectionalLight(0xffffff,.22);L.rig=new THREE.Group();
+    t.position.set(0,0,-1);L.key.position.set(0,1,.35);L.fill.position.set(0,0,1);L.key.target=L.fill.target=t;L.rig.add(t,L.key,L.fill);[L.hemi,L.key,L.fill].forEach(l=>{l.visible=false;});scene.add(L.hemi,L.rig);
+    scene.onBeforeRender=(r,s,c)=>{if(!L.key.visible)return;L.rig.position.setFromMatrixPosition(c.matrixWorld);L.rig.quaternion.setFromRotationMatrix(c.matrixWorld);L.rig.updateMatrixWorld(true);};}
   root=new THREE.Group();scene.add(root);
-  const grid=new THREE.GridHelper(6000,60,0xb9c0bd,0xd5dad7);grid.material.transparent=true;grid.material.opacity=.5;scene.add(grid);}
+  GRID=new THREE.GridHelper(6000,60,0xb9c0bd,0xd5dad7);GRID.material.transparent=true;GRID.material.opacity=.5;scene.add(GRID);}
 const COL={steel:[0x6b737b,0x8a929a],inox:[0x9aa3ab,0xc2c9cf],corten:[0x8a4a2a,0xa8623a],alu:[0xa9b0b6,0xd0d5d9]};
+// «в гипсе» (#170, план Овчарки 6 Q5): у фигуры FIGURES.<id>.plaster все грани одним светло-серым, без разных тонов деталей; линии граней тоньше на вид (светлее)
+const PLASTER=[0x9a9c98,0x9a9c98],PLASTER_LINE=[0x5a6066,.55];
 let LBL=[];
 // R — результат buildParts, M3 — сетка в мм; o: {sel, small:Set, nums, mat, warn/blue/pierce — треугольники неплоских / самопересечённых / протыкающих граней}
+/* #169 материал кальки линиями: белые, поверх своих плит. Точка подтянута к камере на TL_OVER мм (отдельный проход с запасом по глубине) — линия не ныряет под плиту,
+   на которой лежит, а за другими частями фигуры (дальняя лапа за ближней) прячется. TL_OVER=Infinity — совсем без проверки глубины (Q2 буквально; тогда сквозь ближние
+   лапы видны линии внутренних сторон дальних — снимки .superpowers/night-25-s6b/t169after_*). Точка, у которой грань смотрит от камеры, отброшена (тонкие уши не просвечивают). */
+const TL_OVER=6;
+let TL_M=null;
+// transparent — рисуется в прозрачном проходе после линий граней и сгибов (иначе они затирают кальку там, где шов эталона идёт по ребру плиты), до разметки (renderOrder 3–5)
+function TL_MAT(){return TL_M||(TL_M=tlMat(0xffffff));}
+// тот же материал другого цвета (#176: разметка на оригинале — зелёные штрихи, красные концы); size — размер точки в пикселях экрана (для THREE.Points; у линий не действует)
+function tlMat(color,size=1){const free=!isFinite(TL_OVER);return new THREE.ShaderMaterial({uniforms:{color:{value:new THREE.Color(color)},over:{value:free?0:TL_OVER},size:{value:size*(renderer?renderer.getPixelRatio():1)}},depthTest:!free,depthWrite:false,transparent:true,
+  vertexShader:'attribute vec3 nrm;uniform float over;uniform float size;varying float vis;void main(){vec4 wp=modelMatrix*vec4(position,1.0);vec3 n=normalize(mat3(modelMatrix)*nrm),c=cameraPosition-wp.xyz;vis=dot(n,c)>0.0?1.0:0.0;wp.xyz+=normalize(c)*over;gl_Position=projectionMatrix*viewMatrix*wp;gl_PointSize=size;}',
+  fragmentShader:'uniform vec3 color;varying float vis;void main(){if(vis<0.5)discard;gl_FragColor=vec4(color,1.0);}'});}
+/* #181 разметка лентой толщиной в пикселях экрана (WebGL рисует линии в 1 px): вершины ленты — rbGeo (ribbon.js), здесь шейдер. Точка и соседние точки ломаной → экран,
+   сдвиг поперёк отрезка на полширины в сторону side; на стыке — по биссектрисе («митра», не длиннее двух полуширин), поэтому стыки без щелей. Ширина width — px CSS,
+   × pixelRatio рендерера; res — размер кадра в px (оба — перед отрисовкой, rbSize). o: width, opacity, over — подтяжка к камере, мм (как у tlMat), cull — отбросить точку,
+   у которой нормаль nrm смотрит от камеры, depthTest, depthWrite. Материалы — по одному на набор настроек, на всю страницу */
+const MK_W=3,MK_W_MIR=2,RB_M={};
+function rbMat(color,o={}){const k=[color,o.width,o.opacity,o.over,o.cull,o.depthTest,o.depthWrite].join('|');if(RB_M[k])return RB_M[k];
+  return RB_M[k]=new THREE.ShaderMaterial({uniforms:{color:{value:new THREE.Color(color)},opacity:{value:o.opacity==null?1:o.opacity},width:{value:o.width||MK_W},pr:{value:1},over:{value:o.over||0},res:{value:new THREE.Vector2(1,1)}},
+    defines:o.cull?{CULL:1}:{},depthTest:o.depthTest!==false,depthWrite:!!o.depthWrite,transparent:true,side:THREE.DoubleSide,
+    vertexShader:'attribute vec3 pa;attribute vec3 pb;attribute float side;uniform float width;uniform float pr;uniform float over;uniform vec2 res;varying float vis;\n#ifdef CULL\nattribute vec3 nrm;\n#endif\n'
+      +'vec4 clip(vec3 p){vec4 w=modelMatrix*vec4(p,1.0);w.xyz+=normalize(cameraPosition-w.xyz)*over;return projectionMatrix*viewMatrix*w;}vec2 scr(vec4 c){return c.xy/c.w*res*0.5;}'
+      +'void main(){vec4 c=clip(position);vec2 s=scr(c),d1=s-scr(clip(pa)),d2=scr(clip(pb))-s;if(length(d1)<1e-3)d1=d2;if(length(d2)<1e-3)d2=d1;if(length(d1)<1e-3){d1=vec2(1.0,0.0);d2=d1;}'
+      +'d1=normalize(d1);d2=normalize(d2);vec2 n1=vec2(-d1.y,d1.x),m=n1+vec2(-d2.y,d2.x);m=length(m)<1e-3?n1:normalize(m);'
+      +'c.xy+=m*(side*width*pr*0.5/max(dot(m,n1),0.5))/(res*0.5)*c.w;gl_Position=c;vis=1.0;\n#ifdef CULL\nvec4 wp=modelMatrix*vec4(position,1.0);vis=dot(normalize(mat3(modelMatrix)*nrm),cameraPosition-wp.xyz)>0.0?1.0:0.0;\n#endif\n}',
+    fragmentShader:'uniform vec3 color;uniform float opacity;varying float vis;void main(){if(vis<0.5)discard;gl_FragColor=vec4(color,opacity);}'});}
+// лента разметки на оригинале — как калька #169 (tlMat): подтяжка к камере на TL_OVER мм, обратная сторона по nrm отброшена, глубина проверяется (TL_OVER=Infinity — без неё)
+function rbTlMat(color,width){const free=!isFinite(TL_OVER);return rbMat(color,{width,over:free?0:TL_OVER,cull:true,depthTest:!free});}
+function rbSize(r,s,c,g,mat){r.getDrawingBufferSize(mat.uniforms.res.value);mat.uniforms.pr.value=r.getPixelRatio();}
+// отрезки парами точек (Float32Array, у материала с cull — с .nrm) → лента на сцену
+function rbMesh(seg,mat){const r=rbGeo(seg,mat.defines.CULL?seg.nrm:null),g=new THREE.BufferGeometry(),A=(k,a,n)=>g.setAttribute(k,new THREE.BufferAttribute(a,n));
+  A('position',r.pos,3);A('pa',r.pa,3);A('pb',r.pb,3);A('side',r.side,1);if(r.nrm)A('nrm',r.nrm,3);g.setIndex(new THREE.BufferAttribute(r.idx,1));const m=new THREE.Mesh(g,mat);m.onBeforeRender=rbSize;return m;}
 function build3D(M3,R,o){if(!ok)return;req3D();while(root.children.length){const c=root.children.pop();c.geometry&&c.geometry.dispose();if(c.element)c.element.remove();}LBL=[];
-  const {V,F}=M3,pos=new Float32Array(F.length*9),col=new Float32Array(F.length*9),[c0,c1]=(COL[o.mat]||COL.steel).map(x=>new THREE.Color(x)),sel=new THREE.Color(0xd0561f),red=new THREE.Color(0xd01f1f),amb=new THREE.Color(0xe0a020),blu=new THREE.Color(0x3a6fe0),vio=new THREE.Color(0x9b3fd6),nearC=new THREE.Color(0x9fd49a),tmp=new THREE.Color();
+  const {V,F}=M3,pos=new Float32Array(F.length*9),col=new Float32Array(F.length*9),[c0,c1]=(o.plaster?PLASTER:COL[o.mat]||COL.steel).map(x=>new THREE.Color(x)),sel=new THREE.Color(0xd0561f),red=new THREE.Color(0xd01f1f),amb=new THREE.Color(0xe0a020),blu=new THREE.Color(0x3a6fe0),vio=new THREE.Color(0x9b3fd6),nearC=new THREE.Color(0x9fd49a),tmp=new THREE.Color();
   // калька (o.tex): грани белые — цвет даёт текстура; выделения — подкраска поверх рисунка
   const tx=o.tex,wh=new THREE.Color(1,1,1),tint=c=>tx?tmp.copy(wh).lerp(c,.6):tmp.copy(c);
   // o.multi — Map(деталь → '#rrggbb'): каждая выбранная своим цветом (режим «Углы»)
@@ -26,7 +73,7 @@ function build3D(M3,R,o){if(!ok)return;req3D();while(root.children.length){const
     f.forEach((v,k)=>{pos.set(V[v],fi*9+k*3);col.set([tmp.r,tmp.g,tmp.b],fi*9+k*3);});});
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('color',new THREE.BufferAttribute(col,3));g.computeVertexNormals();
   let map=null;if(tx){g.setAttribute('uv',new THREE.BufferAttribute(tx.uv,2));if(!tx.tex){tx.tex=new THREE.DataTexture(tx.data,tx.W,tx.H,THREE.RGBAFormat);tx.tex.magFilter=tx.tex.minFilter=THREE.LinearFilter;tx.tex.generateMipmaps=false;tx.tex.needsUpdate=true;}map=tx.tex;}
-  // конь (решение грилинга Q3): освещение по грани — без блика, каждая плоская грань ровно одним цветом, «веера теней» нет
+  // конь и овчарка (решение грилинга Q3 по коню): освещение по грани — без блика, каждая плоская грань ровно одним цветом, «веера теней» нет
   const mesh=new THREE.Mesh(g,new THREE.MeshLambertMaterial({vertexColors:true,map,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1}));mesh.userData.pick=true;root.add(mesh);
   // подложки за прорезями — тёмные, утоплены внутрь
   if(o.backs&&o.backs.length){const bp=[];o.backs.forEach(P=>{const idx=P.map((_,i)=>i);earClip(P,idx).forEach(t=>t.forEach(i=>bp.push(...P[i])));});
@@ -34,10 +81,24 @@ function build3D(M3,R,o){if(!ok)return;req3D();while(root.children.length){const
   // швы между деталями — тёмные линии; открытый край — светлее
   // с калькой (o.diff): лишние швы — красные, недостающие швы эталона — жёлтые точки
   // с гибкой: гнутые стыки — тонким пунктиром
-  const L=[],Lo=[],Lr=[],Lb=[],RS=new Set(o.diff?o.diff.red:[]);R.edges.forEach((e,i)=>(e.open?Lo:RS.has(i)?Lr:o.bent&&o.bent(e)?Lb:L).push(...V[e.a],...V[e.b]));
+  const L=[],Lo=[],Lr=[],Lb=[],RS=new Set(o.diff?o.diff.red:[]);R.edges.forEach((e,i)=>{if(RS.has(i)&&!e.open){Lr.push(...V[e.a],...V[e.b]);return;}if(o.edges===false)return;(e.open?Lo:o.bent&&o.bent(e)?Lb:L).push(...V[e.a],...V[e.b]);});
   const seg=(arr,c,op)=>{if(!arr.length)return;const lg=new THREE.BufferGeometry();lg.setAttribute('position',new THREE.Float32BufferAttribute(arr,3));root.add(new THREE.LineSegments(lg,new THREE.LineBasicMaterial({color:c,transparent:true,opacity:op})));};
-  seg(L,0x15191b,.8);seg(Lo,0xd0561f,.9);seg(Lr,0xe01818,1);
+  if(o.plaster)seg(L,...PLASTER_LINE);else seg(L,0x15191b,.8);seg(Lo,0xd0561f,.9);seg(Lr,0xe01818,1);
   if(Lb.length){const bg=new THREE.BufferGeometry();bg.setAttribute('position',new THREE.Float32BufferAttribute(Lb,3));const ln=new THREE.LineSegments(bg,new THREE.LineDashedMaterial({color:0x2a6fd0,dashSize:4,gapSize:3,transparent:true,opacity:.9}));ln.computeLineDistances();root.add(ln);}
+  // калька линиями (#147): швы эталона — тонкие белые линии, уже поднятые над гранями на 0,6 мм (tlinesOnFigure); резкие при любом зуме
+  // #169 (план Овчарки 6, Q2): калька поверх своих плит сплошными линиями — второй проход тех же линий (TL_MAT: запас по глубине TL_OVER мм, глубину не пишет,
+  // обратная сторона по нормали .nrm из tlinesOnFigure отброшена) дорисовывает куски, которые ушли под плиты. Первый проход — как раньше (пишет глубину: калька поверх
+  // линий граней, разметка — поверх кальки); разметка, линии граней и сгибов не менялись
+  if(o.tlines&&o.tlines.length){const tg=new THREE.BufferGeometry();tg.setAttribute('position',new THREE.BufferAttribute(o.tlines,3));const tl=new THREE.LineSegments(tg,new THREE.LineBasicMaterial({color:0xffffff}));tl.renderOrder=2;root.add(tl);
+    if(o.tlines.nrm&&o.tlines.nrm.length===o.tlines.length){const tg2=new THREE.BufferGeometry();tg2.setAttribute('position',new THREE.BufferAttribute(o.tlines,3));tg2.setAttribute('nrm',new THREE.BufferAttribute(o.tlines.nrm,3));
+      const t2=new THREE.LineSegments(tg2,TL_MAT());t2.renderOrder=2;root.add(t2);}}
+  // разметка (#150): свои штрихи оранжевые, зеркальные (симметрия) — бледные; точки текущей линии
+  // #181: лентой rbMat (MK_W px, зеркальные MK_W_MIR) с той же глубиной, что у прежних линий (проверка и запись); transparent — в проходе после добивки кальки (#169): разметка поверх неё
+  if(o.markup){const ml=(arr,op,w)=>{if(!arr.length)return;const l=rbMesh(arr,rbMat(0xe07a35,{width:w,opacity:op,depthWrite:true}));l.renderOrder=3;root.add(l);};
+    ml(o.markup.own,1,MK_W);ml(o.markup.mirror,.35,MK_W_MIR);
+    // отказы «Нарезать» (#152): красные, причина подписью у середины штриха
+    if(o.markup.bad&&o.markup.bad.length){const l3=rbMesh(o.markup.bad,rbMat(0xd01f1f,{width:MK_W,depthWrite:true}));l3.renderOrder=4;root.add(l3);}
+    (o.markup.why||[]).forEach(w=>{const el=document.createElement('span');el.className='mkwhy';el.textContent=w.t;const lb=new THREE.CSS2DObject(el);lb.position.set(...w.p);root.add(lb);if(w.n){lb.userData.n=w.n;LBL.push(lb);}});if(o.markup.pts&&o.markup.pts.length){const pg=new THREE.BufferGeometry();pg.setAttribute('position',new THREE.BufferAttribute(o.markup.pts,3));const mp=new THREE.Points(pg,new THREE.PointsMaterial({color:0xe07a35,size:8,sizeAttenuation:false,depthTest:false,transparent:true}));mp.renderOrder=5;root.add(mp);}}
   if(o.diff&&o.diff.yel.length){const yg=new THREE.BufferGeometry();yg.setAttribute('position',new THREE.BufferAttribute(o.diff.yel,3));root.add(new THREE.Points(yg,new THREE.PointsMaterial({color:0xffc400,size:5,sizeAttenuation:false})));}
   // редактор: точки; выбранная — крупная оранжевая
   if(o.verts){const pg=new THREE.BufferGeometry();pg.setAttribute('position',new THREE.Float32BufferAttribute(V.flat(),3));root.add(new THREE.Points(pg,new THREE.PointsMaterial({color:0x1f8fe0,size:7,sizeAttenuation:false})));
@@ -46,40 +107,52 @@ function build3D(M3,R,o){if(!ok)return;req3D();while(root.children.length){const
   if(o.nums)R.parts.forEach(p=>{const el=document.createElement('span');el.className='pno'+(p.id===o.sel?' on':'');el.textContent=p.no;const l=new THREE.CSS2DObject(el);
     l.position.set(...V3.add(partLabelPt(p,M3),V3.mul(p.n,3)));l.userData.n=p.n;root.add(l);LBL.push(l);});}
 // номера — только у граней, повёрнутых к камере
-function lblVis(){const cp=camera.position;LBL.forEach(l=>{const p=l.position,n=l.userData.n,v=(cp.x-p.x)*n[0]+(cp.y-p.y)*n[1]+(cp.z-p.z)*n[2];l.visible=v>0;});}
-function flyTo(p,t){req3D();camAnim={p0:camera.position.clone(),t0:controls.target.clone(),p1:p,t1:t,s:performance.now()};}
+function lblVis(){const cp=curCam().position;LBL.forEach(l=>{const p=l.position,n=l.userData.n,v=(cp.x-p.x)*n[0]+(cp.y-p.y)*n[1]+(cp.z-p.z)*n[2];l.visible=v>0;});}
+function flyTo(p,t,want){if(VIEW.ortho)viewOrtho(false);VIEW.want=want||'';req3D();camAnim={p0:camera.position.clone(),t0:controls.target.clone(),p1:p,t1:t,s:performance.now()};}
 // полёт по дуге вокруг цели, а не по прямой (иначе при повороте на другую сторону камера проходит сквозь фигуру)
 function arcDir(A,e){const d0=A.p0.clone().sub(A.t0),d1=A.p1.clone().sub(A.t1),l=d0.length()*(1-e)+d1.length()*e,u0=d0.normalize(),u1=d1.normalize();let w=u0.angleTo(u1);
   if(w<1e-3)return u0.lerp(u1,e).normalize().multiplyScalar(l);if(w>3.1){u1.add(new THREE.Vector3(0,.05,0)).normalize();w=u0.angleTo(u1);}
   return u0.multiplyScalar(Math.sin((1-e)*w)/Math.sin(w)).add(u1.multiplyScalar(Math.sin(e*w)/Math.sin(w))).normalize().multiplyScalar(l);}
 // подлететь к детали: она лицом к зрителю (partCam в mesh.js)
 function focusPart(p,box){if(!ok||!p)return;const cur=camera.position.clone().sub(controls.target).normalize(),r=partCam(p.c,p.n,Math.max(p.L||0,p.W||0),box,[cur.x,cur.y,cur.z],camera.fov);flyTo(new THREE.Vector3(...r.pos),new THREE.Vector3(...r.target));}
-function fitBox(b,instant){if(!ok)return;sizeStage();const c=new THREE.Vector3((b.min[0]+b.max[0])/2,(b.min[1]+b.max[1])/2,(b.min[2]+b.max[2])/2);
+function fitBox(b,instant,k){if(!ok)return;viewOrtho(false);sizeStage();const w=typeof OW!=='undefined'&&OW.on&&(k==='front'||k==='side')?k:'';   // #184: орто — только «Спереди» / «Сбоку» (viewDir) у фигуры режима обводки
+  const c=new THREE.Vector3((b.min[0]+b.max[0])/2,(b.min[1]+b.max[1])/2,(b.min[2]+b.max[2])/2);
   let dir=camera.position.clone().sub(controls.target).normalize();if(!isFinite(dir.x))dir=new THREE.Vector3(.45,.3,.85).normalize();
   // расстояние — чтобы все 8 углов габарита влезли и по высоте, и по ширине кадра
   const up=new THREE.Vector3(0,1,0),rt=new THREE.Vector3().crossVectors(up,dir).normalize(),u2=new THREE.Vector3().crossVectors(dir,rt),tv=Math.tan(camera.fov*Math.PI/360)*.88,th=tv*camera.aspect;let dist=0;
   for(let k=0;k<8;k++){const q=new THREE.Vector3(k&1?b.max[0]:b.min[0],k&2?b.max[1]:b.min[1],k&4?b.max[2]:b.min[2]).sub(c),z=q.dot(dir);dist=Math.max(dist,Math.abs(q.dot(rt))/th+z,Math.abs(q.dot(u2))/tv+z);}
-  const p=c.clone().add(dir.multiplyScalar(dist+20));if(instant){camera.position.copy(p);controls.target.copy(c);req3D();}else flyTo(p,c);}
-function viewDir(k,b,inst){if(!ok)return;const D={front:[0,0,1],side:[1,0,0],top:[0,1,.0001],iso:[.45,.3,.85]}[k];camera.position.copy(controls.target.clone().add(new THREE.Vector3(...D).normalize().multiplyScalar(camera.position.distanceTo(controls.target))));fitBox(b,inst);}
+  const p=c.clone().add(dir.multiplyScalar(dist+20));if(instant){camera.position.copy(p);controls.target.copy(c);VIEW.want='';if(w)viewOrtho(true,w);req3D();}else flyTo(p,c,w);}
+function viewDir(k,b,inst){if(!ok)return;viewOrtho(false);const D={front:[0,0,1],side:[1,0,0],top:[0,1,.0001],iso:[.45,.3,.85]}[k];camera.position.copy(controls.target.clone().add(new THREE.Vector3(...D).normalize().multiplyScalar(camera.position.distanceTo(controls.target))));fitBox(b,inst,k);}
 // под курсором: номер треугольника
-function pickTri(ev){if(!ok)return -1;const r=renderer.domElement.getBoundingClientRect(),m=new THREE.Vector2((ev.clientX-r.left)/r.width*2-1,-(ev.clientY-r.top)/r.height*2+1),rc=new THREE.Raycaster();rc.setFromCamera(m,camera);
+function pickTri(ev){if(!ok)return -1;const r=renderer.domElement.getBoundingClientRect(),m=new THREE.Vector2((ev.clientX-r.left)/r.width*2-1,-(ev.clientY-r.top)/r.height*2+1),rc=new THREE.Raycaster();rc.setFromCamera(m,curCam());
   const h=rc.intersectObjects(root.children.filter(o=>o.userData.pick),false)[0];return h?h.faceIndex:-1;}
 // точка поверхности под курсором
-function pickHit(ev){if(!ok)return null;const r=renderer.domElement.getBoundingClientRect(),m=new THREE.Vector2((ev.clientX-r.left)/r.width*2-1,-(ev.clientY-r.top)/r.height*2+1),rc=new THREE.Raycaster();rc.setFromCamera(m,camera);
+function pickHit(ev){if(!ok)return null;const r=renderer.domElement.getBoundingClientRect(),m=new THREE.Vector2((ev.clientX-r.left)/r.width*2-1,-(ev.clientY-r.top)/r.height*2+1),rc=new THREE.Raycaster();rc.setFromCamera(m,curCam());
   const h=rc.intersectObjects(root.children.filter(o=>o.userData.pick),false)[0];return h?[h.point.x,h.point.y,h.point.z]:null;}
 // точка под курсором (ближе 14 px и не за гранью)
-function pickVert(ev,V){if(!ok)return -1;const r=renderer.domElement.getBoundingClientRect(),mx=ev.clientX-r.left,my=ev.clientY-r.top,m=new THREE.Vector2(mx/r.width*2-1,-my/r.height*2+1),rc=new THREE.Raycaster();rc.setFromCamera(m,camera);
+function pickVert(ev,V){if(!ok)return -1;const r=renderer.domElement.getBoundingClientRect(),mx=ev.clientX-r.left,my=ev.clientY-r.top,m=new THREE.Vector2(mx/r.width*2-1,-my/r.height*2+1),rc=new THREE.Raycaster();rc.setFromCamera(m,curCam());
   const h=rc.intersectObjects(root.children.filter(o=>o.userData.pick),false)[0],hd=h?h.distance:Infinity;let best=-1,bd=14;const q=new THREE.Vector3();
-  V.forEach((p,i)=>{q.set(p[0],p[1],p[2]).project(camera);if(q.z>1)return;const d=Math.hypot((q.x+1)/2*r.width-mx,(1-q.y)/2*r.height-my);if(d>=bd)return;if(camera.position.distanceTo(new THREE.Vector3(...p))>hd+8)return;bd=d;best=i;});return best;}
+  V.forEach((p,i)=>{q.set(p[0],p[1],p[2]).project(curCam());if(q.z>1)return;const d=Math.hypot((q.x+1)/2*r.width-mx,(1-q.y)/2*r.height-my);if(d>=bd)return;if(curCam().position.distanceTo(new THREE.Vector3(...p))>hd+8)return;bd=d;best=i;});return best;}
 // точка на плоскости, проходящей через p поперёк взгляда — для перетаскивания
-function dragPoint(ev,p){const r=renderer.domElement.getBoundingClientRect(),m=new THREE.Vector2((ev.clientX-r.left)/r.width*2-1,-(ev.clientY-r.top)/r.height*2+1),rc=new THREE.Raycaster();rc.setFromCamera(m,camera);
-  const n=new THREE.Vector3();camera.getWorldDirection(n);const pl=new THREE.Plane().setFromNormalAndCoplanarPoint(n,new THREE.Vector3(...p)),o=new THREE.Vector3();return rc.ray.intersectPlane(pl,o)?[o.x,o.y,o.z]:null;}
-function sizeStage(){if(!ok)return;req3D();const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);labels.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();}
+function dragPoint(ev,p){const r=renderer.domElement.getBoundingClientRect(),m=new THREE.Vector2((ev.clientX-r.left)/r.width*2-1,-(ev.clientY-r.top)/r.height*2+1),rc=new THREE.Raycaster();rc.setFromCamera(m,curCam());
+  const n=new THREE.Vector3();curCam().getWorldDirection(n);const pl=new THREE.Plane().setFromNormalAndCoplanarPoint(n,new THREE.Vector3(...p)),o=new THREE.Vector3();return rc.ray.intersectPlane(pl,o)?[o.x,o.y,o.z]:null;}
+function sizeStage(){if(!ok)return;req3D();const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);labels.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();orthoFrame();}
+/* #184 ортокамера «Спереди» / «Сбоку» у фигур режима обводки: camO встаёт на место перспективной камеры — то же расстояние по оси вида (лента разметки tlMat / rbMat подтягивается
+   к cameraPosition на TL_OVER мм и отсекает обратную сторону по нему: так лента не уходит за модель), полувысота кадра — owOrthoHalf (на плоскости цели тот же масштаб, модель не прыгает).
+   Колесо в орто — camO.zoom (так OrbitControls делает с ортокамерой), сдвиг — вместе с целью; выход — перспектива с того же направления на расстоянии half / camO.zoom / tan(fov/2) */
+function orthoFrame(){if(!camO)return;const h=VIEW.half,a=camera.aspect;camO.left=-h*a;camO.right=h*a;camO.top=h;camO.bottom=-h;camO.updateProjectionMatrix();}
+function viewOrtho(on,k){if(!ok)return;const t=controls.target;
+  if(on){VIEW.half=owOrthoHalf(camera.position.distanceTo(t),camera.fov);VIEW.axis=camera.position.clone().sub(t).normalize();camO.position.copy(camera.position);camO.up.copy(camera.up);camO.zoom=1;orthoFrame();camO.lookAt(t);camO.updateMatrixWorld();controls.object=camO;VIEW.ortho=true;VIEW.key=k;}
+  else if(VIEW.ortho){camera.position.copy(t).add(camO.position.clone().sub(t).normalize().multiplyScalar(VIEW.half/camO.zoom/Math.tan(camera.fov*Math.PI/360)));camera.lookAt(t);camera.updateMatrixWorld();controls.object=camera;VIEW.ortho=false;VIEW.key='';}else{req3D();return;}
+  if(typeof OW!=='undefined'&&OW.on&&OW.o3)renderAll();req3D();}   // #184: вошли в орто или вышли — плоская калька или проекция фото (owRender)
 if(ok){new ResizeObserver(sizeStage).observe(stage);sizeStage();
-  (function loop(){requestAnimationFrame(loop);if(camAnim){const k=Math.min(1,(performance.now()-camAnim.s)/600),e=k<.5?2*k*k:1-(-2*k+2)**2/2;controls.target.lerpVectors(camAnim.t0,camAnim.t1,e);camera.position.copy(controls.target).add(arcDir(camAnim,e));if(k>=1)camAnim=null;}
-    controls.update();if(!camAnim&&need<=0)return;need--;lblVis();renderer.render(scene,camera);labels.render(scene,camera);})();
+  (function loop(){requestAnimationFrame(loop);if(camAnim){const k=Math.min(1,(performance.now()-camAnim.s)/600),e=k<.5?2*k*k:1-(-2*k+2)**2/2;controls.target.lerpVectors(camAnim.t0,camAnim.t1,e);camera.position.copy(controls.target).add(arcDir(camAnim,e));if(k>=1){camAnim=null;if(VIEW.want){const w=VIEW.want;VIEW.want='';viewOrtho(true,w);}}}
+    controls.update();if(!camAnim&&need<=0)return;need--;lblVis();renderer.render(scene,curCam());labels.render(scene,curCam());})();
   // рисуем только когда что-то изменилось
-  controls.addEventListener('change',req3D);['pointermove','pointerdown','pointerup','wheel','keydown','input','change','click'].forEach(e=>addEventListener(e,req3D,{passive:true,capture:true}));}
+  controls.addEventListener('change',req3D);
+  // #184: в орто повернули мышью дальше 1° от оси вида — перспектива (сдвиг и колесо направление не меняют — остаётся орто)
+  controls.addEventListener('change',()=>{if(VIEW.ortho&&!camAnim&&camO.position.clone().sub(controls.target).angleTo(VIEW.axis)>Math.PI/180)viewOrtho(false);});
+  ['pointermove','pointerdown','pointerup','wheel','keydown','input','change','click'].forEach(e=>addEventListener(e,req3D,{passive:true,capture:true}));}
 /* ---------- снимки куска для карт деталей: та же фигура, что в 3D, кусок — оранжевым, зеркальный — синим ---------- */
 // свой рендерер и сцена — основной вид не трогаем; сетка строится один раз на фигуру (CUR.M3), на кусок меняются только цвета
 let SHOT=null;

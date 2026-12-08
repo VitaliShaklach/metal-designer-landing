@@ -22,7 +22,18 @@ function figureMesh(id,cell=12){const f=FIGURES[id];if(f.poly)return f.build();i
    Версия файла — та же, что у figures.js (?v= из его src), отдельно поднимать не нужно. */
 const LAZY={models:{ok:()=>typeof MODELS!=='undefined',wait:null}};
 const LAZY_V=(typeof document!=='undefined'&&document.currentScript&&/\?v=[^&#]*/.exec(document.currentScript.src)||[''])[0];
-function figureReady(id,cb,fail){const n=FIGURES[id]&&FIGURES[id].need,L=LAZY[n];if(!L||L.ok())return true;
+function figureReady(id,cb,fail){return lazyReady(FIGURES[id]&&FIGURES[id].need,cb,fail);}
+// то же для любого ленивого файла js/<n>.js по имени (фото-кальки #178 — PHOTOS, не фигура)
+function lazyReady(n,cb,fail){const L=LAZY[n];if(!L||L.ok())return true;
   if(!L.wait){L.wait=[];const s=document.createElement('script'),end=()=>{const w=L.wait;L.wait=null;w.forEach(([c,f])=>L.ok()?c():f&&f());};
     s.src='js/'+n+'.js'+LAZY_V;s.onload=end;s.onerror=()=>{s.remove();end();};document.head.appendChild(s);}
   L.wait.push([cb,fail]);return false;}
+
+/* ---------- Страница коня (#226): одна фигура — «Конь» из плит 34 мастерской (workshop-m3k8w/js/plates-horsep34.js, Blender-правки #206), копия в js/plates-horse.js.
+   Движок — копия мастерской; её фигуры, кальки и разметки здесь не подключены. S7P, HP, figModel оставлены пустыми/как есть: на них ссылаются ui.js и markup-store.js */
+const S7P=[],HP=[];
+FIGURES.horse={name:'Конь',model:'horse',H:1000,poly:true,plaster:true,need:'plates-horse',build:()=>modelPoly('horse')};
+LAZY['plates-horse']={ok:()=>typeof MODELS_POLY!=='undefined'&&!!MODELS_POLY.horse,wait:null};
+const figModel=id=>(FIGURES[id]||{}).model||'horse';
+const plateNo=id=>(/(\d+)$/.exec(id)||[,id])[1];
+

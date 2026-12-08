@@ -4,11 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Конь — фигура из листа · Редактор</title>
-<meta name="description" content="Голова коня из листа металла в трёх вариантах сложности. Растягивайте фигуру — детали, масса, длина реза и швов пересчитываются.">
+<meta name="description" content="Голова коня на стену из листа металла, высота 1000 мм. Растягивайте фигуру — детали, масса, длина реза и швов пересчитываются.">
 <link rel="icon" href="../editor/mangal/img/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../fonts/fonts.css?v=2026-11-21a">
-<link rel="stylesheet" href="../editor/editor.css?v=2026-11-21a">
-<link rel="stylesheet" href="css/style.css?v=2026-11-21a">
+<link rel="stylesheet" href="../fonts/fonts.css?v=2026-12-09a">
+<link rel="stylesheet" href="../editor/editor.css?v=2026-12-09a">
+<link rel="stylesheet" href="css/style.css?v=2026-12-09a">
+<!-- #226 страница коня: движок и вёрстка — копия мастерской (workshop-m3k8w); инструменты мастерской (разметка, сверка, кальки, оригинал, выбор модели) спрятаны -->
+<style>#modelLbl,#figLbl,#origBox,#mkBox,#traceRow,#calkaRow,#modelRow,#diffRow,#diffNo,#edTrace,#edMore,#nearSave{display:none!important}</style>
 </head>
 <body>
 <div class="edbar">
@@ -27,10 +29,12 @@
 
   <section>
     <div class="pick">
-      <label><span class="t">Название</span><input id="mName" class="inp" value=""></label>
-      <label><span class="t">Фигура</span><select id="figSel"><option value="horse50">Конь (50)</option><option value="horse100">Конь (100)</option><option value="horse150" selected>Конь (150)</option></select></label>
+      <label id="modelLbl" hidden><span class="t">Модель</span><select id="modelSel"><option value="horse" selected>Конь</option></select></label>
+      <label hidden><span class="t">Название</span><input id="mName" class="inp" value=""></label>
+      <label id="figLbl" hidden><span class="t">Фигура</span><select id="figSel"><option value="horse" selected>Конь</option></select></label>
       <div class="btns"><button id="bOpen" type="button">Открыть модель</button><button id="bSave" type="button">Сохранить</button></div>
-      <input type="file" id="fileIn" accept=".obj,.stl,.glb,.json" hidden>
+      <button type="button" class="nearsave" id="nearSave" hidden></button>
+      <input type="file" id="fileIn" accept=".obj,.stl,.glb,.json,.png,.jpg,.jpeg,.webp" multiple hidden>
       <span class="pickhint" id="msg"></span>
     </div>
     <div class="studio">
@@ -39,11 +43,17 @@
         <div class="vbar"><button data-v="iso" type="button" title="Объёмный вид под углом">3D</button><button data-v="front" type="button" title="Вид спереди, на морду">Спереди</button><button data-v="side" type="button" title="Вид сбоку, в профиль">Сбоку</button><button data-v="top" type="button" title="Вид сверху">Сверху</button><button id="bFit" type="button" title="Показать фигуру целиком">Всё</button><button id="bAng" class="angbtn" type="button" aria-pressed="false" title="Углы между деталями: тапайте детали по очереди">∠ Углы</button></div>
         <div class="angcard" id="angCard" hidden></div>
         <div class="hovtag" id="hovTag" hidden></div>
+        <div class="mkaim" id="mkAim" hidden></div>
         <div class="hint" id="hint">Клик по грани — деталь · колесо — масштаб · правая кнопка — сдвиг</div>
       </div>
       <button class="drawerbtn" id="drawerBtn" type="button" aria-expanded="false">Панель</button>
       <div class="controls" id="controls">
         <div class="drawerhead"><b>Панель</b><button type="button" id="drawerClose" aria-label="Закрыть">✕</button></div>
+
+        <div class="grp" id="origBox" hidden><p class="note" id="origNote"></p>
+          <label class="chk"><input type="checkbox" id="cOrigTex" checked><span>Текстура</span></label>
+          <label class="rng" id="toneRow"><span>Тон гипса: <b id="toneVal">1</b></span><input type="range" id="sTone" min="1" max="6" step="1" value="1"></label></div>
+        <label class="chk" id="gridRow"><input type="checkbox" id="cGrid" checked><span>Сетка пола</span></label>
 
         <div class="grp shut" data-g="size"><button type="button" class="gt">Размер фигуры</button>
           <div class="xyz3"><label>Высота<input class="inp" id="dH" type="number" min="50" step="10"></label><label>Ширина<input class="inp" id="dW" type="number" min="50" step="10"></label><label>Глубина<input class="inp" id="dD" type="number" min="50" step="10"></label></div>
@@ -52,13 +62,42 @@
         </div>
 
         <div class="grp shut" data-g="edit"><button type="button" class="gt">Редактор</button>
-          <label class="chk"><input type="checkbox" id="cEdit"><span>Править фигуру<small>На модели появятся точки: клик по точке — выбрать, тянуть мышкой — двигать. Клик по грани — выбрать грань</small></span></label>
+          <label class="chk"><input type="checkbox" id="cEdit"><span>Править фигуру<small>Клик по грани — выбрать грань. Точки углов — по галочке ниже</small></span></label>
           <div id="edBox" hidden>
-            <label class="chk"><input type="checkbox" id="cSym" checked><span>Симметрия<small>Левая половина повторяет правую — для животных удобно</small></span></label>
+            <label class="chk" id="symRow"><input type="checkbox" id="cSym" checked><span>Симметрия<small>Левая половина повторяет правую — для животных удобно</small></span></label>
+            <p class="note laynote">Что показывать</p>
+            <label class="chk"><input type="checkbox" id="cLEdges" checked><span>Линии граней</span></label>
+            <label class="chk"><input type="checkbox" id="cLVerts"><span>Точки углов</span></label>
             <label class="chk" id="traceRow" hidden><input type="checkbox" id="cTrace"><span>Калька</span></label>
+            <div id="calkaRow"><select class="inp" id="traceSel" hidden></select><label class="chk" id="seamWRow" hidden><input type="checkbox" id="cSeamW"><span>Белые швы</span></label></div>
+            <label class="chk" id="modelRow" hidden><input type="checkbox" id="cModel" checked><span>Модель<small>Снимите — видно только фото, модель скрыта, но штрихи за ней не просвечивают</small></span></label>
+            <label class="chk" id="diffRow" hidden><input type="checkbox" id="cDiff"><span>Подсказки сверки</span></label>
+            <p class="note" id="diffNo" hidden style="margin:-4px 0 8px 26px">У этой кальки нет сверки — только линии формы</p>
             <div id="edSel" class="edsel"></div>
+            <div id="mkBox" hidden>
+              <details class="fn fn0" id="secMk" open><summary class="fnh">Разметка <button type="button" id="bKeys" aria-expanded="false" aria-controls="keysBox" aria-label="Горячие клавиши разметки">⌨</button></summary>
+              <ul class="note" id="keysBox" hidden></ul>
+              <div class="edbtns" id="mkTools"><button type="button" data-tool="line" id="mk_line">Линия</button><button type="button" data-tool="pen" id="mk_pen">Карандаш</button><button type="button" data-tool="cross" id="mk_cross">Зачеркнуть</button><button type="button" data-tool="erase" id="mk_erase">Ластик</button></div>
+              <label class="chk"><input type="checkbox" id="cMagnet" checked><span>Магнит</span></label>
+              <label class="chk"><input type="checkbox" id="cPoints"><span>Точки</span></label></details>
+              <div id="thrBox"><p class="fnh" id="thrGrp"><span id="thr">Сверка с оригиналом</span></p>
+              <details id="creaseGrp" class="fn"><summary class="fns">Изломы<span class="fnb" id="fnb-crease"></span></summary><label class="chk"><input type="checkbox" id="cCrease"><span>Изломы</span></label>
+                <div id="creaseBox" hidden><label class="chk"><input type="checkbox" id="cCreaseFree"><span>Только без линии</span></label><p class="note">Расстояние — из «Линия дальше» в «Где нет линии»</p></div><div class="row2 thrf" id="thrf-crease"></div><p class="note" id="creaseNote"></p></details>
+              <details id="missGrp" class="fn"><summary class="fns">Где нет линии<span class="fnb" id="fnb-miss"></span></summary><div class="btns"><button id="bMiss" type="button">Где нет линии</button></div>
+                <label class="chk"><input type="checkbox" id="cSeamDark"><span>Тёмные швы</span></label>
+                <div class="row2 thrf" id="thrf-miss"></div><p class="note" id="missNote"></p>
+                <div class="btns missbar" id="missBar" hidden><button id="bMissPrev" type="button" aria-label="Предыдущий кусок">◀</button><span id="missNo"></span><button id="bMissNext" type="button" aria-label="Следующий кусок">▶</button></div></details>
+              <details id="nearGrp" class="fn"><summary class="fns">Близкие места<span class="fnb" id="fnb-near"></span></summary><div class="btns"><button id="bNear" type="button" aria-pressed="false"><span id="nearLbl">Близкие места</span></button></div>
+                <div class="row2 thrf" id="thrf-near"></div>
+                <div id="nearBox" hidden><p class="note" id="nearInfo"></p><div class="btns"><button id="bNearFix" type="button">Свести</button><button id="bNearDel" type="button">Удалить крошку</button><button id="bNearSkip" type="button">Пропустить</button></div></div>
+                <p class="note" id="nearNote"></p></details></div>
+              <div class="btns"><button id="bMkApply" type="button">Нарезать</button><button id="bMkClear" type="button">Очистить разметку</button></div>
+              <p class="note" id="mkNote"></p>
+            </div>
+            <details id="edMore"><summary>Другие операции</summary>
             <div class="row2"><label>На сколько, мм<input class="inp" id="edD" type="number" value="30" min="1" step="5"></label><span></span></div>
             <div class="edbtns" id="edOps"><button type="button" data-op="extrude" id="op_extrude">Выдавить</button><button type="button" data-op="inset" id="op_inset">Вдавить</button><button type="button" data-op="bump" id="op_bump">Бугор</button><button type="button" data-op="pit" id="op_pit">Впадина</button><button type="button" data-op="split" id="op_split">Разрезать пополам</button><button type="button" data-op="del" id="op_del">Удалить грань</button><button type="button" data-op="merge" id="op_merge">Убрать шов</button><button type="button" data-op="cut" id="op_cut">Провести шов</button></div>
+            </details>
             <p class="note" id="edPlan"></p>
             <p class="note" id="edTrace" hidden></p>
             <div class="btns" id="edFix"><button id="bFlat" type="button">Выровнять грани</button><button id="bTri" type="button">Разбить на треугольники</button></div>
@@ -159,28 +198,39 @@
 </div>
 
 <div class="zoom" id="zoom" hidden><div class="zoombar"><span id="zoomTtl"></span><button type="button" id="zoomOut" aria-label="Мельче">−</button><span id="zoomK">100%</span><button type="button" id="zoomIn" aria-label="Крупнее">+</button><button type="button" id="zoomFit">Весь лист</button><button type="button" id="zoomX" aria-label="Закрыть">✕</button></div><div class="zoombox" id="zoomBox"></div></div>
-<script src="../vendor/three/three.min.js?v=2026-11-21a"></script>
-<script src="../vendor/three/OrbitControls.js?v=2026-11-21a"></script>
-<script src="../vendor/three/CSS2DRenderer.js?v=2026-11-21a"></script>
-<script src="../editor/common/calc.js?v=2026-11-21a"></script>
-<script src="js/mesh.js?v=2026-11-21a"></script>
-<script src="js/models-poly.js?v=2026-11-21a"></script>
-<script src="js/figures.js?v=2026-11-21a"></script>
-<script src="js/plates-horse50.js?v=2026-11-21a"></script>
-<script src="js/plates-horse100.js?v=2026-11-21a"></script>
-<script src="js/plates-horse150.js?v=2026-11-21a"></script>
-<script src="js/edit.js?v=2026-11-21a"></script>
-<script src="js/trace.js?v=2026-11-21a"></script>
-<script src="js/view3d.js?v=2026-11-21a"></script>
-<script src="js/prod.js?v=2026-11-21a"></script>
-<script src="js/bend.js?v=2026-11-21a"></script>
-<script src="js/bend3d.js?v=2026-11-21a"></script>
-<script src="js/slots.js?v=2026-11-21a"></script>
-<script src="js/sheets.js?v=2026-11-21a"></script>
-<script src="js/ui.js?v=2026-11-21a"></script>
-<script src="js/angles-core.js?v=2026-11-21a"></script>
-<script src="js/angles.js?v=2026-11-21a"></script>
-<script src="js/tips.js?v=2026-11-21a"></script>
+<script src="../vendor/three/three.min.js?v=2026-12-09a"></script>
+<script src="../vendor/three/OrbitControls.js?v=2026-12-09a"></script>
+<script src="../vendor/three/CSS2DRenderer.js?v=2026-12-09a"></script>
+<script src="../editor/common/calc.js?v=2026-12-09a"></script>
+<script src="js/mesh.js?v=2026-12-09a"></script>
+<script src="js/models-poly.js?v=2026-12-09a"></script>
+<script src="js/figures.js?v=2026-12-09a"></script>
+<script src="js/layers.js?v=2026-12-09a"></script>
+<script src="js/edit.js?v=2026-12-09a"></script>
+<script src="js/versions.js?v=2026-12-09a"></script>
+<script src="js/markup-store.js?v=2026-12-09a"></script>
+<script src="js/trace.js?v=2026-12-09a"></script>
+<script src="js/tlines.js?v=2026-12-09a"></script>
+<script src="js/markup.js?v=2026-12-09a"></script>
+<script src="js/apply.js?v=2026-12-09a"></script>
+<script src="js/ribbon.js?v=2026-12-09a"></script>
+<script src="js/view3d.js?v=2026-12-09a"></script>
+<script src="js/orig.js?v=2026-12-09a"></script>
+<script src="js/ow-core.js?v=2026-12-09a"></script>
+<script src="js/ow-miss.js?v=2026-12-09a"></script>
+<script src="js/ow-thr.js?v=2026-12-09a"></script>
+<script src="js/ow-near.js?v=2026-12-09a"></script>
+<script src="js/ow-crease.js?v=2026-12-09a"></script>
+<script src="js/owork.js?v=2026-12-09a"></script>
+<script src="js/prod.js?v=2026-12-09a"></script>
+<script src="js/bend.js?v=2026-12-09a"></script>
+<script src="js/bend3d.js?v=2026-12-09a"></script>
+<script src="js/slots.js?v=2026-12-09a"></script>
+<script src="js/sheets.js?v=2026-12-09a"></script>
+<script src="js/ui.js?v=2026-12-09a"></script>
+<script src="js/angles-core.js?v=2026-12-09a"></script>
+<script src="js/angles.js?v=2026-12-09a"></script>
+<script src="js/tips.js?v=2026-12-09a"></script>
 <div id="printBox"></div>
 </body>
 </html>

@@ -29,7 +29,8 @@ function traceMap(b0,b1){const s=[0,1,2].map(k=>b0.size[k]/(b1.size[k]||1)),c0=(
   const f=p=>[(p[0]-c1)*s[0]+c0,(p[1]-b1.min[1])*s[1]+b0.min[1],(p[2]-b1.min[2])*s[2]+b0.min[2]];f.s=s;
   f.inv=p=>[(p[0]-c0)/s[0]+c1,(p[1]-b0.min[1])/s[1]+b1.min[1],(p[2]-b0.min[2])/s[2]+b1.min[2]];return f;}
 /* атлас: каждая грань-многоугольник — прямоугольник в своей плоскости (шаг tx мм), раскладка полками; тексель → точка грани → кадр эталона →
-   ближайшая точка облака (сперва рядом, потом вдоль нормали ±2…6 мм — грани у нас выровнены и могут отходить от поверхности эталона) */
+   ближайшая точка облака (сперва рядом, потом вдоль нормали ±2…30 мм — грани у нас выровнены и могут отходить от поверхности эталона;
+   у Овчарки 3 плиты конвейера с допуском mm=25 отходят от гладкой модели на 10–20 мм — при ±6 мм серыми оставалось 26 % граней, при ±30 — 1,5 %, тикет #142) */
 function traceAtlas(V,P,F,T,map,t,tx=2){const AW=2048,PAD=2;
   const R=P.map(Q=>{const N=polyNorm(V,Q),o=V[Q[0]];let u=Math.abs(N[0])<.9?[1,0,0]:[0,1,0];u=V3.norm(V3.sub(u,V3.mul(N,V3.dot(u,N))));const w=V3.cross(N,u);
     const q=Q.map(i=>{const d=V3.sub(V[i],o);return [V3.dot(d,u),V3.dot(d,w)];}),x0=Math.min(...q.map(p=>p[0])),y0=Math.min(...q.map(p=>p[1]));
@@ -39,7 +40,7 @@ function traceAtlas(V,P,F,T,map,t,tx=2){const AW=2048,PAD=2;
   ord.forEach(i=>{const r=R[i];if(x+r.cw>AW){x=0;y+=sh;sh=0;}r.ax=x;r.ay=y;x+=r.cw;sh=Math.max(sh,r.ch);});
   const H=y+sh;if(H>4096)return traceAtlas(V,P,F,T,map,t,tx*Math.sqrt(H/4096)*1.05);
   // map — поосевое растяжение со сдвигом: точку грани o+u·a+w·b считаем в кадре эталона сразу, без массивов
-  const data=new Uint8Array(AW*H*4),s=map.s,OFF=[2,-2,4,-4,6,-6];let inn=0,hit=0;
+  const data=new Uint8Array(AW*H*4),s=map.s,OFF=[2,-2,4,-4,6,-6,9,-9,12,-12,16,-16,20,-20,25,-25,30,-30];let inn=0,hit=0;
   R.forEach(r=>{const nr=V3.norm([r.N[0]/s[0],r.N[1]/s[1],r.N[2]/s[2]]),mo=map(r.o),mu=[r.u[0]*s[0],r.u[1]*s[1],r.u[2]*s[2]],mw=[r.w[0]*s[0],r.w[1]*s[1],r.w[2]*s[2]];
     // маска: внутри грани + PAD текселей вокруг (их берёт сглаживание текстуры); дальше — не ищем
     const W=r.cw,M=new Uint8Array(W*r.ch);for(let j=0;j<r.ch;j++)for(let i=0;i<W;i++)if(inPoly2(r.q,r.x0+(i-PAD+.5)*tx,r.y0+(j-PAD+.5)*tx))M[j*W+i]=2;
@@ -76,7 +77,7 @@ function traceDiff(E,V,F,map,t){const red=[],ST=2;let tot=0,on=0,nr=0;const G=ne
   E.forEach((e,i)=>{const A=V[e.a],B=V[e.b],L=V3.len(V3.sub(B,A)),n=Math.max(2,Math.round(L/ST)),ds=[];
     for(let k=0;k<=n;k++){const p=V3.add(A,V3.mul(V3.sub(B,A),k/n)),key=gk(...p);let c=G.get(key);if(!c)G.set(key,c=[]);c.push(p);
       if(e.open||k===0||k===n)continue;const q=map(p),dd=j=>j<0?1e9:Math.hypot(t.P[j*3]-q[0],t.P[j*3+1]-q[1],t.P[j*3+2]-q[2]);let d=dd(traceNear(t,q[0],q[1],q[2],2,1));if(d>TR_NEAR)d=Math.min(d,dd(traceNear(t,q[0],q[1],q[2],5,1)));ds.push(d);}
-    if(e.open||!ds.length)return;ds.sort((x,y)=>x-y);const md=ds[ds.length>>1];tot+=L;if(md<=TR_NEAR)on+=L;if(md<=TR_FAR)nr+=L;else red.push(i);});
+    if(e.open||e.hole||!ds.length)return;ds.sort((x,y)=>x-y);const md=ds[ds.length>>1];tot+=L;if(md<=TR_NEAR)on+=L;if(md<=TR_FAR)nr+=L;else red.push(i);});
   // наша поверхность — занятые клетки по TR_SURF/2 мм
   const SG=new Set(),sk=(i,j,k)=>((i+256)*512+j+256)*512+k+256,R2=TR_SURF/2;   // клетки по TR_SURF/2 мм, где есть наша поверхность; ключ < 2³¹ — быстрый
   // растр в плоскости треугольника через 2 мм + его стороны: выборок ~ площадь, а не квадрат длинной стороны (у тонких треугольников)
