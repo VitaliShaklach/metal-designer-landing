@@ -65,7 +65,7 @@ function ensureNest(cb){if(CUR&&CUR.N){cb&&cb();return;}if(cb)NEST.wait.push(cb)
   setTimeout(step,0);}
 function compute0(){const b=ST.base;let S=b;
   if(isPoly()){const M3={V:b.V,F:b.F,T:b.T,S:b.S,H:b.H},R=buildParts(M3,1.5,1.5),wl=FIGURES[ST.fig]?.noBack?0:addBacking(R,M3,FIGURES[ST.fig]?.backIf),_p=pairNumbers(R,M3.V),T=totals(R,{t:ST.t,mat:ST.mat,sheet:sheetWL()});T.weld+=wl;T.open=Math.max(0,T.open-wl);
-    CUR={M3,R,T,small:new Set(R.parts.filter(p=>p.minW<ST.minW-.5).map(p=>p.id)),bad:new Set(nonPlanar(E(),1.5)),selfx:new Set(selfXPolys(E())),pierce:pierceOn()?pierceOf(b):null};if(ST.sel>=R.parts.length)ST.sel=-1;if(ST.sp>=b.P.length)ST.sp=-1;if(ST.sv>=b.V.length)ST.sv=-1;return;}
+    CUR={M3,R,T,small:new Set(R.parts.filter(p=>p.minW<ST.minW-.5).map(p=>p.id)),bad:new Set(nonPlanar(E(),1.5)),selfx:new Set(selfXPolys(E())),pierce:pierceOn()?pierceOf(b):null};if(ST.sel>=R.parts.length)ST.sel=-1;ST.xsetKey=xsetFit(ST.xset,R.partOf.join(),ST.xsetKey);if(ST.sp>=b.P.length)ST.sp=-1;if(ST.sv>=b.V.length)ST.sv=-1;return;}
   if(isDense()&&ST.faces<b.F.length){const key=b.F.length+':'+b.V.length+':'+ST.faces+':'+b.V[0];if(SIMP.key!==key){SIMP={key,m:simplify(b,ST.faces)};}S=SIMP.m;}
   else if(!isDense()&&ST.faces<b.F.length){const key='low:'+b.F.length+':'+ST.faces+':'+b.V[0];if(SIMP.key!==key){SIMP={key,m:simplify(b,ST.faces)};}S=SIMP.m;}
   const asIs=!isDense()&&ST.faces>=b.F.length;   // гранёная как есть: грани уже плоские, не трогаем
@@ -73,15 +73,15 @@ function compute0(){const b=ST.base;let S=b;
   if(ST.diss>0)M3=mergeFlat(M3);
   const R=asIs||ST.diss>0?buildParts(M3,1.5,1.5):buildParts(M3);pairNumbers(R,M3.V);const T=totals(R,{t:ST.t,mat:ST.mat,sheet:sheetWL()});
   const small=new Set(R.parts.filter(p=>p.minW<ST.minW-.5).map(p=>p.id));
-  CUR={M3,R,T,small,bad:new Set()};if(ST.sel>=R.parts.length)ST.sel=-1;}
+  CUR={M3,R,T,small,bad:new Set()};if(ST.sel>=R.parts.length)ST.sel=-1;ST.xsetKey=xsetFit(ST.xset,R.partOf.join(),ST.xsetKey);}
 // слить почти плоские грани в многоугольники → выровнять в плоскость (стена остаётся на z=0) → снова точно в размер
 function mergeFlat(M3){const G=dissolve(M3,ST.diss,Math.max(ST.dims.W,ST.dims.H,ST.dims.D)*.01),open=openVerts(G);
   const V=planarize(G.V,G.P,(i,q)=>{if(open.has(i)&&Math.abs(G.V[i][2])<.5)q[2]=0;return q;},400);return fitMesh(polyMesh(V,G.P),ST.dims);}
 
 function renderAll(fit){if(OW.on){owRender();return;}if(!CUR||ST.orig)return;   // оригинал для обводки (#175) — своя сцена, без расчёта   // под оригиналом (вид) рабочая фигура стоит как была, сцену не трогаем
-  if(pierceOn()&&!CUR.pierce)CUR.pierce=pierceOf(ST.base);const ed=ST.edit&&isPoly(),T=ST.base.T,tri=set=>{const o=new Set();if(T)T.forEach((pi,fi)=>{if(set.has(pi))o.add(fi);});return o;};
-  build3D(CUR.M3,CUR.R,{...(typeof angBuildOpts==='function'?angBuildOpts():{}),sel:ST.sel,bent:CUR.bentKey&&CUR.bentKey.size?e=>e.p.length===2&&CUR.bentKey.has(bendKey(e.p[0],e.p[1])):null,grp:selBlank()>=0?new Set(CUR.BL[selBlank()].parts):null,small:ST.small?CUR.small:null,nums:ST.nums&&!ed,mat:ST.mat,edges:!ed||ST.layers.edges,verts:ed&&vertsShown(),sv:ST.sv,hi:ed&&ST.sp>=0?tri(new Set([ST.sp,ST.sp2])):null,warn:isPoly()?tri(CUR.bad):null,blue:ed&&CUR.selfx?tri(CUR.selfx):null,pierce:pierceOn()&&CUR.pierce?tri(CUR.pierce):null,mark:ed&&ST.seam?ST.seam:null,tex:traceTex(),tlines:traceSeg(),markup:ed?mkDraw():null,plaster:!!(FIGURES[ST.verBase]||{}).plaster,diff:ed&&traceOn()&&ST.layers.diff?TRC.diff:null,backs:CUR.R.parts.filter(p=>p.back).map(p=>p.full.map(i=>V3.sub(CUR.M3.V[i],V3.mul(p.n,BACK_DEPTH))))});edUI();mkUI();layersUI();traceUI();if(fit)fitBox(meshBox(CUR.M3.V),fit==='instant');
-  stats();sizeUI();facesUI();selUI();partsTable();sumTable();sheetsUI();$('ttl').textContent=ST.name||'Фигура';label3D();if(typeof angAfter==='function')angAfter();}
+  if(pierceOn()&&!CUR.pierce)CUR.pierce=pierceOf(ST.base);const ed=ST.edit&&isPoly(),xs=ed||typeof ANG!=='undefined'&&ANG.on?null:ST.xset,xo=ST.xray&&!!xs&&xs.size>0,T=ST.base.T,tri=set=>{const o=new Set();if(T)T.forEach((pi,fi)=>{if(set.has(pi))o.add(fi);});return o;};
+  build3D(CUR.M3,CUR.R,{...(typeof angBuildOpts==='function'?angBuildOpts():{}),xray:ST.xray,xset:xs,xonly:xo,sel:ST.sel,bent:CUR.bentKey&&CUR.bentKey.size?e=>e.p.length===2&&CUR.bentKey.has(bendKey(e.p[0],e.p[1])):null,grp:selBlank()>=0?new Set(CUR.BL[selBlank()].parts):null,small:ST.small?CUR.small:null,nums:ST.nums&&!ed,mat:ST.mat,edges:!ed||ST.layers.edges,verts:ed&&vertsShown(),sv:ST.sv,hi:ed&&ST.sp>=0?tri(new Set([ST.sp,ST.sp2])):null,warn:isPoly()?tri(CUR.bad):null,blue:ed&&CUR.selfx?tri(CUR.selfx):null,pierce:pierceOn()&&CUR.pierce?tri(CUR.pierce):null,mark:ed&&ST.seam?ST.seam:null,tex:traceTex(),tlines:traceSeg(),markup:ed?mkDraw():null,plaster:!!(FIGURES[ST.verBase]||{}).plaster,diff:ed&&traceOn()&&ST.layers.diff?TRC.diff:null,backs:CUR.R.parts.filter(p=>p.back&&(!xo||xs.has(p.id))).map(p=>p.full.map(i=>V3.sub(CUR.M3.V[i],V3.mul(p.n,BACK_DEPTH))))});edUI();mkUI();layersUI();traceUI();if(fit)fitBox(meshBox(CUR.M3.V),fit==='instant');
+  stats();sizeUI();facesUI();selUI();xsetUI();partsTable();sumTable();sheetsUI();$('ttl').textContent=ST.name||'Фигура';label3D();if(typeof angAfter==='function')angAfter();}
 // 3D-окно для читалок экрана: название, детали, габарит — меняется вместе с фигурой и названием
 function label3D(){if(!ok||!CUR||OW.on)return;const n=CUR.R.parts.length,b=meshBox(CUR.M3.V).size,pc=CUR.BL&&CUR.BL.length?CUR.PC.length:0;
   renderer.domElement.setAttribute('aria-label',`3D-модель «${ST.name||'Фигура'}»: ${n} ${plural(n,'деталь','детали','деталей')}${pc?`, ${pc} ${plural(pc,'позиция','позиции','позиций')} на резку`:''}, ${Math.round(b[0])} × ${Math.round(b[1])} × ${Math.round(b[2])} мм (Ш × В × Г)`);}
@@ -189,7 +189,7 @@ function sumTable(){const T=CUR.T,[sl,sw]=sheetWL(),warn=[];
   $('sum').innerHTML='<tbody>'+rows.map(r=>`<tr><td>${r[0]}</td><td><b>${r[1]}</b></td></tr>`).join('')+'</tbody>';}
 
 /* ---------- загрузка фигур и файлов ---------- */
-function setBase(m,o={}){origLeave();owLeave();ST.base=m;mkSync();SIMP={key:'',m:null};ST.sel=-1;ST.selB=-1;ST.name=o.name||ST.name;$('mName').value=ST.name;
+function setBase(m,o={}){origLeave();owLeave();ST.base=m;mkSync();SIMP={key:'',m:null};ST.sel=-1;ST.selB=-1;ST.xset.clear();ST.name=o.name||ST.name;$('mName').value=ST.name;
   ST.faces=o.faces||(isDense()?250:m.F.length);if(o.dims)ST.dims=o.dims;else dimsFromH(o.H||600);ST.sv=ST.sp=-1;UNDO.length=REDO.length=0;ST.edit=false;$('cEdit').checked=false;if(m.P)setPolyDims();}
 // Доберманам 4–6 сначала нужен models.js (figureReady); выбрали другую фигуру, пока грузился, — его onload ничего не строит
 let FIG_WANT='';
@@ -242,6 +242,15 @@ $('cCrease').addEventListener('change',e=>{OW.creaseOn=e.target.checked;owRender
 $('cModel').addEventListener('change',e=>{OW.modelOn=e.target.checked;owRender();});   // #184 «Модель» у плоской фото-кальки: снята — только фото, модель заслоняет глубиной (owFlatUse)
 // #201 «Сетка пола»: по умолчанию включена, выбор помнится в браузере (shepherd-grid) — один на все фигуры, и на коня
 {const c=$('cGrid');c.checked=store('shepherd-grid')!=='0';gridShow(c.checked);c.addEventListener('change',()=>{store('shepherd-grid',c.checked?'1':'0');gridShow(c.checked);});}
+// #221 «Прозрачность»: плиты полупрозрачные, рёбра поверх (build3D, o.xray). Не запоминается, по умолчанию выключена. Клавиша X / Ч — без Ctrl, Meta, Alt, не в поле ввода и только когда галочка видна
+/* #225 галочка — в своей выпадашке «Прозрачность» (#xrayGrp): клавиша работает и при свёрнутой выпадашке, пока видна она сама (у оригинала и в режиме обводки её нет).
+   Набор ST.xset (js/xset.js): клик по плите набирает детали, с галочкой видны только они (build3D o.xonly). Не запоминается: смена фигуры (setBase) и перезагрузка — пуст */
+ST.xray=false;ST.xset=new Set();
+{const c=$('cXray');c.checked=false;c.addEventListener('change',()=>{ST.xray=c.checked;renderAll();});
+  addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey||!/^[xXчЧ]$/.test(e.key)||typing()||!$('xrayGrp').getClientRects().length)return;e.preventDefault();c.checked=!c.checked;c.dispatchEvent(new Event('change'));});
+  $('bXsetClr').addEventListener('click',()=>{if(!ST.xset.size)return;ST.sel=xsetTap(ST.xset,ST.sel,-1);ST.selB=-1;renderAll();});}
+// #225 счётчик набора и кнопка «Сбросить набор» (пустой набор — кнопка неактивна)
+function xsetUI(){$('xsetN').textContent='выбрано: '+ST.xset.size;$('bXsetClr').disabled=!ST.xset.size;}
 /* ---------- #200 «Конь | Овчарка»: в списке «Фигура» — только фигуры выбранной модели и их версии. Пункты убираются из списка, а не прячутся: iPhone hidden у option не слушает ---------- */
 let FIG_OPTS=null;
 function figList(model){const sel=$('figSel');$('modelSel').value=model;if(!FIG_OPTS)FIG_OPTS=[...sel.options].filter(o=>!o.dataset.ver);
@@ -710,7 +719,10 @@ $('traceSel').addEventListener('change',e=>{if(OW.on){OW.calka=e.target.value;re
       if(e.shiftKey&&ST.sp>=0&&fp>=0&&fp!==ST.sp){ST.sp2=fp;ST.sv=-1;renderAll();return;}
       ST.sv=-1;ST.sp=fp;ST.sp2=-1;ST.sel=pi;renderAll();return;}
     if(typeof ANG!=='undefined'&&ANG.on){angTapUI(pi);return;}
-    ST.sel=pi===ST.sel?-1:pi;ST.selB=-1;renderAll();
+    /* #225 клик набирает детали (xsetTap): плита — в набор или из него, выбрана последняя; мимо фигуры — набор пуст. С галочкой видны только детали набора:
+       клик по месту спрятанной детали (pickGhost) ничего не делает — не выбирает её и не снимает набор */
+    if(pi<0&&ST.xray&&ST.xset.size&&pickGhost(e))return;
+    ST.sel=xsetTap(ST.xset,ST.sel,pi);ST.selB=-1;renderAll();
     if(pi>=0){$('controls').querySelector('[data-g="view"]').classList.remove('shut');revealRow($('parts').querySelector(`tr[data-p="${pi}"]`));}});
   cv.addEventListener('dblclick',()=>{if(ST.tool==='line'&&ST.mkCur){mkFinish();renderAll();}});
   controls.addEventListener('change',()=>{if(!MK.drag)mkAimShow(null);if(MK.hover&&!MK.drag)mkHoverSet(null);if(!MK.er)mkErShow(null);});   // камеру повернули — видимые кружки и метка уже не там, появятся при движении мыши

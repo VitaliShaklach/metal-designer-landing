@@ -567,5 +567,5 @@ svg.mini .engr{stroke-width:.6}
 .angcard.fold .angh{cursor:pointer;border-bottom:0}
 .angcard.fold .angh span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal}
 @media (max-width:900px){.angcard{bottom:30px;max-height:42%}}
-/* #221 «Прозрачность» — только у плит: у оригинала с разметкой (режим обводки) и у вида оригинала галочки нет */
-body.owview #xrayRow,body.origview #xrayRow{display:none}
+/* #221 «Прозрачность» — только у плит: у оригинала с разметкой (режим обводки) и у вида оригинала галочки нет; #225 — всей выпадашки «Прозрачность» (#xrayGrp) */
+body.owview #xrayGrp,body.origview #xrayGrp{display:none!important}

@@ -39,4 +39,17 @@ ok(run('HR.parts.length')>=150&&run('HCNT.every(n=>n===1)'),'конь: дета�
   ok(opts.join()==='horse','в «Фигура» один пункт — horse');
   ok(!fs.readdirSync(P).some(f=>/^plates-horse(50|100|150|p\d+)\.js$/.test(f)),'старых коней (50/100/150) и кругов мастерской в js/ нет');}
 
+// #225 набор деталей и выпадашка «Прозрачность» — та же правка, что в мастерской (js/xset.js, ui.js, view3d.js, index.html, css)
+{const x={Set};vm.createContext(x);vm.runInContext(fs.readFileSync(P+'xset.js','utf8'),x);const r=s=>vm.runInContext(s,x);
+  r('S=new Set();a=xsetTap(S,-1,3);b=xsetTap(S,a,8);');
+  ok(r('a===3&&b===8&&S.has(3)&&S.has(8)&&S.size===2'),'клик по плите добавляет деталь в набор, клик по другой не снимает прежнюю; выбрана последняя');
+  ok(r('xsetTap(S,8,8)===3&&S.size===1')&&r('xsetTap(S,3,-1)===-1&&S.size===0'),'повторный клик убирает деталь; клик мимо фигуры снимает набор');
+  const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8'),grp=(/<div class="grp shut" data-g="xray" id="xrayGrp">([\s\S]*?)<\/div>\s*<\/div>/.exec(html)||[,''])[1];
+  ok(['id="cXray"','id="xsetN"','id="bXsetClr"','Прозрачность'].every(s=>grp.includes(s))&&!/id="gridRow"[^\n]*\n[^\n]*id="xrayRow"/.test(html),'выпадашка «Прозрачность»: галочка, счётчик, «Сбросить набор»; под «Сеткой пола» галочки нет');
+  const js=[...html.matchAll(/<script src="js\/([a-z0-9-]+)\.js/g)].map(m=>m[1]);
+  ok(js.includes('xset')&&js.indexOf('xset')<js.indexOf('ui'),'js/xset.js подключён до ui.js');
+  const ui=fs.readFileSync(P+'ui.js','utf8'),v3=fs.readFileSync(P+'view3d.js','utf8'),css=fs.readFileSync(path.join(__dirname,'../css/style.css'),'utf8');
+  ok(ui.includes('ST.sel=xsetTap(ST.xset,ST.sel,pi)')&&ui.includes('xset:xs,xonly:xo')&&ui.includes("$('xrayGrp').getClientRects()")&&v3.includes('function pickGhost')&&css.includes('body.owview #xrayGrp,body.origview #xrayGrp{display:none!important}'),
+    'клик набирает детали, с галочкой видны только они (build3D xonly), клавиша X — пока видна выпадашка');}
+
 console.log(bad?'\nFAIL: '+bad:'\nвсё ок');process.exit(bad?1:0);

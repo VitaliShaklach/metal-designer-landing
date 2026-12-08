@@ -69,8 +69,12 @@ function build3D(M3,R,o){if(!ok)return;req3D();while(root.children.length){const
   const tx=o.tex,wh=new THREE.Color(1,1,1),tint=c=>tx?tmp.copy(wh).lerp(c,.6):tmp.copy(c);
   // o.multi — Map(деталь → '#rrggbb'): каждая выбранная своим цветом (режим «Углы»)
   const MC=o.multi instanceof Map?new Map([...o.multi].map(([k,c])=>[k,new THREE.Color(c)])):null;
-  F.forEach((f,fi)=>{const pi=R.partOf[fi],h=((pi*2654435761)>>>0)/4294967296;if(tx)tmp.copy(wh);else tmp.copy(c0).lerp(c1,h);if(o.small&&o.small.has(pi))tint(red);if(o.warn&&o.warn.has(fi))tint(amb);if(o.blue&&o.blue.has(fi))tint(blu);if(o.pierce&&o.pierce.has(fi))tint(vio);if(o.grp&&o.grp.has(pi)&&pi!==o.sel)tint(amb);if(o.near&&o.near.has(pi))tint(nearC);if(o.hi){if(o.hi.has(fi))tint(sel);}else if(MC&&MC.has(pi))tint(MC.get(pi));else if(pi===o.sel)tint(sel);
-    f.forEach((v,k)=>{pos.set(V[v],fi*9+k*3);col.set([tmp.r,tmp.g,tmp.b],fi*9+k*3);});});
+  /* #225 o.xset — набор деталей (оранжевые, как выбранная); o.xonly — «Прозрачность» с непустым набором: видны только детали набора. У чужих треугольников вершины стянуты в точку
+     (индексы треугольников — faceIndex → R.partOf — те же, луч в них не попадает); их полная копия — невидимая сетка userData.ghost (pickGhost: клик по месту спрятанной детали).
+     Швы — только у рёбер, где хотя бы одна сторона из набора; номера — только у деталей набора; подложки за прорезями отбирает ui.js */
+  const XO=o.xonly&&o.xset&&o.xset.size?o.xset:null,full=XO?new Float32Array(F.length*9):null;
+  F.forEach((f,fi)=>{const pi=R.partOf[fi],h=((pi*2654435761)>>>0)/4294967296;if(tx)tmp.copy(wh);else tmp.copy(c0).lerp(c1,h);if(o.small&&o.small.has(pi))tint(red);if(o.warn&&o.warn.has(fi))tint(amb);if(o.blue&&o.blue.has(fi))tint(blu);if(o.pierce&&o.pierce.has(fi))tint(vio);if(o.grp&&o.grp.has(pi)&&pi!==o.sel)tint(amb);if(o.near&&o.near.has(pi))tint(nearC);if(o.hi){if(o.hi.has(fi))tint(sel);}else if(MC&&MC.has(pi))tint(MC.get(pi));else if(pi===o.sel||o.xset&&o.xset.has(pi))tint(sel);
+    f.forEach((v,k)=>{pos.set(V[XO&&!XO.has(pi)?f[0]:v],fi*9+k*3);if(full)full.set(V[v],fi*9+k*3);col.set([tmp.r,tmp.g,tmp.b],fi*9+k*3);});});
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('color',new THREE.BufferAttribute(col,3));g.computeVertexNormals();
   let map=null;if(tx){g.setAttribute('uv',new THREE.BufferAttribute(tx.uv,2));if(!tx.tex){tx.tex=new THREE.DataTexture(tx.data,tx.W,tx.H,THREE.RGBAFormat);tx.tex.magFilter=tx.tex.minFilter=THREE.LinearFilter;tx.tex.generateMipmaps=false;tx.tex.needsUpdate=true;}map=tx.tex;}
   // конь и овчарка (решение грилинга Q3 по коню): освещение по грани — без блика, каждая плоская грань ровно одним цветом, «веера теней» нет
@@ -78,13 +82,14 @@ function build3D(M3,R,o){if(!ok)return;req3D();while(root.children.length){const
    depthTest и depthWrite выключены, renderOrder 1 (в плане — 2): после плит (0), но до кальки (2, второй проход TL_MAT) и разметки (3–5) — иначе при равном 2 швы в случайном порядке затирают кальку */
   const XR=o.xray?{transparent:true,opacity:.35,depthWrite:false}:{},xrLine=l=>{if(o.xray){l.material.depthTest=false;l.material.depthWrite=false;l.renderOrder=1;}return l;};
   const mesh=new THREE.Mesh(g,new THREE.MeshLambertMaterial({vertexColors:true,map,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1,...XR}));mesh.userData.pick=true;root.add(mesh);
+  if(full){const fg=new THREE.BufferGeometry();fg.setAttribute('position',new THREE.BufferAttribute(full,3));const gm=new THREE.Mesh(fg,new THREE.MeshBasicMaterial({side:THREE.DoubleSide}));gm.visible=false;gm.userData.ghost=true;root.add(gm);}
   // подложки за прорезями — тёмные, утоплены внутрь
   if(o.backs&&o.backs.length){const bp=[];o.backs.forEach(P=>{const idx=P.map((_,i)=>i);earClip(P,idx).forEach(t=>t.forEach(i=>bp.push(...P[i])));});
     const bg=new THREE.BufferGeometry();bg.setAttribute('position',new THREE.Float32BufferAttribute(bp,3));bg.computeVertexNormals();root.add(new THREE.Mesh(bg,new THREE.MeshStandardMaterial({color:0x1c1e20,metalness:.3,roughness:.8,side:THREE.DoubleSide,...XR})));}
   // швы между деталями — тёмные линии; открытый край — светлее
   // с калькой (o.diff): лишние швы — красные, недостающие швы эталона — жёлтые точки
   // с гибкой: гнутые стыки — тонким пунктиром
-  const L=[],Lo=[],Lr=[],Lb=[],RS=new Set(o.diff?o.diff.red:[]);R.edges.forEach((e,i)=>{if(RS.has(i)&&!e.open){Lr.push(...V[e.a],...V[e.b]);return;}if(o.edges===false)return;(e.open?Lo:o.bent&&o.bent(e)?Lb:L).push(...V[e.a],...V[e.b]);});
+  const L=[],Lo=[],Lr=[],Lb=[],RS=new Set(o.diff?o.diff.red:[]);R.edges.forEach((e,i)=>{if(XO&&!e.p.some(p=>XO.has(p)))return;if(RS.has(i)&&!e.open){Lr.push(...V[e.a],...V[e.b]);return;}if(o.edges===false)return;(e.open?Lo:o.bent&&o.bent(e)?Lb:L).push(...V[e.a],...V[e.b]);});
   const seg=(arr,c,op)=>{if(!arr.length)return;const lg=new THREE.BufferGeometry();lg.setAttribute('position',new THREE.Float32BufferAttribute(arr,3));root.add(xrLine(new THREE.LineSegments(lg,new THREE.LineBasicMaterial({color:c,transparent:true,opacity:op}))));};
   if(o.plaster)seg(L,...PLASTER_LINE);else seg(L,0x15191b,.8);seg(Lo,0xd0561f,.9);seg(Lr,0xe01818,1);
   if(Lb.length){const bg=new THREE.BufferGeometry();bg.setAttribute('position',new THREE.Float32BufferAttribute(Lb,3));const ln=new THREE.LineSegments(bg,new THREE.LineDashedMaterial({color:0x2a6fd0,dashSize:4,gapSize:3,transparent:true,opacity:.9}));ln.computeLineDistances();root.add(xrLine(ln));}
@@ -107,7 +112,7 @@ function build3D(M3,R,o){if(!ok)return;req3D();while(root.children.length){const
   if(o.verts){const pg=new THREE.BufferGeometry();pg.setAttribute('position',new THREE.Float32BufferAttribute(V.flat(),3));root.add(new THREE.Points(pg,new THREE.PointsMaterial({color:0x1f8fe0,size:7,sizeAttenuation:false})));
     if(o.mark&&o.mark.length){const mg=new THREE.BufferGeometry();mg.setAttribute('position',new THREE.Float32BufferAttribute(o.mark.map(i=>V[i]).flat(),3));root.add(new THREE.Points(mg,new THREE.PointsMaterial({color:0xd0561f,size:13,sizeAttenuation:false,depthTest:false})));}
     if(o.sv>=0&&V[o.sv]){const sg=new THREE.BufferGeometry();sg.setAttribute('position',new THREE.Float32BufferAttribute(V[o.sv],3));root.add(new THREE.Points(sg,new THREE.PointsMaterial({color:0xd0561f,size:13,sizeAttenuation:false,depthTest:false})));}}
-  if(o.nums)R.parts.forEach(p=>{const el=document.createElement('span');el.className='pno'+(p.id===o.sel?' on':'');el.textContent=p.no;const l=new THREE.CSS2DObject(el);
+  if(o.nums)R.parts.forEach(p=>{if(XO&&!XO.has(p.id))return;const el=document.createElement('span');el.className='pno'+(p.id===o.sel?' on':'');el.textContent=p.no;const l=new THREE.CSS2DObject(el);
     l.position.set(...V3.add(partLabelPt(p,M3),V3.mul(p.n,3)));l.userData.n=p.n;root.add(l);LBL.push(l);});}
 // номера — только у граней, повёрнутых к камере
 function lblVis(){const cp=curCam().position;LBL.forEach(l=>{const p=l.position,n=l.userData.n,v=(cp.x-p.x)*n[0]+(cp.y-p.y)*n[1]+(cp.z-p.z)*n[2];l.visible=v>0;});}
@@ -150,6 +155,9 @@ function viewDir(k,b,inst){if(!ok)return;viewOrtho(false);const D={front:[0,0,1]
 // под курсором: номер треугольника
 function pickTri(ev){if(!ok)return -1;const r=renderer.domElement.getBoundingClientRect(),m=new THREE.Vector2((ev.clientX-r.left)/r.width*2-1,-(ev.clientY-r.top)/r.height*2+1),rc=new THREE.Raycaster();rc.setFromCamera(m,curCam());
   const h=rc.intersectObjects(root.children.filter(o=>o.userData.pick),false)[0];return h?h.faceIndex:-1;}
+// #225 под курсором спрятанная «Прозрачностью» деталь (невидимая сетка userData.ghost из build3D)
+function pickGhost(ev){if(!ok)return false;const r=renderer.domElement.getBoundingClientRect(),m=new THREE.Vector2((ev.clientX-r.left)/r.width*2-1,-(ev.clientY-r.top)/r.height*2+1),rc=new THREE.Raycaster();rc.setFromCamera(m,curCam());
+  return rc.intersectObjects(root.children.filter(o=>o.userData.ghost),false).length>0;}
 // точка поверхности под курсором
 function pickHit(ev){if(!ok)return null;const r=renderer.domElement.getBoundingClientRect(),m=new THREE.Vector2((ev.clientX-r.left)/r.width*2-1,-(ev.clientY-r.top)/r.height*2+1),rc=new THREE.Raycaster();rc.setFromCamera(m,curCam());
   const h=rc.intersectObjects(root.children.filter(o=>o.userData.pick),false)[0];return h?[h.point.x,h.point.y,h.point.z]:null;}
