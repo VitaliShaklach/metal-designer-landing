@@ -6,9 +6,9 @@
 <title>Овчарка — фигура из листа · Редактор</title>
 <meta name="description" content="Овчарка из листа металла, высота 1000 мм. Растягивайте фигуру — детали, масса, длина реза и швов пересчитываются.">
 <link rel="icon" href="../editor/mangal/img/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../fonts/fonts.css?v=2026-12-09b">
-<link rel="stylesheet" href="../editor/editor.css?v=2026-12-09b">
-<link rel="stylesheet" href="css/style.css?v=2026-12-09b">
+<link rel="stylesheet" href="../fonts/fonts.css?v=2026-12-09c">
+<link rel="stylesheet" href="../editor/editor.css?v=2026-12-09c">
+<link rel="stylesheet" href="css/style.css?v=2026-12-09c">
 </head>
 <body>
 <div class="edbar">
@@ -140,9 +140,9 @@
         </div>
 
         <div class="grp shut" data-g="xray" id="xrayGrp"><button type="button" class="gt">Прозрачность</button>
-          <label class="chk full" id="xrayRow"><input type="checkbox" id="cXray"><span>Прозрачность<small>видны только детали набора, полупрозрачные; набор пустой — вся фигура. Клавиша X</small></span></label>
+          <label class="chk full" id="xrayRow"><input type="checkbox" id="cXray"><span>Прозрачность<small>клик набирает детали — они оранжевые; кнопка ниже оставляет только их, прозрачными; снять галочку — набор сброшен. Клавиша X</small></span></label>
           <p class="note" id="xsetN">выбрано: 0</p>
-          <div class="dimbar"><button type="button" id="bXsetClr">Сбросить набор</button></div>
+          <div class="dimbar"><button type="button" id="bXshow" disabled>Оставить только выбранные</button><button type="button" id="bXsetClr">Сбросить набор</button></div>
         </div>
       </div>
     </div>
@@ -202,40 +202,40 @@
 </div>
 
 <div class="zoom" id="zoom" hidden><div class="zoombar"><span id="zoomTtl"></span><button type="button" id="zoomOut" aria-label="Мельче">−</button><span id="zoomK">100%</span><button type="button" id="zoomIn" aria-label="Крупнее">+</button><button type="button" id="zoomFit">Весь лист</button><button type="button" id="zoomX" aria-label="Закрыть">✕</button></div><div class="zoombox" id="zoomBox"></div></div>
-<script src="../vendor/three/three.min.js?v=2026-12-09b"></script>
-<script src="../vendor/three/OrbitControls.js?v=2026-12-09b"></script>
-<script src="../vendor/three/CSS2DRenderer.js?v=2026-12-09b"></script>
-<script src="../editor/common/calc.js?v=2026-12-09b"></script>
-<script src="js/mesh.js?v=2026-12-09b"></script>
-<script src="js/models-poly.js?v=2026-12-09b"></script>
-<script src="js/figures.js?v=2026-12-09b"></script>
-<script src="js/layers.js?v=2026-12-09b"></script>
-<script src="js/edit.js?v=2026-12-09b"></script>
-<script src="js/versions.js?v=2026-12-09b"></script>
-<script src="js/markup-store.js?v=2026-12-09b"></script>
-<script src="js/trace.js?v=2026-12-09b"></script>
-<script src="js/tlines.js?v=2026-12-09b"></script>
-<script src="js/markup.js?v=2026-12-09b"></script>
-<script src="js/apply.js?v=2026-12-09b"></script>
-<script src="js/ribbon.js?v=2026-12-09b"></script>
-<script src="js/view3d.js?v=2026-12-09b"></script>
-<script src="js/xset.js?v=2026-12-09b"></script>
-<script src="js/orig.js?v=2026-12-09b"></script>
-<script src="js/ow-core.js?v=2026-12-09b"></script>
-<script src="js/ow-miss.js?v=2026-12-09b"></script>
-<script src="js/ow-thr.js?v=2026-12-09b"></script>
-<script src="js/ow-near.js?v=2026-12-09b"></script>
-<script src="js/ow-crease.js?v=2026-12-09b"></script>
-<script src="js/owork.js?v=2026-12-09b"></script>
-<script src="js/prod.js?v=2026-12-09b"></script>
-<script src="js/bend.js?v=2026-12-09b"></script>
-<script src="js/bend3d.js?v=2026-12-09b"></script>
-<script src="js/slots.js?v=2026-12-09b"></script>
-<script src="js/sheets.js?v=2026-12-09b"></script>
-<script src="js/ui.js?v=2026-12-09b"></script>
-<script src="js/angles-core.js?v=2026-12-09b"></script>
-<script src="js/angles.js?v=2026-12-09b"></script>
-<script src="js/tips.js?v=2026-12-09b"></script>
+<script src="../vendor/three/three.min.js?v=2026-12-09c"></script>
+<script src="../vendor/three/OrbitControls.js?v=2026-12-09c"></script>
+<script src="../vendor/three/CSS2DRenderer.js?v=2026-12-09c"></script>
+<script src="../editor/common/calc.js?v=2026-12-09c"></script>
+<script src="js/mesh.js?v=2026-12-09c"></script>
+<script src="js/models-poly.js?v=2026-12-09c"></script>
+<script src="js/figures.js?v=2026-12-09c"></script>
+<script src="js/layers.js?v=2026-12-09c"></script>
+<script src="js/edit.js?v=2026-12-09c"></script>
+<script src="js/versions.js?v=2026-12-09c"></script>
+<script src="js/markup-store.js?v=2026-12-09c"></script>
+<script src="js/trace.js?v=2026-12-09c"></script>
+<script src="js/tlines.js?v=2026-12-09c"></script>
+<script src="js/markup.js?v=2026-12-09c"></script>
+<script src="js/apply.js?v=2026-12-09c"></script>
+<script src="js/ribbon.js?v=2026-12-09c"></script>
+<script src="js/view3d.js?v=2026-12-09c"></script>
+<script src="js/xset.js?v=2026-12-09c"></script>
+<script src="js/orig.js?v=2026-12-09c"></script>
+<script src="js/ow-core.js?v=2026-12-09c"></script>
+<script src="js/ow-miss.js?v=2026-12-09c"></script>
+<script src="js/ow-thr.js?v=2026-12-09c"></script>
+<script src="js/ow-near.js?v=2026-12-09c"></script>
+<script src="js/ow-crease.js?v=2026-12-09c"></script>
+<script src="js/owork.js?v=2026-12-09c"></script>
+<script src="js/prod.js?v=2026-12-09c"></script>
+<script src="js/bend.js?v=2026-12-09c"></script>
+<script src="js/bend3d.js?v=2026-12-09c"></script>
+<script src="js/slots.js?v=2026-12-09c"></script>
+<script src="js/sheets.js?v=2026-12-09c"></script>
+<script src="js/ui.js?v=2026-12-09c"></script>
+<script src="js/angles-core.js?v=2026-12-09c"></script>
+<script src="js/angles.js?v=2026-12-09c"></script>
+<script src="js/tips.js?v=2026-12-09c"></script>
 <div id="printBox"></div>
 </body>
 </html>

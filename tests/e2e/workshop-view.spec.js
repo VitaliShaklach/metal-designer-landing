@@ -31,7 +31,7 @@ const isOrange = c => [0xd0 / 255, 0x56 / 255, 0x1f / 255].every((v, i) => Math.
 const shown = page => page.evaluate(() => { const m = root.children.find(o => o.userData.pick), P = m.geometry.getAttribute('position'), vis = new Set(), A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3();
   for (let t = 0; t < P.count / 3; t++) { A.fromBufferAttribute(P, t * 3); B.fromBufferAttribute(P, t * 3 + 1).sub(A); C.fromBufferAttribute(P, t * 3 + 2).sub(A); if (B.cross(C).length() > 1e-9) vis.add(CUR.R.partOf[t]); }
   const segs = root.children.filter(o => o.isLineSegments && o.renderOrder !== 2).reduce((s, l) => s + l.geometry.getAttribute('position').count, 0);
-  const XO = ST.xray && ST.xset.size ? ST.xset : null, want = CUR.R.edges.filter(e => !XO || e.p.some(p => XO.has(p))).length * 2;
+  const XO = ST.xray && ST.xshow && ST.xset.size ? ST.xset : null, want = CUR.R.edges.filter(e => !XO || e.p.some(p => XO.has(p))).length * 2;
   return {vis: [...vis].sort((a, b) => a - b), segs, want, nums: LBL.filter(l => l.element && l.element.classList.contains('pno')).length}; });
 const settle = page => page.waitForFunction(() => !camAnim);
 const vdist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
@@ -152,23 +152,35 @@ test('1.7 перелёт к детали с наклонной камеры (в�
 const xrayState = page => page.evaluate(() => { const m = root.children.find(o => o.userData.pick).material, L = root.children.filter(o => o.isLineSegments);
   return {tr: m.transparent, op: m.opacity, dw: m.depthWrite, lines: L.length, ldt: L.map(l => l.material.depthTest), ldw: L.map(l => l.material.depthWrite), lro: L.map(l => l.renderOrder), checked: $('cXray').checked}; });
 
-// #225: галочка переехала из-под «Сетки пола» в свою выпадашку «Прозрачность» после «Вида» — тест 2.1 переписан под это
-test('2.1 Прозрачность: галочка в выпадашке «Прозрачность» после «Вида», по умолчанию выключена; включить — плиты полупрозрачные, рёбра поверх; выключить — как было', async ({page}) => {
+// #227 (правило поменял Виталий 09.12): галочка «Прозрачность» — режим набора: фигура обычная, клик набирает детали (оранжевые);
+// кнопка «Оставить только выбранные» (#bXshow) — видны только детали набора, прозрачные, рёбра поверх; сняли галочку — набор и показ сброшены.
+// Без галочки клик выбирает одну деталь, как до #225. Тесты 2.1, 2.3, 3.1–3.4 переписаны под это
+const xOn = async page => { await page.click('#xrayGrp .gt'); await page.click('#cXray'); };
+test('2.1 Прозрачность: галочка в выпадашке после «Вида», по умолчанию выключена; галочка — фигура обычная; «Оставить только выбранные» — прозрачные, рёбра поверх; снять галочку — как было', async ({page}) => {
   const errs = await open(page);
   expect(await page.evaluate(() => { const g = $('xrayRow').closest('.grp'); return g && g.id + '|' + (g.previousElementSibling && g.previousElementSibling.dataset.g); })).toBe('xrayGrp|view');
   await page.click('#xrayGrp .gt');
   await expect(page.locator('#xrayRow')).toBeVisible();
   let s = await xrayState(page);
   expect(s.checked).toBe(false); expect(s.tr).toBe(false); expect(s.dw).toBe(true); expect(s.ldt.every(x => x === true)).toBe(true);
+  await expect(page.locator('#bXshow')).toBeDisabled();
   await page.click('#cXray');
   s = await xrayState(page);
-  expect(s.checked).toBe(true); expect(s.tr).toBe(true); expect(s.op).toBeLessThanOrEqual(.4); expect(s.dw).toBe(false);
+  expect(s.checked).toBe(true); expect(s.tr).toBe(false); expect(s.dw).toBe(true);
+  await expect(page.locator('#bXshow')).toBeDisabled();
+  const p = await plateAt(page); await page.mouse.click(p.x, p.y);
+  await expect(page.locator('#bXshow')).toBeEnabled(); await expect(page.locator('#bXshow')).toHaveText('Оставить только выбранные');
+  await page.click('#bXshow');
+  s = await xrayState(page);
+  expect(s.tr).toBe(true); expect(s.op).toBeLessThanOrEqual(.4); expect(s.dw).toBe(false);
   expect(s.lines).toBeGreaterThan(0); expect(s.ldt.every(x => x === false)).toBe(true);
   // швы глубину не пишут и рисуются после плит, но до кальки (renderOrder 2) и разметки (3–5) — ревью #221
   expect(s.ldw.every(x => x === false)).toBe(true); expect(s.lro.every(x => x === 1)).toBe(true);
+  await expect(page.locator('#bXshow')).toHaveText('Показать всю фигуру');
   await page.click('#cXray');
   s = await xrayState(page);
   expect(s.tr).toBe(false); expect(s.dw).toBe(true); expect(s.ldt.every(x => x === true)).toBe(true);
+  expect((await xs(page)).set).toEqual([]); await expect(page.locator('#bXshow')).toBeDisabled();
   expect(errs).toEqual([]);
 });
 
@@ -187,23 +199,17 @@ test('2.2 Прозрачность: клавиша X (и Ч) переключа�
   expect(errs).toEqual([]);
 });
 
-// #225 (правило поменял Виталий): клик по другой детали больше не снимает прежнюю — обе в наборе. Раньше 2.3 кликал вторую деталь при галочке;
-// теперь при галочке видна только первая, поэтому вторую кликаем до галочки, а при галочке проверяем, что видны обе и прозрачность на месте
-test('2.3 Прозрачность и выбор: клик по плите — деталь оранжевая; клик по другой — обе в наборе, прозрачность на месте', async ({page}) => {
+test('2.3 без галочки клик выбирает одну деталь: по другой — прежняя снята, повторный по той же — снят выбор; набор пуст', async ({page}) => {
   const errs = await open(page);
-  const p = await plateAt(page);
-  expect(p).not.toBeNull();
-  await page.mouse.click(p.x, p.y);
+  const p = await plateAt(page); await page.mouse.click(p.x, p.y);
   await page.waitForFunction(() => ST.sel >= 0);
   expect(isOrange(await partColor(page, p.p))).toBe(true);
-  const q = await plateAt(page, p.p);
-  expect(q).not.toBeNull();
+  const q = await plateAt(page, p.p); await page.mouse.click(q.x, q.y);
+  let s = await xs(page);
+  expect(s.sel).toBe(q.p); expect(s.set).toEqual([]);
+  expect(isOrange(await partColor(page, p.p))).toBe(false); expect(isOrange(await partColor(page, q.p))).toBe(true);
   await page.mouse.click(q.x, q.y);
-  await page.waitForFunction(s => ST.sel >= 0 && ST.sel !== s, p.p);
-  await page.click('#xrayGrp .gt'); await page.click('#cXray');
-  const s = await xrayState(page);
-  expect(s.checked).toBe(true); expect(s.tr).toBe(true); expect(s.ldt.every(x => x === false)).toBe(true);
-  expect((await shown(page)).vis).toEqual([p.p, q.p].sort((a, b) => a - b));
+  s = await xs(page); expect(s.sel).toBe(-1); expect(s.set).toEqual([]);
   expect(errs).toEqual([]);
 });
 
@@ -220,16 +226,17 @@ test('2.4 у оригинала в режиме обводки (Овчарка 7
   expect(errs).toEqual([]);
 });
 
-// ---------- #225 набор деталей: клик набирает, «Прозрачность» в своей выпадашке показывает только набор ----------
-test('3.1 набор: два клика — две детали, обе оранжевые, выбрана последняя; повторный клик убирает; клик мимо фигуры снимает набор', async ({page}) => {
+// ---------- #225/#227 набор деталей: с галочкой клик набирает, «Оставить только выбранные» показывает только набор ----------
+test('3.1 набор с галочкой: два клика — две детали, обе оранжевые, фигура не прозрачная, выбрана последняя; повторный клик убирает; клик мимо фигуры снимает набор', async ({page}) => {
   const errs = await open(page);
-  await page.click('#xrayGrp .gt');
+  await xOn(page);
   await expect(page.locator('#xsetN')).toHaveText('выбрано: 0');
   const p = await plateAt(page); await page.mouse.click(p.x, p.y);
   const q = await plateAt(page, p.p); await page.mouse.click(q.x, q.y);
   let s = await xs(page);
   expect(s.set.sort((a, b) => a - b)).toEqual([p.p, q.p].sort((a, b) => a - b)); expect(s.sel).toBe(q.p);
   await expect(page.locator('#xsetN')).toHaveText('выбрано: 2');
+  expect((await xrayState(page)).tr).toBe(false);
   expect(isOrange(await partColor(page, p.p))).toBe(true); expect(isOrange(await partColor(page, q.p))).toBe(true);
   await expect(page.locator('#selBox')).toContainText(String(await page.evaluate(i => CUR.R.parts[i].no, q.p)));
   await page.mouse.click(p.x, p.y);
@@ -244,48 +251,54 @@ test('3.1 набор: два клика — две детали, обе оран
   expect(errs).toEqual([]);
 });
 
-test('3.2 галочка и набор: видны только детали набора, без чужих швов и номеров; чужую не выбрать; сняли — фигура целиком, набор на месте', async ({page}) => {
+test('3.2 «Оставить только выбранные»: видны только детали набора, без чужих швов и номеров; чужую не выбрать; «Показать всю фигуру» — фигура целиком, набор на месте; снять галочку — набор пуст', async ({page}) => {
   const errs = await open(page);
   await page.evaluate(() => { const c = $('cNums'); c.checked = true; c.dispatchEvent(new Event('change')); });
   const all = (await shown(page)).vis.length;
+  await xOn(page);
   const p = await plateAt(page); await page.mouse.click(p.x, p.y);
   const q = await plateAt(page, p.p); await page.mouse.click(q.x, q.y);
   const set = [p.p, q.p].sort((a, b) => a - b);
   const r = await plateAt(page, -1, set);   // чужая деталь — её место на холсте
   expect(r).not.toBeNull();
-  await page.keyboard.press('x');
+  expect((await shown(page)).vis.length).toBe(all);
+  await page.click('#bXshow');
   let v = await shown(page), st = await xrayState(page);
   expect(st.checked).toBe(true); expect(st.tr).toBe(true);
   expect(v.vis).toEqual(set); expect(v.segs).toBe(v.want); expect(v.nums).toBe(2);
   await page.mouse.click(r.x, r.y);
   let s = await xs(page);
   expect(s.set.sort((a, b) => a - b)).toEqual(set); expect(s.sel).toBe(q.p);
-  await page.keyboard.press('x');
+  await page.click('#bXshow');
   v = await shown(page); st = await xrayState(page);
-  expect(st.checked).toBe(false); expect(st.tr).toBe(false); expect(v.vis.length).toBe(all); expect(v.nums).toBe(await page.evaluate(() => CUR.R.parts.length));
+  expect(st.checked).toBe(true); expect(st.tr).toBe(false); expect(v.vis.length).toBe(all); expect(v.nums).toBe(await page.evaluate(() => CUR.R.parts.length));
   s = await xs(page);
   expect(s.set.sort((a, b) => a - b)).toEqual(set);
+  await page.keyboard.press('x');
+  s = await xs(page); st = await xrayState(page);
+  expect(st.checked).toBe(false); expect(st.tr).toBe(false); expect(s.set).toEqual([]);
   expect(errs).toEqual([]);
 });
 
-test('3.3 галочка и пустой набор — вся фигура прозрачная; «Сбросить набор» — набор пуст', async ({page}) => {
+test('3.3 «Сбросить набор» при показе только выбранных — набор пуст, фигура целиком и не прозрачная, кнопка показа неактивна', async ({page}) => {
   const errs = await open(page);
   const all = (await shown(page)).vis.length;
-  await page.click('#xrayGrp .gt'); await page.click('#cXray');
-  let v = await shown(page);
-  expect((await xrayState(page)).tr).toBe(true); expect(v.vis.length).toBe(all);
+  await xOn(page);
   const p = await plateAt(page); await page.mouse.click(p.x, p.y);
+  await page.click('#bXshow');
   expect((await shown(page)).vis).toEqual([p.p]);
   await page.click('#bXsetClr');
   expect((await xs(page)).set).toEqual([]);
   await expect(page.locator('#xsetN')).toHaveText('выбрано: 0');
-  v = await shown(page);
-  expect((await xrayState(page)).tr).toBe(true); expect(v.vis.length).toBe(all);
+  const v = await shown(page);
+  expect((await xrayState(page)).tr).toBe(false); expect(v.vis.length).toBe(all);
+  await expect(page.locator('#bXshow')).toBeDisabled(); await expect(page.locator('#bXshow')).toHaveText('Оставить только выбранные');
   expect(errs).toEqual([]);
 });
 
 test('3.4 смена фигуры и перезагрузка — набор пуст', async ({page}) => {
   const errs = await open(page);
+  await xOn(page);
   const p = await plateAt(page); await page.mouse.click(p.x, p.y);
   expect((await xs(page)).set).toEqual([p.p]);
   await page.selectOption('#figSel', 'horsep8');

@@ -45,12 +45,12 @@ ok(run('HR.parts.length')>=150&&run('HCNT.every(n=>n===1)'),'конь: дета�
   ok(r('a===3&&b===8&&S.has(3)&&S.has(8)&&S.size===2'),'клик по плите добавляет деталь в набор, клик по другой не снимает прежнюю; выбрана последняя');
   ok(r('xsetTap(S,8,8)===3&&S.size===1')&&r('xsetTap(S,3,-1)===-1&&S.size===0'),'повторный клик убирает деталь; клик мимо фигуры снимает набор');
   const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8'),grp=(/<div class="grp shut" data-g="xray" id="xrayGrp">([\s\S]*?)<\/div>\s*<\/div>/.exec(html)||[,''])[1];
-  ok(['id="cXray"','id="xsetN"','id="bXsetClr"','Прозрачность'].every(s=>grp.includes(s))&&!/id="gridRow"[^\n]*\n[^\n]*id="xrayRow"/.test(html),'выпадашка «Прозрачность»: галочка, счётчик, «Сбросить набор»; под «Сеткой пола» галочки нет');
+  ok(['id="cXray"','id="xsetN"','id="bXsetClr"','id="bXshow"','Прозрачность'].every(s=>grp.includes(s))&&!/id="gridRow"[^\n]*\n[^\n]*id="xrayRow"/.test(html),'выпадашка «Прозрачность»: галочка, счётчик, «Сбросить набор»; под «Сеткой пола» галочки нет');
   const js=[...html.matchAll(/<script src="js\/([a-z0-9-]+)\.js/g)].map(m=>m[1]);
   ok(js.includes('xset')&&js.indexOf('xset')<js.indexOf('ui'),'js/xset.js подключён до ui.js');
   const ui=fs.readFileSync(P+'ui.js','utf8'),v3=fs.readFileSync(P+'view3d.js','utf8'),css=fs.readFileSync(path.join(__dirname,'../css/style.css'),'utf8');
-  ok(ui.includes('ST.sel=xsetTap(ST.xset,ST.sel,pi)')&&ui.includes('xset:xs,xonly:xo')&&ui.includes("$('xrayGrp').getClientRects()")&&v3.includes('function pickGhost')&&css.includes('body.owview #xrayGrp,body.origview #xrayGrp{display:none!important}'),
-    'клик набирает детали, с галочкой видны только они (build3D xonly), клавиша X — пока видна выпадашка');}
+  ok(ui.includes('ST.sel=ST.xray?xsetTap(ST.xset,ST.sel,pi):pi===ST.sel?-1:pi')&&ui.includes('xray:xv,xset:xs,xonly:xo')&&ui.includes('if(!ST.xray){ST.xset.clear();ST.xshow=false;}')&&ui.includes("$('xrayGrp').getClientRects()")&&v3.includes('function pickGhost')&&css.includes('body.owview #xrayGrp,body.origview #xrayGrp{display:none!important}'),
+    '#227: без галочки клик — одна деталь, с галочкой набирает; «Оставить только выбранные» — видны только они (build3D xonly); сняли галочку — набор пуст; клавиша X — пока видна выпадашка');}
 
 // #222 габариты на модели: линии на ближней к камере стороне, числа = габарит, высота от пола до верха, вынос не меньше 15 мм
 run(`B={min:[-100,0,-50],max:[100,600,50],size:[200,600,100]};Lf=dimLayout(B,[300,400,900]);Lb=dimLayout(B,[-300,400,-900]);`);
@@ -78,7 +78,7 @@ ok(run("typeof FINISHES!=='undefined'&&FINISHES.filter(f=>f.metal===1).map(f=>f.
   ok(/id="bFit"[^>]*>[^<]*<\/button><select id="look"/.test(vbar),'список «Вид» (#look) в полосе видов сразу справа от «Всё»');
   const js=[...html.matchAll(/<script src="js\/([a-z0-9-]+)\.js/g)].map(m=>m[1]);ok(js.includes('finish')&&js.indexOf('finish')<js.indexOf('ui'),'js/finish.js подключён до ui.js');
   const v=[...html.matchAll(/<(?:script src|link rel="stylesheet" href)="[^"]*\?v=([^"]+)"/g)].map(m=>m[1]),n=(html.match(/<script src=|<link rel="stylesheet"/g)||[]).length;
-  ok(v.length===n&&v.every(x=>x==='2026-12-09e'),'метка ?v=2026-12-09e у всех скриптов и стилей');
+  ok(v.length===n&&v.every(x=>x==='2026-12-09f'),'метка ?v=2026-12-09f у всех скриптов и стилей');
   const ui=fs.readFileSync(P+'ui.js','utf8');ok(/function setBase\(m,o=\{\}\)\{lookWork\(\);/.test(ui)&&/\$\('cEdit'\)\.addEventListener\('change',e=>\{lookWork\(\);/.test(ui)&&/\$\('cNums'\)\.addEventListener\('change',e=>\{lookWork\(\);/.test(ui)&&/if\(!tb&&!tr\)return;lookWork\(\);/.test(ui)&&/if\(t>=0\)lookWork\(\);/.test(ui)&&/function openFile\(files\)\{lookWork\(\);/.test(ui),
     'вид: рабочие действия возвращают «Рабочий» — смена фигуры и заготовка (setBase), открытие файла (openFile — модель идёт мимо setBase), «Править фигуру», «Номера деталей», строка таблицы, клик по грани');}
 

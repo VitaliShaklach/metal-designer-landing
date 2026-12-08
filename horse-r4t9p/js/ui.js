@@ -79,8 +79,8 @@ function mergeFlat(M3){const G=dissolve(M3,ST.diss,Math.max(ST.dims.W,ST.dims.H,
   const V=planarize(G.V,G.P,(i,q)=>{if(open.has(i)&&Math.abs(G.V[i][2])<.5)q[2]=0;return q;},400);return fitMesh(polyMesh(V,G.P),ST.dims);}
 
 function renderAll(fit){if(OW.on){owRender();return;}if(!CUR||ST.orig)return;   // оригинал для обводки (#175) — своя сцена, без расчёта   // под оригиналом (вид) рабочая фигура стоит как была, сцену не трогаем
-  if(pierceOn()&&!CUR.pierce)CUR.pierce=pierceOf(ST.base);const ed=ST.edit&&isPoly(),xs=ed||typeof ANG!=='undefined'&&ANG.on?null:ST.xset,xo=ST.xray&&!!xs&&xs.size>0,T=ST.base.T,tri=set=>{const o=new Set();if(T)T.forEach((pi,fi)=>{if(set.has(pi))o.add(fi);});return o;};
-  build3D(CUR.M3,CUR.R,{...(typeof angBuildOpts==='function'?angBuildOpts():{}),xray:ST.xray,xset:xs,xonly:xo,sel:ST.sel,bent:CUR.bentKey&&CUR.bentKey.size?e=>e.p.length===2&&CUR.bentKey.has(bendKey(e.p[0],e.p[1])):null,grp:selBlank()>=0?new Set(CUR.BL[selBlank()].parts):null,small:ST.small?CUR.small:null,nums:ST.nums&&!ed,mat:ST.mat,edges:!ed||ST.layers.edges,verts:ed&&vertsShown(),sv:ST.sv,hi:ed&&ST.sp>=0?tri(new Set([ST.sp,ST.sp2])):null,warn:isPoly()?tri(CUR.bad):null,blue:ed&&CUR.selfx?tri(CUR.selfx):null,pierce:pierceOn()&&CUR.pierce?tri(CUR.pierce):null,mark:ed&&ST.seam?ST.seam:null,tex:traceTex(),tlines:traceSeg(),markup:ed?mkDraw():null,plaster:!!(FIGURES[ST.verBase]||{}).plaster,diff:ed&&traceOn()&&ST.layers.diff?TRC.diff:null,backs:CUR.R.parts.filter(p=>p.back&&(!xo||xs.has(p.id))).map(p=>p.full.map(i=>V3.sub(CUR.M3.V[i],V3.mul(p.n,BACK_DEPTH))))});edUI();mkUI();layersUI();traceUI();if(fit)fitBox(meshBox(CUR.M3.V),fit==='instant');
+  if(pierceOn()&&!CUR.pierce)CUR.pierce=pierceOf(ST.base);const ed=ST.edit&&isPoly(),xs=ed||typeof ANG!=='undefined'&&ANG.on?null:ST.xset,xv=ST.xray&&ST.xshow&&ST.xset.size>0,xo=xv&&!!xs,T=ST.base.T,tri=set=>{const o=new Set();if(T)T.forEach((pi,fi)=>{if(set.has(pi))o.add(fi);});return o;};
+  build3D(CUR.M3,CUR.R,{...(typeof angBuildOpts==='function'?angBuildOpts():{}),xray:xv,xset:xs,xonly:xo,sel:ST.sel,bent:CUR.bentKey&&CUR.bentKey.size?e=>e.p.length===2&&CUR.bentKey.has(bendKey(e.p[0],e.p[1])):null,grp:selBlank()>=0?new Set(CUR.BL[selBlank()].parts):null,small:ST.small?CUR.small:null,nums:ST.nums&&!ed,mat:ST.mat,edges:!ed||ST.layers.edges,verts:ed&&vertsShown(),sv:ST.sv,hi:ed&&ST.sp>=0?tri(new Set([ST.sp,ST.sp2])):null,warn:isPoly()?tri(CUR.bad):null,blue:ed&&CUR.selfx?tri(CUR.selfx):null,pierce:pierceOn()&&CUR.pierce?tri(CUR.pierce):null,mark:ed&&ST.seam?ST.seam:null,tex:traceTex(),tlines:traceSeg(),markup:ed?mkDraw():null,plaster:!!(FIGURES[ST.verBase]||{}).plaster,diff:ed&&traceOn()&&ST.layers.diff?TRC.diff:null,backs:CUR.R.parts.filter(p=>p.back&&(!xo||xs.has(p.id))).map(p=>p.full.map(i=>V3.sub(CUR.M3.V[i],V3.mul(p.n,BACK_DEPTH))))});edUI();mkUI();layersUI();traceUI();if(fit)fitBox(meshBox(CUR.M3.V),fit==='instant');
   stats();sizeUI();facesUI();selUI();xsetUI();partsTable();sumTable();sheetsUI();$('ttl').textContent=ST.name||'Фигура';label3D();if(typeof angAfter==='function')angAfter();if(ST.look!=='work')finishShow(ST.look);dimsShow(ST.gab);}
 // #223 рабочее действие (клик по грани, строка таблицы, «Править фигуру», «Номера деталей», «Прозрачность», «Углы», смена фигуры, файл, заготовка) — список «Вид» назад в «Рабочий» (js/finish.js)
 function lookWork(){if(ST.look==='work')return;ST.look='work';$('look').value='work';finishShow('work');}
@@ -246,13 +246,14 @@ $('cModel').addEventListener('change',e=>{OW.modelOn=e.target.checked;owRender()
 {const c=$('cGrid');c.checked=store('shepherd-grid')!=='0';gridShow(c.checked);c.addEventListener('change',()=>{store('shepherd-grid',c.checked?'1':'0');gridShow(c.checked);});}
 // #221 «Прозрачность»: плиты полупрозрачные, рёбра поверх (build3D, o.xray). Не запоминается, по умолчанию выключена. Клавиша X / Ч — без Ctrl, Meta, Alt, не в поле ввода и только когда галочка видна
 /* #225 галочка — в своей выпадашке «Прозрачность» (#xrayGrp): клавиша работает и при свёрнутой выпадашке, пока видна она сама (у оригинала и в режиме обводки её нет).
-   Набор ST.xset (js/xset.js): клик по плите набирает детали, с галочкой видны только они (build3D o.xonly). Не запоминается: смена фигуры (setBase) и перезагрузка — пуст */
-ST.xray=false;ST.xset=new Set();
-{const c=$('cXray');c.checked=false;c.addEventListener('change',()=>{lookWork();ST.xray=c.checked;renderAll();});
+   #227: набор ST.xset (js/xset.js) — только с галочкой: фигура обычная, клик по плите набирает детали (оранжевые); кнопка «Оставить только выбранные» (ST.xshow) — видны только они, прозрачные (build3D o.xonly); сняли галочку — набор и показ сброшены; без галочки клик выбирает одну деталь. Не запоминается: смена фигуры (setBase) и перезагрузка — пуст */
+ST.xray=false;ST.xshow=false;ST.xset=new Set();
+{const c=$('cXray');c.checked=false;c.addEventListener('change',()=>{lookWork();ST.xray=c.checked;if(!ST.xray){ST.xset.clear();ST.xshow=false;}renderAll();});
   addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey||!/^[xXчЧ]$/.test(e.key)||typing()||!$('xrayGrp').getClientRects().length)return;e.preventDefault();c.checked=!c.checked;c.dispatchEvent(new Event('change'));});
+  $('bXshow').addEventListener('click',()=>{if(!ST.xset.size)return;ST.xshow=!ST.xshow;renderAll();});
   $('bXsetClr').addEventListener('click',()=>{if(!ST.xset.size)return;ST.sel=xsetTap(ST.xset,ST.sel,-1);ST.selB=-1;renderAll();});}
 // #225 счётчик набора и кнопка «Сбросить набор» (пустой набор — кнопка неактивна)
-function xsetUI(){$('xsetN').textContent='выбрано: '+ST.xset.size;$('bXsetClr').disabled=!ST.xset.size;}
+function xsetUI(){if(!ST.xset.size)ST.xshow=false;$('xsetN').textContent='выбрано: '+ST.xset.size;$('bXsetClr').disabled=!ST.xset.size;const b=$('bXshow');b.disabled=!ST.xset.size;b.textContent=ST.xshow?'Показать всю фигуру':'Оставить только выбранные';}
 /* ---------- #200 «Конь | Овчарка»: в списке «Фигура» — только фигуры выбранной модели и их версии. Пункты убираются из списка, а не прячутся: iPhone hidden у option не слушает ---------- */
 let FIG_OPTS=null;
 function figList(model){const sel=$('figSel');$('modelSel').value=model;if(!FIG_OPTS)FIG_OPTS=[...sel.options].filter(o=>!o.dataset.ver);
@@ -725,8 +726,8 @@ $('traceSel').addEventListener('change',e=>{if(OW.on){OW.calka=e.target.value;re
     if(typeof ANG!=='undefined'&&ANG.on){angTapUI(pi);return;}
     /* #225 клик набирает детали (xsetTap): плита — в набор или из него, выбрана последняя; мимо фигуры — набор пуст. С галочкой видны только детали набора:
        клик по месту спрятанной детали (pickGhost) ничего не делает — не выбирает её и не снимает набор */
-    if(pi<0&&ST.xray&&ST.xset.size&&pickGhost(e))return;
-    ST.sel=xsetTap(ST.xset,ST.sel,pi);ST.selB=-1;renderAll();
+    if(pi<0&&ST.xray&&ST.xshow&&ST.xset.size&&pickGhost(e))return;
+    ST.sel=ST.xray?xsetTap(ST.xset,ST.sel,pi):pi===ST.sel?-1:pi;ST.selB=-1;renderAll();
     if(pi>=0){$('controls').querySelector('[data-g="view"]').classList.remove('shut');revealRow($('parts').querySelector(`tr[data-p="${pi}"]`));}});
   cv.addEventListener('dblclick',()=>{if(ST.tool==='line'&&ST.mkCur){mkFinish();renderAll();}});
   controls.addEventListener('change',()=>{if(!MK.drag)mkAimShow(null);if(MK.hover&&!MK.drag)mkHoverSet(null);if(!MK.er)mkErShow(null);});   // камеру повернули — видимые кружки и метка уже не там, появятся при движении мыши
