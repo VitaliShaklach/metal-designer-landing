@@ -166,7 +166,7 @@ FIGURES.${ID}={name:'Овчарка',H:${H},poly:true,build:()=>modelPoly('${ID}
 const SITE=`(id,ex)=>{ST={t:2,mat:'steel',gap:0.5,useT:true,minW:15,bend:true,tpl:false,engrave:true,perf:true,cut:'laser',slotW:2,slotL:40,slotBr:3,slotEb:3,slotEl:5,slotNotch:true,slotD:3};
   // как страница: setBase → dimsFromH(${H}) (Ш и Г округлены до мм) → setPolyDims
   const b0=figureMesh(id,12),z=meshBox(b0.V).size,b=polyBase(fitMesh({V:b0.V,F:[]},{H:${H},W:Math.round(z[0]*${H}/z[1]),D:Math.round(z[2]*${H}/z[1])}).V,b0.P,b0.S),M3={V:b.V,F:b.F,T:b.T,S:b.S},R=buildParts(M3,1.5,1.5),wl=addBacking(R,M3);pairNumbers(R,M3.V);const T=totals(R,{t:2,mat:'steel',sheet:[2500,1250]});T.weld+=wl;
-  let P,BL;const ban=new Set();for(let k=0;k<4;k++){P=bendPlan(R,M3.V,{sheet:[1250,2500],ban});const B=P.blanks.filter(b=>b.parts.length>1).map(b=>Object.assign(b,bendBlank(b,R,M3.V,P,{t:2,gap:0.5,useT:true})));BL=B.filter(b=>!b.bad);if(BL.length===B.length)break;B.filter(b=>b.bad).forEach(b=>b.bends.forEach(i=>ban.add(i)));}
+  const {P,BL}=bendPlanBlanks(R,M3.V,{sheet:[1250,2500]},{t:2,gap:0.5,useT:true});
   blankNumbers(BL,R);blankTwins(BL,R,P.J);const BJ=BL.flatMap(b=>b.bends.map(i=>P.J[i])),bendLen=BJ.reduce((a,j)=>a+j.len,0),inB=new Set(BL.flatMap(b=>b.parts)),bent=new Set(BJ.map(j=>[j.p,j.q].sort((x,y)=>x-y).join('_')));
   const extra=[],seen=new Set();R.edges.forEach(e=>{if(e.open||e.p.length!==2||Math.abs(180-e.dih)>=ex)return;const k=[...e.p].sort((x,y)=>x-y).join('_');if(seen.has(k))return;seen.add(k);
     extra.push({a:R.parts[e.p[0]].no,b:R.parts[e.p[1]].no,fold:Math.abs(180-e.dih),bent:bent.has(k)});});

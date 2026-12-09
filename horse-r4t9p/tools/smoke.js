@@ -1,4 +1,4 @@
-// проверка страницы коня (#226): node horse-r4t9p/tools/smoke.js — движок страницы (копия мастерской) на единственной фигуре «Конь» (плиты 34)
+// проверка страницы коня (#226): node horse-r4t9p/tools/smoke.js — движок страницы (копия мастерской) на единственной фигуре «Конь» (плиты 37)
 const fs=require('fs'),vm=require('vm'),path=require('path'),P=__dirname+'/../js/',ROOT=path.join(__dirname,'../..');
 const c={console,TextDecoder,Math};vm.createContext(c);
 vm.runInContext(['mesh','edit','models-poly','figures','plates-horse','prod','slots','sheets','bend','bend3d','angles-core','tlines','ow-core','dims3d','finish'].map(f=>fs.readFileSync(P+f+'.js','utf8')).join('\n;\n'),c);
@@ -9,9 +9,9 @@ const ok=(b,t)=>{console.log((b?'ok  ':'FAIL')+' '+t);if(!b)bad++;};
 ok(run("Object.keys(FIGURES).join()")==='horse'&&run("FIGURES.horse.name")==='Конь'&&run("FIGURES.horse.H")===1000&&run("FIGURES.horse.poly===true"),
   'фигура одна — «Конь», высота 1000 мм, из плит');
 
-// та же геометрия, что «Конь — плиты 34» в мастерской
-{const w=fs.readFileSync(path.join(ROOT,'workshop-m3k8w/js/plates-horsep34.js'),'utf8'),h=fs.readFileSync(P+'plates-horse.js','utf8');
-  const body=s=>s.slice(s.indexOf('={V:')).split(String.fromCharCode(13)).join('');ok(body(w)===body(h),'plates-horse.js = workshop-m3k8w/js/plates-horsep34.js (вершины и грани 1 в 1)');}
+// та же геометрия, что «Конь — плиты 37» в мастерской
+{const w=fs.readFileSync(path.join(ROOT,'workshop-m3k8w/js/plates-horsep37.js'),'utf8'),h=fs.readFileSync(P+'plates-horse.js','utf8');
+  const body=s=>s.slice(s.indexOf('={V:')).split(String.fromCharCode(13)).join('');ok(body(w)===body(h),'plates-horse.js = workshop-m3k8w/js/plates-horsep37.js (вершины и грани 1 в 1)');}
 
 // правила фигуры (workshop-m3k8w/tools/check.js — тот же проверяльщик, что у плит мастерской)
 run(`HE=modelPoly('horse')`);
@@ -78,7 +78,7 @@ ok(run("typeof FINISHES!=='undefined'&&FINISHES.filter(f=>f.metal===1).map(f=>f.
   ok(/id="bFit"[^>]*>[^<]*<\/button><select id="look"/.test(vbar),'список «Вид» (#look) в полосе видов сразу справа от «Всё»');
   const js=[...html.matchAll(/<script src="js\/([a-z0-9-]+)\.js/g)].map(m=>m[1]);ok(js.includes('finish')&&js.indexOf('finish')<js.indexOf('ui'),'js/finish.js подключён до ui.js');
   const v=[...html.matchAll(/<(?:script src|link rel="stylesheet" href)="[^"]*\?v=([^"]+)"/g)].map(m=>m[1]),n=(html.match(/<script src=|<link rel="stylesheet"/g)||[]).length;
-  ok(v.length===n&&v.every(x=>x==='2026-12-09j'),'метка ?v=2026-12-09j у всех скриптов и стилей');
+  ok(v.length===n&&v.every(x=>x==='2026-12-09k'),'метка ?v=2026-12-09k у всех скриптов и стилей');
   const ui=fs.readFileSync(P+'ui.js','utf8');ok(/function setBase\(m,o=\{\}\)\{lookWork\(\);/.test(ui)&&/\$\('cEdit'\)\.addEventListener\('change',e=>\{lookWork\(\);/.test(ui)&&/\$\('cNums'\)\.addEventListener\('change',e=>\{lookWork\(\);/.test(ui)&&/if\(!tb&&!tr\)return;lookWork\(\);/.test(ui)&&/if\(t>=0\)lookWork\(\);/.test(ui)&&/function openFile\(files\)\{lookWork\(\);/.test(ui),
     'вид: рабочие действия возвращают «Рабочий» — смена фигуры и заготовка (setBase), открытие файла (openFile — модель идёт мимо setBase), «Править фигуру», «Номера деталей», строка таблицы, клик по грани');}
 
@@ -88,7 +88,7 @@ ok(run("typeof seamSegs==='function'&&seamSegs(CR,cube.V).length")===12,'швы:
 ok(run("typeof seamSegs==='function'&&seamSegs(CR,cube.V,()=>true).length")===0,'швы: гнутые рёбра — не швы');
 ok(run("typeof seamSegs==='function'&&seamSegs(CR,cube.V,e=>e.p.includes(0)).length")===8,'швы: гнутые только у детали 1 — остальные 8 рёбер остаются швами');
 ok(run("typeof seamSegs==='function'&&seamSegs(CR,cube.V).every(([a,b])=>Math.abs(Math.hypot(b[0]-a[0],b[1]-a[1],b[2]-a[2])-100)<1e-9)"),'швы: отрезок = ребро куба, 100 мм');
-ok(run("typeof seamSegs==='function'&&seamSegs(HR,HE.V).length")===400,'швы: у коня 400 рёбер между деталями (открытых краёв нет) — все швы');
+ok(run("typeof seamSegs==='function'&&seamSegs(HR,HE.V).length")===396,'швы: у коня 396 рёбер между деталями (открытых краёв нет) — все швы');
 ok(run('typeof brushAxis==="function"&&CR.parts.every(p=>{const u=brushAxis(p,cube.V);return Math.abs(Math.hypot(...u)-1)<1e-9&&Math.abs(u[0]*p.n[0]+u[1]*p.n[1]+u[2]*p.n[2])<1e-9;})'),'шлифовка: ось единичная и лежит в плоскости детали');
 run(`bar=parseOBJ("v 0 0 0\\nv 300 0 0\\nv 300 100 0\\nv 0 100 0\\nv 0 0 100\\nv 300 0 100\\nv 300 100 100\\nv 0 100 100\\nf 1 4 3 2\\nf 5 6 7 8\\nf 1 2 6 5\\nf 2 3 7 6\\nf 3 4 8 7\\nf 4 1 5 8");BR=buildParts(bar);`);
 ok(run('typeof brushAxis==="function"&&BR.parts.filter(p=>Math.abs(p.n[0])<.5).every(p=>Math.abs(Math.abs(brushAxis(p,bar.V)[0])-1)<1e-9)'),'шлифовка: брус 300×100×100 — на длинных плитах полосы вдоль 300 мм');
