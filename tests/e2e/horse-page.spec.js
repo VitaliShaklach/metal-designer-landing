@@ -244,7 +244,7 @@ test('конь: «Вид» со швами — все швы одним объе
   const errs = await open(page);
   await page.locator('#look').selectOption('brushed');
   const b = await seams(page);
-  expect(b.ims.length).toBe(1); expect(b.ims[0]).toBe(b.want); expect(b.want).toBeGreaterThan(300);
+  expect(b.ims.length).toBe(1); expect(b.ims[0]).toBe(b.want); expect(b.want).toBeGreaterThan(200);   // #229: гнётся больше — швов меньше (было > 300, стало ~240)
   expect({uv: b.uv, map: b.map, tone: b.tone}).toEqual({uv: true, map: true, tone: false});
   await page.locator('#look').selectOption('steel');
   const s = await seams(page);
