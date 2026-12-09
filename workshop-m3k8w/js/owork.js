@@ -19,14 +19,17 @@ function owLoad(id,after){FIG_WANT=id;const f=FIGURES[id];
    «Править фигуру» включена. Разметки в браузере не было никогда → lines.json; была, даже очищенная, — главнее, только mkTidy */
 const OW_BLOB={};let OW_SEQ=0;
 function owFigFile(id,after){FIG_WANT=id;const F=FIGURES[id].file,seq=++OW_SEQ,alive=()=>FIG_WANT===id&&seq===OW_SEQ,get=u=>fetch(u,{cache:'no-cache'}).then(r=>{if(!r.ok)throw new Error(r.status);return r;});
-  // не загрузился: на экране остаётся прежняя фигура; на экране ещё ничего (прямая ссылка) — Овчарка 7 (плиты), а не пустота
-  const fail=()=>{if(!alive())return;loading(false);const t='«'+FIGURES[id].name+'» не загрузился — обновите страницу';if(OW.on||CUR){figShow(figNow());msg(t);}else{figShow('shepherd7p1');loadFigure('shepherd7p1',()=>msg(t));}};
+  // не загрузился: на экране остаётся прежняя фигура; на экране ещё ничего (прямая ссылка) — Овчарка 7 (плиты), а не пустота.
+  // F.fallback (#232, «Овчарка плюс») — всегда открыть его: это плиты той же модели
+  const fail=()=>{if(!alive())return;loading(false);const t='«'+FIGURES[id].name+'» не загрузился — обновите страницу',to=F.fallback||(OW.on||CUR?'':'shepherd7p1');if(to){figShow(to);loadFigure(to,()=>msg(t));}else{figShow(figNow());msg(t);}};
   loading(true,'Загружаю модель…');
   const model=OW_BLOB[id]||(OW_BLOB[id]=get(F.url).then(r=>r.blob()).then(b=>new File([b],F.name)));model.catch(()=>{delete OW_BLOB[id];});
-  const lines=get(F.lines).then(r=>r.json()).catch(()=>null),removed=get(F.removed).then(r=>r.json()).catch(()=>[]);
+  // F.lines нет (#232) — линий у модели нет: не качать и не жаловаться
+  const lines=F.lines?get(F.lines).then(r=>r.json()).catch(()=>null):Promise.resolve(null),removed=F.removed?get(F.removed).then(r=>r.json()).catch(()=>[]):Promise.resolve([]);
   Promise.all([model,lines,removed]).then(([file,j,rem])=>{if(!alive())return;owFile(file,null,{fig:id,alive,done:()=>{OW.calkaOn=false;ST.edit=true;$('cEdit').checked=true;
         if(j){if(store(mkKey(mkFig()))===null)owFromJSON(j);else{mkSync();const mk=mkTidy(ST.mk,j.mk,rem);if(mk!==ST.mk)mkSet(mk);}}
-        renderAll();if(!j)msg('Линии не загрузились — обновите страницу');store('shepherd-fig',id);if(after)after();}});},fail);}
+        if(F.tex&&!$('cOrigTex').disabled)$('cOrigTex').checked=true;   // #232 оригинал показывается с текстурой
+        renderAll();if(!j&&F.lines)msg('Линии не загрузились — обновите страницу');store('shepherd-fig',id);if(after)after();}});},fail);}
 // войти в режим. src: {id, name, V, T, F, tex (адрес картинки текстуры) | img, photos, fig — фигура из файла (#200)}; kind: 'fig' — встроенная, 'file' — из файла модели
 function owOpen(src,kind){origLeave();owDrop3D();
   Object.assign(OW,{on:true,id:src.id,src:kind,fig:src.fig||'',name:src.name,V:src.V,T:src.T||null,F:src.F,img:src.img||null,photos:src.photos||[],calka:src.T&&src.tex?'tex':'',calkaOn:true,modelOn:true,seam:null,seamMs:0});$('cModel').checked=true;   // калька по умолчанию — «Текстура», если у модели есть текстура (#177)

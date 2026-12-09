@@ -295,7 +295,8 @@ function perfUI(){$('cPerf').checked=!!ST.perf;$('cNotch').checked=!!ST.slotNotc
 /* ---------- события ---------- */
 let RT=0;const recalc=(fit,heavy)=>{clearTimeout(RT);RT=setTimeout(()=>heavy?later(()=>{compute();renderAll(fit);}):(compute(),renderAll(fit)),heavy?150:60);};
 $('figSel').addEventListener('change',e=>{const v=e.target.value;if(!v)return;FIG_WANT='';if(ST.orig&&v===ST.orig.back){origReturn();return;}if(v.startsWith('ver:'))loadVersion(v);else loadFigure(v);});
-$('modelSel').addEventListener('change',e=>{const dog=store('shepherd-dog'),id=e.target.value==='horse'?'horse_orig':FIGURES[dog]&&figModel(dog)==='shepherd'?dog:'shepherd7_orig';figShow(id);loadFigure(id);});
+// «Конь» и «Овчарка плюс» (#232) открываются с оригинала; «Овчарка» — с последней выбранной овчарки
+$('modelSel').addEventListener('change',e=>{const dog=store('shepherd-dog'),id={horse:'horse_orig',shepherdplus:'shepherdplus_orig'}[e.target.value]||(FIGURES[dog]&&figModel(dog)==='shepherd'?dog:'shepherd7_orig');figShow(id);loadFigure(id);});
 $('bOpen').addEventListener('click',()=>$('fileIn').click());
 $('fileIn').addEventListener('change',e=>{if(e.target.files.length)openFile(e.target.files);e.target.value='';});   // #179: несколько файлов — модель и картинка текстуры
 $('bSave').addEventListener('click',save);$('bSave').addEventListener('click',()=>owNearSaved());   // #204: после «Сохранить» — «Близких мест: N — посмотреть»; сохранение идёт само, строка его не ждёт

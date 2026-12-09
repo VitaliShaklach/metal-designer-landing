@@ -1,6 +1,7 @@
 // Сборка овчарки из модели Meshy (тикет #141; по образцу horse-r4t9p/tools/make-horse.js, тикет #133). Овчарка 2 — тикет #142.
 // node workshop-m3k8w/tools/make-shepherd.js [id | all] [путь к .obj]
-//   id — shepherd7pN или horsepN (есть tools/lineplates/<id>.json), обязателен; all — все по очереди.
+//   id — shepherd7pN, horsepN или shepherdpluspN (есть tools/lineplates/<id>.json), обязателен; all — все по очереди.
+//   shepherdpluspN (#232, «Овчарка плюс»): плиты из граней модели (tools/facet-plates.js), высота 810 мм, а не 1000, симметрия не проверяется.
 //   эталон (уже Y вверх, морда на +Z, 1000 мм, симметричный) → низ y = 0, зад z = 0 → почти плоские треугольники в многоугольники (0,5° / 0,3 мм) →
 //   это ref (правило 11) → чистка (короткие рёбра, ступеньки, иглы, узкие, грани наружу, выравнивание в плоскость; правка с нарушением — откат) →
 //   проверка → js/plates-<id>.js, tools/img/<id>_{front,side,iso}.png, tools/report-<id>.md.
@@ -14,17 +15,25 @@ const VARIANTS={};
 // clean:false — чистка «короткие рёбра < 13 мм в точку» двигает углы Виталия дальше 3 мм (против Р2); xf — рядом с плитами, не в from-dev (кадр модели → кадр фигуры, для кальки «обводка»)
 // Конь — плиты N (#203, план 2026-11-30-horse-plates): тот же сборщик по линиям Виталия на модели коня (horse-h8m2q/horse.glb), id horsepN; весь конь — голова,
 // поэтому без «головы» отдельной статистикой и картинками (noHead)
-const LPD=path.join(__dirname,'lineplates'),LPV=/^(shepherd7p|horsep)\d+$/;
+const LPD=path.join(__dirname,'lineplates'),LPV=/^(shepherd7p|horsep|shepherdplusp)\d+$/;
 if(fs.existsSync(LPD))fs.readdirSync(LPD).filter(f=>LPV.test(f.slice(0,-5))&&f.endsWith('.json')).sort().forEach(f=>{const id=f.slice(0,-5),J=JSON.parse(fs.readFileSync(path.join(LPD,f),'utf8')),horse=id.startsWith('horsep');
+  // Овчарка плюс (#232): грани модели Meshy 1 в 1; размер оригинальный (Г2) — H 810; модель несимметрична — sym:false
+  if(id.startsWith('shepherdplusp')){VARIANTS[id]={src:`workshop-m3k8w/tools/lineplates/${id}.json`,plates:true,clean:false,flat:0,nose:false,H:810,sym:false,ticket:J.ticket,xf:`workshop-m3k8w/tools/lineplates/${id}-xf.json`,
+    xfFrom:'кадр плит сборщика facet-plates.js (модель Meshy «Овчарка плюс», мм, высота 810)',head:'Плиты — грани модели Meshy (сборщик `tools/facet-plates.js`), без чистки.',post:'Выравнивания и симметрии нет: треугольник плоский сам по себе, модель несимметрична.',about:J.about,facetStat:J.stat};return;}
   VARIANTS[id]={src:`workshop-m3k8w/tools/lineplates/${id}.json`,plates:true,clean:false,flat:0,nose:false,ticket:J.ticket||(horse?203:194),xf:`workshop-m3k8w/tools/lineplates/${id}-xf.json`,
     xfFrom:horse?'кадр модели коня (horse-h8m2q/horse.glb, как его открывает мастерская, мм; линии разметки — в нём же)':'кадр модели оригинала (ORIG.shepherd5, мм; линии разметки — в нём же)',
     head:horse?'Плиты — по линиям Виталия (сборщик `tools/line-plates.js`), без чистки; кончик задней стенки срезан плоскостью, срез — плита.':'Плиты — по линиям обводки Виталия (сборщик `tools/line-plates.js`), без чистки.',
     post:'Плиты сборщика уже плоские: выравнивание в плоскость (`lpLevel` в `tools/lp-core.js`, с симметрией) — в `tools/line-plates.js`.',about:J.about,noHead:horse,lineStat:horse?J.stat:null};});
-if(require.main===module&&args.some(a=>LPV.test(a)&&!VARIANTS[a]))throw new Error('нет плит '+args.find(a=>LPV.test(a))+' — сначала node workshop-m3k8w/tools/line-plates.js <N> "<разметка.json>"');
+if(require.main===module&&args.some(a=>LPV.test(a)&&!VARIANTS[a]))throw new Error('нет плит '+args.find(a=>LPV.test(a))+' — сначала node workshop-m3k8w/tools/line-plates.js <N> "<разметка.json>" (Овчарка плюс — node workshop-m3k8w/tools/facet-plates.js <N>)');
 const ARG_ID=require.main===module&&args.find(a=>VARIANTS[a]||a==='all'),ARG_SRC=require.main===module&&args.find(a=>/\.obj$/i.test(a));
 if(require.main===module&&!ARG_ID)throw new Error('укажите id: '+Object.keys(VARIANTS).join(', ')+' или all');
 let ID=ARG_ID&&ARG_ID!=='all'?ARG_ID:Object.keys(VARIANTS)[0]||'',SRC=ARG_SRC||(VARIANTS[ID]?path.join(ROOT,VARIANTS[ID].src):'');
-const H=1000;
+// высота фигуры, мм: у варианта своя (Овчарка плюс — 810), иначе 1000. Меняется вместе с ID (запуск, в конце файла)
+const heightOf=id=>(VARIANTS[id]||{}).H||1000;
+let H=heightOf(ID);
+const symOf=()=>VARIANTS[ID].sym!==false;
+// область головы (картинки и счёт деталей): пороги заданы при высоте 1000
+const headDeep=()=>Math.round(330*H/1000),headLow=()=>Math.round(560*H/1000);
 // движок — в vm, как в smoke.js
 const ctx={console,Math,TextDecoder};vm.createContext(ctx);
 const FILES=['mesh','edit','models-poly','figures','prod','slots','sheets','bend','bend3d','angles-core'];
@@ -163,7 +172,7 @@ MODELS_POLY.${ID}={V:[${V.join(',')}],P:[${P.join(',')}]};
 FIGURES.${ID}={name:'Овчарка',H:${H},poly:true,build:()=>modelPoly('${ID}')};
 `;}
 /* ---------- цифры, как на сайте: тот же расчёт, что compute0 + prodCalc в ui.js, настройки по умолчанию (2 мм, сталь, лазер, шов 0,5, «Гнуть», прорези) ---------- */
-const SITE=`(id,ex)=>{ST={t:2,mat:'steel',gap:0.5,useT:true,minW:15,bend:true,tpl:false,engrave:true,perf:true,cut:'laser',slotW:2,slotL:40,slotBr:3,slotEb:3,slotEl:5,slotNotch:true,slotD:3};
+const siteSrc=()=>`(id,ex)=>{ST={t:2,mat:'steel',gap:0.5,useT:true,minW:15,bend:true,tpl:false,engrave:true,perf:true,cut:'laser',slotW:2,slotL:40,slotBr:3,slotEb:3,slotEl:5,slotNotch:true,slotD:3};
   // как страница: setBase → dimsFromH(${H}) (Ш и Г округлены до мм) → setPolyDims
   const b0=figureMesh(id,12),z=meshBox(b0.V).size,b=polyBase(fitMesh({V:b0.V,F:[]},{H:${H},W:Math.round(z[0]*${H}/z[1]),D:Math.round(z[2]*${H}/z[1])}).V,b0.P,b0.S),M3={V:b.V,F:b.F,T:b.T,S:b.S},R=buildParts(M3,1.5,1.5),wl=addBacking(R,M3);pairNumbers(R,M3.V);const T=totals(R,{t:2,mat:'steel',sheet:[2500,1250]});T.weld+=wl;
   let P,BL;const ban=new Set();for(let k=0;k<4;k++){P=bendPlan(R,M3.V,{sheet:[1250,2500],ban});const B=P.blanks.filter(b=>b.parts.length>1).map(b=>Object.assign(b,bendBlank(b,R,M3.V,P,{t:2,gap:0.5,useT:true})));BL=B.filter(b=>!b.bad);if(BL.length===B.length)break;B.filter(b=>b.bad).forEach(b=>b.bends.forEach(i=>ban.add(i)));}
@@ -184,7 +193,7 @@ function report(r){const f=(v,d=1)=>v.toFixed(d).replace('.',','),L=[],row=(t,v)
   row(V.plates?'Граней на входе → после чистки':'Граней после склейки почти плоских (0,5° / 0,3 мм) → после чистки',`${r.polys0} → ${r.polys1}`);
   row('Деталей до → после чистки',`${r.parts0} → ${r.parts1} (−${f(r.lost*100)} %)`);
   row('Деталей → позиций на резку',`${r.site.parts} → ${r.site.pieces} (заготовок со сгибами ${r.site.blanks})`);
-  if(r.head!=null)row('Деталей на голове (центр детали в области картинок головы: глубже 330 мм от кончика морды, выше 560 мм)',String(r.head));
+  if(r.head!=null)row(`Деталей на голове (центр детали в области картинок головы: глубже ${headDeep()} мм от кончика морды, выше ${headLow()} мм)`,String(r.head));
   row('Масса, сталь 2 мм',`${f(r.site.mass)} кг`);
   row('Швы (сварка)',`${f(r.site.weld/1000)} м`);
   row('Проварка сгибов',`${f(r.site.bendLen/1000)} м (${r.site.bends} ${pl(r.site.bends,'сгиб','сгиба','сгибов')})`);
@@ -195,19 +204,20 @@ function report(r){const f=(v,d=1)=>v.toFixed(d).replace('.',','),L=[],row=(t,v)
   row('Нарушенные правила после чистки',r.broken.length?r.broken.map(k=>`${NAMES[k]||k}: ${r.R2[k].length}`).join(', '):'нет');
   row('Лишних швов (излом < 5°)',String(r.site.extra.length));
   row('Сгиб без прорезей (предупреждение в «Итого», расчёт скрипта)',r.site.miss.length?r.site.miss.join(', '):'нет');
-  L.push('',`Проверка — по записанному \`js/plates-${ID}.js\` (после округления до 0,01 мм). Правила и пороги — \`tools/check.js\`: плоскость ≤ 0,1 мм, рёбра ≥ 5 мм, ступеньки ≥ 8 мм, углы ≥ 5°, узкие ≥ 15 мм, самопересечений и протыканий 0, симметрия ≤ 0,1 мм, грани наружу, вырожденных 0, похожесть ≤ 2 мм от эталона после склейки, открытых рёбер 0.`,'');
+  L.push('',`Проверка — по записанному \`js/plates-${ID}.js\` (после округления до 0,01 мм). Правила и пороги — \`tools/check.js\`: плоскость ≤ 0,1 мм, рёбра ≥ 5 мм, ступеньки ≥ 8 мм, углы ≥ 5°, узкие ≥ 15 мм, самопересечений и протыканий 0, ${symOf()?'симметрия ≤ 0,1 мм':'симметрия — не проверяется (модель несимметрична)'}, грани наружу, вырожденных 0, похожесть ≤ 2 мм от эталона после склейки, открытых рёбер 0.`,'');
   if(old){L.push('## Почему деталей ~500, а не ~400','',`Оценка «~396 деталей» считалась при угле 8° (соседние треугольники с изломом до 8° — одна деталь). Сайт делит на детали при 1,5° (\`buildParts(…, 1.5, 1.5)\`), а склейка берёт только почти плоские грани (0,5° / 0,3 мм), чтобы не искажать форму. Грани с изломом 1,5–8° остаются отдельными деталями; слить их — значит выровнять в плоскость, это отдельная задача.`,'');
   L.push('## Нос','','Квадратный нос эталона (лобовая грань ~44 × 48 мм) переделан «шапочкой», как у сварной овчарки на фото Виталия (21.11): кольцо шире, внутри пластина, выдвинутая вперёд, между ними скосы по кругу. Сбоку кончик носа тупой и закруглённый, спереди нос шире. Параметры — `NOSE` в скрипте; `loadRef({nose:false})` — эталон без правки.','');
   r.nose.forEach(x=>L.push('- '+x));}
   else if(V.noHead){L.push('## Плиты','',V.head);if(V.lineStat)L.push('',...lineReport(V.lineStat,r));}
   else if(V.plates)L.push('## Голова','',V.clean===false?V.head:`${V.head} Морду Виталий доводит до ~90 деталей в мастерской по кальке (\`js/trace-${ID}.js\`, кадр — \`xf.json\`), потом \`fromjson.js\`.`);
   else L.push('## Голова','','Нос как в эталоне, без «шапочки» (она подогнана под эталон старой Овчарки).');
+  if(V.facetStat)L.push('',...facetReport(V.facetStat,r));
   if(!V.noHead)L.push('',`![голова спереди](img/${ID}_head_front.png) ![голова сбоку](img/${ID}_head_side.png) ![голова три четверти](img/${ID}_head_iso.png)`,'');else L.push('');
   L.push('## Форма','');
   L.push(`- Морда: самая передняя точка (${r.front.map(Math.round).join(', ')}), на высоте ${Math.round(r.front[1])} из ${H}. Самая высокая точка (кончик уха): (${r.top.map(Math.round).join(', ')}).`);
   if(old)L.push('- Глаз — щель под надбровьем в сетке эталона, чистка его не трогала (см. картинки). Глаз отдельной деталью — отдельный тикет.');
   L.push('','## Чистка','');
-  if(V.clean===false)L.push('Чистки этого скрипта нет (грани не нарезаем, форму не правим): плиты конвейера как есть — перевод в кадр фигуры (1000 мм, низ y = 0, зад z = 0) и грани наружу.'+(V.post?' '+V.post:''),'');
+  if(V.clean===false)L.push(`Чистки этого скрипта нет (грани не нарезаем, форму не правим): плиты конвейера как есть — перевод в кадр фигуры (${H} мм, низ y = 0, зад z = 0) и грани наружу.`+(V.post?' '+V.post:''),'');
   const ok=r.log.filter(x=>/ — да$| — слито /.test(x));
   L.push(`Принято правок: ${ok.length}, отклонено (откат или нельзя): ${r.log.length-ok.length}. Правка, после которой появилось новое нарушение из жёстких (самопересечение, протыкание, уход от эталона, открытое ребро, развёрнутая или вырожденная грань, несимметрия), откатывается.`,'');
   L.push('Принято:','');ok.forEach(x=>L.push('- '+x));
@@ -245,23 +255,34 @@ function lineReport(st,r){const f=(v,d=1)=>(+v).toFixed(d).replace('.',','),L=[]
   if(st.ext.length)L.push('','Продлённые концы (место — конец линии, на сколько): '+st.ext.map(x=>at(x.at)+' '+f(x.len)+' мм').join('; ')+'.');
   if(st.hang.length)L.push('','Висячие концы: '+st.hang.map(x=>at(x.at)+' '+f(x.gap)+' мм').join('; ')+'.');
   L.push('');return L;}
+/* ---------- плиты из граней модели (#232): цифры сборщика tools/facet-plates.js из stat ---------- */
+function facetReport(st,r){const f=(v,d=2)=>(+v).toFixed(d).replace('.',','),L=[],row=(a,b)=>L.push('| '+a+' | '+b+' |');
+  L.push('### Сборка из граней модели','','Грань модели — плита. Мелкие и узкие оставлены как есть, только посчитаны.','','| | |','|---|---|');
+  row('Треугольников в модели → плит',`${st.tris} → ${st.plates}`);
+  row('Деталей мастерской (соседние почти плоские грани она считает одной деталью, 1,5°)',String(r.site.parts));
+  row('Мелких плит (< '+Math.round(st.opts.small/100)+' см²)',String(st.small));
+  row('Узких плит (уже '+st.opts.narrow+' мм)',String(st.narrow));
+  row('Рёбер короче '+st.opts.short+' мм',String(st.short));
+  row('Отход фигуры от модели, макс. / средн.',`${f(st.offMax)} / ${f(st.offMean)} мм`);
+  row('Замкнутость / симметрия',`рёбер у одной плиты ${st.edgesOne}, у трёх и больше ${st.edgesMany}; симметрия — не проверяется`);
+  return L;}
 /* ---------- запуск ---------- */
 module.exports={loadTris,loadRef,noseRound,cleanFig,mergePts,fileText,NOSE,VARIANTS};
-function make(){const E=loadRef(),IMG=path.join(__dirname,'img'),site=run(SITE),polyDev=g('polyDev');fs.mkdirSync(IMG,{recursive:true});
-  const R1=checkFigure(E,{sym:true,ref:E}),log=[],EM=VARIANTS[ID].flat?mergeFlat(E,VARIANTS[ID].flat,log):E,K=VARIANTS[ID].clean===false?{E:copyE(EM)}:cleanFig(EM,E,log),txt=fileText(K.E);fs.writeFileSync(path.join(JS,`plates-${ID}.js`),txt);
+function make(){const E=loadRef(),IMG=path.join(__dirname,'img'),site=run(siteSrc()),polyDev=g('polyDev'),sym=symOf();fs.mkdirSync(IMG,{recursive:true});
+  const R1=checkFigure(E,{sym,ref:E}),log=[],EM=VARIANTS[ID].flat?mergeFlat(E,VARIANTS[ID].flat,log):E,K=VARIANTS[ID].clean===false?{E:copyE(EM)}:cleanFig(EM,E,log),txt=fileText(K.E);fs.writeFileSync(path.join(JS,`plates-${ID}.js`),txt);
   // проверка — по записанному файлу (после округления), как его прочтёт страница
-  run(txt);const m=run(`modelPoly('${ID}')`),EF={V:m.V,P:m.P,S:m.S},R2=checkFigure(EF,{sym:true,ref:E}),S=site(ID,TH.extra);
+  run(txt);const m=run(`modelPoly('${ID}')`),EF={V:m.V,P:m.P,S:m.S},R2=checkFigure(EF,{sym,ref:E}),S=site(ID,TH.extra);
   const front=EF.V.reduce((a,p)=>p[2]>a[2]?p:a),top=EF.V.reduce((a,p)=>p[1]>a[1]?p:a),maxDev=Math.max(...EF.P.map(Q=>polyDev(EF.V,Q))),lost=(R1.parts-R2.parts)/R1.parts;
   ['front','side','iso'].forEach(v=>render(path.join(IMG,`${ID}_${v}.png`),S.V,S.F,()=>[196,200,208],v,{S:800,shade:true,group:fi=>S.part[fi]}));
-  // голова крупно (нос): грани ближе 330 мм к кончику морды по глубине и выше 560 мм (у коня — нет: весь конь и есть голова)
-  if(!VARIANTS[ID].noHead){const tp=S.V.reduce((a,p)=>p[2]>a[2]?p:a),keep=S.F.map((f,i)=>i).filter(i=>S.F[i].every(v=>S.V[v][2]>tp[2]-330&&S.V[v][1]>560)),used=[...new Set(keep.flatMap(i=>S.F[i]))],mp=new Map(used.map((v,k)=>[v,k]));
+  // голова крупно (нос): грани ближе 330 мм к кончику морды по глубине и выше 560 мм при высоте 1000 (headDeep, headLow; у коня — нет: весь конь и есть голова)
+  if(!VARIANTS[ID].noHead){const tp=S.V.reduce((a,p)=>p[2]>a[2]?p:a),keep=S.F.map((f,i)=>i).filter(i=>S.F[i].every(v=>S.V[v][2]>tp[2]-headDeep()&&S.V[v][1]>headLow())),used=[...new Set(keep.flatMap(i=>S.F[i]))],mp=new Map(used.map((v,k)=>[v,k]));
     const HV=used.map(i=>S.V[i]),HF=keep.map(i=>S.F[i].map(v=>mp.get(v)));['front','side','iso'].forEach(v=>render(path.join(IMG,`${ID}_head_${v}.png`),HV,HF,()=>[196,200,208],v,{S:500,shade:true,group:k=>S.part[keep[k]]}));}
   // Овчарка 3: xf — кадр 600 мм (плиты, облако кальки) → кадр фигуры, по габаритам (как traceMap на странице); деталей на голове — центр детали в той же области, что картинки головы
   let head=null;if(VARIANTS[ID].plates){const B6=E.B6,BF=meshBox(EF.V),s=[0,1,2].map(k=>BF.size[k]/B6.size[k]),c6=(B6.min[0]+B6.max[0])/2,cF=(BF.min[0]+BF.max[0])/2;
     const xf={s,d:[cF-c6*s[0],BF.min[1]-B6.min[1]*s[1],BF.min[2]-B6.min[2]*s[2]],about:(VARIANTS[ID].xfFrom||'кадр 600 мм (plates.js, tracing.js)')+' → кадр фигуры '+ID+' (js/plates-'+ID+'.js): p·s + d; пишет tools/make-shepherd.js '+ID};
     const XF=path.join(ROOT,VARIANTS[ID].xf);fs.mkdirSync(path.dirname(XF),{recursive:true});fs.writeFileSync(XF,JSON.stringify(xf,null,1));
     const tp=S.V.reduce((a,p)=>p[2]>a[2]?p:a),acc=new Map();S.F.forEach((f,fi)=>{const p=S.part[fi],q=acc.get(p)||[0,0,0,0];f.forEach(v=>{q[0]+=S.V[v][1];q[1]+=S.V[v][2];q[3]++;});acc.set(p,q);});
-    head=VARIANTS[ID].noHead?null:[...acc.values()].filter(q=>q[1]/q[3]>tp[2]-330&&q[0]/q[3]>560).length;}
+    head=VARIANTS[ID].noHead?null:[...acc.values()].filter(q=>q[1]/q[3]>tp[2]-headDeep()&&q[0]/q[3]>headLow()).length;}
   const name=ID==='shepherd'?'Овчарка':run(`FIGURES.${ID}?FIGURES.${ID}.name:''`)||ID;
   const r={name,nose:E.nose,tris:E.tris,polys0:E.P.length,polys1:EF.P.length,parts0:R1.parts,parts1:R2.parts,lost,site:S,broken:broken(R2),R2,box:meshBox(EF.V).size,front,top,maxDev,log,head};
   fs.writeFileSync(path.join(__dirname,ID==='shepherd'?'report.md':`report-${ID}.md`),report(r));
@@ -270,4 +291,4 @@ function make(){const E=loadRef(),IMG=path.join(__dirname,'img'),site=run(SITE),
   console.log(`${name} [${ID}]: граней ${E.P.length} → ${EF.P.length}, деталей ${R1.parts} → ${R2.parts} (−${(lost*100).toFixed(1)} %), позиций ${S.pieces}, масса ${S.mass.toFixed(1)} кг, швы ${(S.weld/1000).toFixed(1)} м, проварка ${(S.bendLen/1000).toFixed(1)} м, нарушено [${broken(R2).map(k=>k+':'+R2[k].length)}], лишних швов ${S.extra.length}, неплоскость ${maxDev.toFixed(3)} мм`);}
 if(require.main===module){const ids=ARG_ID==='all'?Object.keys(VARIANTS):[ID];
   if(ARG_SRC&&ids.length>1)throw new Error('путь к .obj — только для одной фигуры');
-  ids.forEach(id=>{ID=id;SRC=ARG_SRC||path.join(ROOT,VARIANTS[id].src);make();});}
+  ids.forEach(id=>{ID=id;H=heightOf(id);SRC=ARG_SRC||path.join(ROOT,VARIANTS[id].src);make();});}

@@ -52,9 +52,17 @@ const figModel=id=>(FIGURES[id]||{}).model||'shepherd';
 const HP=[1,2,3,4,5,6,7,8,9,10,11,12,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37];
 HP.forEach(n=>{const id='horsep'+n,file='plates-'+id;FIGURES[id]={name:'Конь — плиты '+n,model:'horse',H:1000,poly:true,plaster:true,need:file,build:()=>modelPoly(id)};
   LAZY[file]={ok:()=>typeof MODELS_POLY!=='undefined'&&!!MODELS_POLY[id],wait:null};});
+/* ---------- #232 «Овчарка плюс» (спека docs/superpowers/specs/2026-12-10-shepherd-plus-design.md): новая модель Meshy, 2628 крупных граней, плиты — прямо из граней ----------
+   Собирает tools/facet-plates.js N (дальше tools/make-shepherd.js shepherdpluspN). SPP — круги сборки, как HP. Размер оригинальный — 810 мм в высоту, а не 1000.
+   Оригинал — из файла модели с текстурой (tex), файла линий нет. Не загрузился — открываются плиты (fallback): иначе на сайте до них не добраться, выбор модели вернулся бы назад.
+   shepherd-plus.glb в git нет (workshop-m3k8w/models/shepherdplus/) */
+FIGURES.shepherdplus_orig={name:'Овчарка плюс — оригинал',model:'shepherdplus',file:{url:'models/shepherdplus/shepherd-plus.glb',name:'Овчарка плюс.glb',tex:true,fallback:'shepherdplusp1'}};
+const SPP=[1];
+SPP.forEach(n=>{const id='shepherdplusp'+n,file='plates-'+id;FIGURES[id]={name:'Овчарка плюс — плиты '+n,model:'shepherdplus',H:810,poly:true,plaster:true,need:file,build:()=>modelPoly(id)};
+  LAZY[file]={ok:()=>typeof MODELS_POLY!=='undefined'&&!!MODELS_POLY[id],wait:null};});
 // номер круга в подписи пункта: horsep4 → 4, shepherd7p1 → 1 (#213: «Плиты 4», с подписью «Из разметки N» её дополняет markup-store.js; FIGURES[id].name не меняется — он идёт в отчёты и DXF)
 const plateNo=id=>(/(\d+)$/.exec(id)||[,id])[1];
 // пункты кругов сборки — за своим оригиналом (index.html на каждый круг не правим)
 (()=>{const sel=typeof document!=='undefined'&&document.getElementById?document.getElementById('figSel'):null;if(!sel)return;
-  [['shepherd7_orig',S7P.map(n=>'shepherd7p'+n)],['horse_orig',HP.map(n=>'horsep'+n)]].forEach(([base,ids])=>{let at=sel.querySelector('option[value="'+base+'"]');if(!at)return;
+  [['shepherd7_orig',S7P.map(n=>'shepherd7p'+n)],['horse_orig',HP.map(n=>'horsep'+n)],['shepherdplus_orig',SPP.map(n=>'shepherdplusp'+n)]].forEach(([base,ids])=>{let at=sel.querySelector('option[value="'+base+'"]');if(!at)return;
     ids.forEach(id=>{if(sel.querySelector('option[value="'+id+'"]'))return;const o=document.createElement('option');o.value=id;o.textContent='Плиты '+plateNo(id);at.after(o);at=o;});});})();

@@ -23,7 +23,9 @@ const dog7Ready = page => page.waitForFunction(() => typeof OW !== 'undefined' &
 const DOG = '/workshop-m3k8w/#f=shepherd7_orig';
 // #213: версии — файлы markup/horse (.1–.21); круги плит подписаны по markup/horse/plates.json (у 5 и 6 записи нет — подписи нет)
 const MARKS = Array.from({length: 28}, (_, i) => 'Разметка ' + (i + 1) + (i === 21 ? ' (из плит 9)' : i === 25 ? ' (лобик из .18, без кончика уха)' : i === 26 ? ' (узел 5, за ухом, кончик уха)' : i === 27 ? ' (узел 5, за ухом, слияния)' : ''));   // #217: у .22, .26–.28 пометка из файла
-const PLATES = ['Плиты 1. Из разметки (10)', 'Плиты 2. Из разметки (10)', 'Плиты 3. Из разметки 15', 'Плиты 4. Из разметки 15', 'Плиты 5', 'Плиты 6', 'Плиты 7. Из разметки 18', 'Плиты 8. Из разметки 21', 'Плиты 9. Из разметки 21', 'Плиты 10. Из разметки 26', 'Плиты 11. Из разметки 27', 'Плиты 12. Из разметки 28'];
+const PLATES = ['Плиты 1. Из разметки (10)', 'Плиты 2. Из разметки (10)', 'Плиты 3. Из разметки 15', 'Плиты 4. Из разметки 15', 'Плиты 5', 'Плиты 6', 'Плиты 7. Из разметки 18', 'Плиты 8. Из разметки 21', 'Плиты 9. Из разметки 21', 'Плиты 10. Из разметки 26', 'Плиты 11. Из разметки 27', 'Плиты 12. Из разметки 28',
+  // круги 21–37 (#206) добавлены в мастерскую позже, список здесь отставал
+  ...Array.from({length: 17}, (_, i) => 'Плиты ' + (i + 21) + '. Из разметки 26')];
 const MARK21 = JSON.parse(fs.readFileSync(path.join(__dirname, '../../workshop-m3k8w/markup/horse/Конь на стену.21.json'), 'utf8')).mk;
 const MARK15 = JSON.parse(fs.readFileSync(path.join(__dirname, '../../workshop-m3k8w/markup/horse/Конь на стену.15.json'), 'utf8')).mk;
 // «Сохранить» в тестах не должен писать в настоящий каталог markup/: сервер «не отвечает» (404, как на опубликованном сайте) — файл скачивается
@@ -39,7 +41,7 @@ test('мастерская по умолчанию открывает Овчар
   await dog7Ready(page);
   await expect(page.locator('#modelSel')).toBeVisible();
   await expect(page.locator('#modelSel')).toHaveValue('shepherd');
-  await expect(page.locator('#modelSel option')).toHaveText(['Конь', 'Овчарка']);
+  await expect(page.locator('#modelSel option')).toHaveText(['Конь', 'Овчарка', 'Овчарка плюс']);   // #232: третья модель
   await expect(page.locator('#mName')).toBeHidden();
   await expect(page.locator('#figSel')).toHaveValue('shepherd7_orig');
   expect(await options(page)).toEqual(['Овчарка 7 — оригинал', 'Разметка 14', 'Плиты 1. Из разметки 14']);

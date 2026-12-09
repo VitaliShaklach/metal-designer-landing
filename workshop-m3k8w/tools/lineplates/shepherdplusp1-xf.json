@@ -1,0 +1,13 @@
+{
+ "s": [
+  1.0000134760597796,
+  1,
+  0.9999998261897614
+ ],
+ "d": [
+  0,
+  0,
+  575.3399999999999
+ ],
+ "about": "кадр плит сборщика facet-plates.js (модель Meshy «Овчарка плюс», мм, высота 810) → кадр фигуры shepherdplusp1 (js/plates-shepherdplusp1.js): p·s + d; пишет tools/make-shepherd.js shepherdplusp1"
+}
