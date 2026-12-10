@@ -1,6 +1,6 @@
 // проверка ядра «Искусства» и овчарки: node workshop-m3k8w/tools/smoke.js — копия smoke коня (horse-r4t9p, тикет #134), проверки на Коне (150) заменены теми же на овчарке (тикет #141)
 const fs=require('fs'),vm=require('vm'),P=__dirname+'/../js/';const c={console,TextDecoder,Math};vm.createContext(c);
-vm.runInContext(['mesh','edit','models-poly','figures','prod','slots','sheets','bend','bend3d','angles-core'].map(f=>fs.readFileSync(P+f+'.js','utf8')).join('\n;\n'),c);
+vm.runInContext(['mesh','edit','models-poly','figures','prod','slots','sheets','bend','bendseq','bend3d','angles-core'].map(f=>fs.readFileSync(P+f+'.js','utf8')).join('\n;\n'),c);
 // #211: старая «Овчарка» (544 грани, чистая: без самопересечений и протыканий) удалена из мастерской, но остаётся эталоном для общих проверок движка (гибка, DXF, раскрой, карты, прорези, «Нарезать»): у оставшихся плит Овчарки 7 и коня самопересечения есть (отчёты кругов), на них эти проверки не проходят и nest() зависает; копия файла — tools/fixtures/plates-shepherd.js, в мастерскую не подключена
 vm.runInContext(fs.readFileSync(__dirname+'/fixtures/plates-shepherd.js','utf8'),c);
 vm.runInContext('S7P',c).forEach(n=>vm.runInContext(fs.readFileSync(P+'plates-shepherd7p'+n+'.js','utf8'),c));   // #194 Овчарка 7 — плиты N (круги S7P), на странице тоже ленивые
@@ -289,7 +289,7 @@ ok(run('ST.perf=true;ST.slotNotch=false;ST.slotD=0;CUR.BL.every(B=>{const S=blan
 run(`if(typeof sheetWL==='undefined')sheetWL=()=>[2500,1250];if(!CUR.bendSt)CUR.bendSt={V:0,m:0,len:CUR.BL.reduce((a,b)=>a+b.lines.reduce((x,l)=>x+l.len,0),0)};N1=CUR.N;CUR.N={W:3000*NI.length,H:3000,gap:3,sheets:[{items:NI,len:1000,dense:.5}],too:[]};`);   // лист — из ui.js, в smoke его нет
 ok(run("ST.perf=true;sheetGeneral().body").includes('Проварка сгибов')&&!run("ST.perf=false;sheetGeneral().body").includes('Проварка сгибов'),'общий вид: «Проварка сгибов» есть только с прорезями');
 run('CUR.N=N1');
-ok(run("ST.perf=true;JSON.stringify(techReq(true))").includes('тисках')&&run("JSON.stringify(techReq(true))").includes('проварить по прорезям')&&!run("ST.perf=false;JSON.stringify(techReq(true))").includes('тисках'),'техтребования: гнуть в тисках по прорезям, потом проварить (только с прорезями)');
+ok(run("ST.perf=true;JSON.stringify(techReq(true))").includes('краю стола')&&!run("JSON.stringify(techReq(true))").includes('тиск')&&run("JSON.stringify(techReq(true))").includes('проварить по прорезям')&&!run("ST.perf=false;JSON.stringify(techReq(true))").includes('краю стола'),'техтребования: гнуть по прорезям на краю стола под дощечкой (#234, не в тисках), потом проварить (только с прорезями)');
 run(`ST.perf=true;CD5=buildCards();SV5=CD5.filter(c=>c.svg.includes('Карта заготовки')).map(c=>c.svg);SV5P=SV5.filter(v=>v.includes('class="prf"'));ST.perf=false;CD6=buildCards();`);
 ok(run('SV5P.length')>10&&run('SV5P.every(v=>/class="prf" d="M[^"]*Z/.test(v))')&&!run("CD6.some(c=>c.svg.includes('class=\"prf\"'))"),'карта заготовки: средние прорези нарисованы замкнутыми фигурами (у заготовок, где они есть); без галочки их нет');
 // v0.17.0 сварка: TIG — зазор 0,5; полуавтомат — 1, лист до 1,5 мм — 0,5; свой зазор при смене толщины не сбивается; меньше зазор — деталь больше (кромка у шва ближе на четверть разницы)

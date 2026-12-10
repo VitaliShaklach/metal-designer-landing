@@ -179,3 +179,51 @@ for (const [name, url, fig] of PAGES) {
     expect(errs).toEqual([]);
   });
 }
+
+// #234 «Гибка на столе»: порядок без помех, номера линий по нему, лист в «Картах деталей» сразу после карты заготовки
+const G5 = '8,14,20,31,32,35,46';
+const tableSheets = (page, nos) => page.evaluate(nos => {
+  const bi = CUR.BL.findIndex(b => b.parts.map(pi => CUR.R.parts[pi].no).sort((a, b) => a - b).join() === nos), B = CUR.BL[bi];
+  const {L} = asmUnits(), x = L.find(u => u.bi === bi), A = cardsOf(x, x.tw >= 0 ? L[x.tw] : null, cardPiece(x, x.tw >= 0 ? L[x.tw] : null));
+  const nm = pi => CUR.R.parts[pi].no, J = CUR.BP.J;
+  return {ok: B.seq.ok, ks: B.lines.map(l => l.k), same: B.order.join() === B.seq.steps.map(s => s.id).join(),
+    order: B.seq.steps.map(s => [nm(J[s.id].p), nm(J[s.id].q)].sort((a, b) => a - b).join('-')),
+    titles: A.map(a => a.title), body: A[1] && A[1].body, imgs: A[1] ? (A[1].body.match(/class="tsh"/g) || []).length : 0,
+    req: JSON.stringify(techReq(true))};
+}, nos);
+
+for (const [name, url, fig] of PAGES) {
+  test(`${name}: Г5 (8, 14, 20, 31, 32, 35, 46) — порядок без помех: сначала 35-46 и 32-46 (в прототипе 5 → 6, тут 6 → 5 — свисает меньше), потом 31-35 → 20-31 → 14-20 → 8-14, лист «Гибка на столе» после карты заготовки`, async ({page}) => {
+    test.slow();
+    const errs = await open(page, url, fig);
+    const r = await tableSheets(page, G5);
+    expect(r.ok).toBe(true);
+    expect(r.ks).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(r.same).toBe(true);
+    expect(r.order.slice(0, 2).sort()).toEqual(['32-46', '35-46']);
+    expect(r.order.slice(2)).toEqual(['31-35', '20-31', '14-20', '8-14']);
+    expect(r.titles[0]).toBe('Карта заготовки со сгибами');
+    expect(r.titles[1]).toBe('Гибка на столе');
+    expect(r.titles.slice(2).every(t => /^Гибка — проверка/.test(t))).toBe(true);
+    for (let k = 1; k <= 6; k++) expect(r.body).toContain(`Шаг ${k}: гнём линию №${k}`);
+    expect(r.body).toContain('1. Как вышла из лазера');
+    expect(r.body).toContain('2. Линии сгиба');
+    expect(r.body).not.toContain('Порядка без помех нет');
+    expect(r.imgs).toBe(6);
+    expect(r.req).not.toContain('тиск');
+    expect(errs).toEqual([]);
+  });
+}
+
+test('мастерская: ручная группа глаза при «до 4» (5 сгибов) — тоже лист «Гибка на столе», шаги 1–5', async ({page}) => {
+  test.slow();
+  const errs = await open(page, '/workshop-m3k8w/#f=horsep37', 'horsep37'); await metal(page); await pickLimit(page, 4);
+  await pick(page, EYE); await page.click('#bTogether');
+  await expect(page.locator('#bendGrpList li')).toHaveCount(1);
+  const r = await tableSheets(page, '34,36,49,50,51,65');
+  expect(r.ks).toEqual([1, 2, 3, 4, 5]);
+  expect(r.titles[1]).toBe('Гибка на столе');
+  for (let k = 1; k <= 5; k++) expect(r.body).toContain(`Шаг ${k}: гнём линию №${k}`);
+  await page.locator('#bendGrpList li button').click();
+  expect(errs).toEqual([]);
+});

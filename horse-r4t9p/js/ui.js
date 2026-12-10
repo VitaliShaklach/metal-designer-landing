@@ -32,7 +32,7 @@ function later(fn,t){loading(true,t||'Считаю…');setTimeout(()=>{try{fn()
 function prodCalc(){const R=CUR.R,[W,H]=sheetWL();CUR.C=R.parts.map(p=>cutContour(p,ST.t,ST.gap,ST.useT));
   // гибка (галочка): заготовки со сгибами; если контур заготовки не вышел — её стыки варим и считаем заново
   CUR.BL=[];CUR.BP=null;CUR.BG=[];if(ST.bend){const PB=bendPlanBlanks(R,CUR.M3.V,{sheet:[H,W],bends:ST.bendN,groups:typeof bendGroupsNow==='function'?bendGroupsNow():[]},{t:ST.t,gap:ST.gap,useT:ST.useT});CUR.BP=PB.P;CUR.BL=PB.BL;CUR.BG=PB.groups;
-    blankNumbers(CUR.BL,R);blankTwins(CUR.BL,R,CUR.BP.J);}   // зеркальные — парой: Г3 и Г3.1, числа у Г3.1 — как у Г3
+    blankNumbers(CUR.BL,R);if(typeof bendSeqApply==='function')bendSeqApply(CUR.BL,R,CUR.M3.V,CUR.BP.J);blankTwins(CUR.BL,R,CUR.BP.J);}   // #234 порядок гибки на столе без помех — номера линий по нему   // зеркальные — парой: Г3 и Г3.1, числа у Г3.1 — как у Г3
   const BJ=CUR.BP?CUR.BL.flatMap(b=>b.bends.map(id=>CUR.BP.J[id])):[];CUR.bentKey=new Set(BJ.map(j=>bendKey(j.p,j.q)));CUR.blankOf=new Int32Array(R.parts.length).fill(-1);CUR.BL.forEach((b,i)=>b.parts.forEach(pi=>CUR.blankOf[pi]=i));
   CUR.bendSt={V:BJ.filter(j=>j.kind==='V').length,m:BJ.filter(j=>j.kind==='m').length,len:BJ.reduce((a,j)=>a+j.len,0)};
   // куски на резку: отдельные детали и заготовки, по номеру первой детали
