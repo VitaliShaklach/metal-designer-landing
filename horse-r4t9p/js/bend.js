@@ -81,6 +81,13 @@ function bendPlanBlanks(R,V,o,bo){const ban=new Set(o&&o.ban||[]);let P,BL=[],pi
       if(c)ban.add(c.id);else b.bends.forEach(i=>ban.add(i));});}
   return {P,BL};}
 
+/* #236 строка таблицы «Гибка»: предел n сгибов на заготовку (0 — без гибки). o — {sheet}, bo — для bendBlank.
+   → {n, pieces — кусков варить, big — крупных (от 5 сгибов), weld — длина швов, мм, ok — предел достижим: хоть одна заготовка набирает n сгибов} */
+function bendCompareRow(R,V,n,o,bo){const PB=n?bendPlanBlanks(R,V,Object.assign({},o,{bends:n}),bo):{P:{J:bendJoints(R,V)},BL:[]},bent=new Set(PB.BL.flatMap(b=>b.bends));
+  return {n,pieces:R.parts.length-PB.BL.reduce((s,b)=>s+b.parts.length-1,0),big:PB.BL.filter(b=>b.bends.length>=5).length,weld:PB.P.J.reduce((s,j)=>bent.has(j.id)?s:s+j.len,0),ok:!n||PB.BL.some(b=>b.bends.length>=n)};}
+// «советуем»: самый лёгкий в гибке (меньше сгибов) вариант, который по числу кусков хуже лучшего не больше чем на 10 %; гнуть нечего — 0
+function bendAdvice(rows){const L=rows.filter(r=>r.n&&r.ok).sort((a,b)=>a.n-b.n),best=Math.min(...L.map(r=>r.pieces)),a=L.find(r=>r.pieces*10<=best*11);return a?a.n:0;}
+
 // порядок гибки: сначала крайние сгибы (у детали-листа дерева, меньшая — раньше), потом к середине → id стыков по порядку
 function bendOrder(b,J,R){const deg=new Map(b.parts.map(p=>[p,0])),left=new Set(b.bends),gone=new Set(),out=[];b.bends.forEach(id=>{const j=J[id];deg.set(j.p,deg.get(j.p)+1);deg.set(j.q,deg.get(j.q)+1);});
   while(left.size){let best=null,ba=0;left.forEach(id=>{const j=J[id],lf=[j.p,j.q].filter(p=>deg.get(p)===1&&!gone.has(p));if(!lf.length)return;const a=Math.min(...lf.map(p=>R.parts[p].area));if(!best||a<ba){best={id,leaf:lf.find(p=>R.parts[p].area===a)};ba=a;}});

@@ -569,3 +569,28 @@ svg.mini .engr{stroke-width:.6}
 @media (max-width:900px){.angcard{bottom:30px;max-height:42%}}
 /* #221 «Прозрачность» — только у плит: у оригинала с разметкой (режим обводки) и у вида оригинала галочки нет; #225 — всей выпадашки «Прозрачность» (#xrayGrp) */
 body.owview #xrayGrp,body.origview #xrayGrp{display:none!important}
+
+/* #236 «Гибка»: таблица сравнения в панели, предупреждение, подсказка с картинкой */
+#bendCmp{display:flex;flex-direction:column;gap:6px}
+#bendCmp .nestwait{margin:0}
+#bendBox{display:flex;flex-direction:column;gap:6px}
+#bendBox:empty{display:none}
+.bendtbl{min-width:0;width:100%;table-layout:fixed;font-size:13px;border:1px solid var(--line);background:var(--panel)}
+.bendtbl th,.bendtbl td{padding:5px 4px;text-align:right;vertical-align:top;white-space:normal;border-bottom:1px solid var(--line)}
+.bendtbl th{font-size:11px;font-weight:500;line-height:1.2;color:var(--muted);text-transform:none;letter-spacing:0}
+.bendtbl th small{display:block;font-size:10px}
+.bendtbl th:first-child,.bendtbl td:first-child{text-align:left;width:34%}
+.bendtbl tbody tr{cursor:pointer}
+.bendtbl tbody tr:hover{background:var(--bg)}
+.bendtbl tbody tr[aria-selected="true"]{background:color-mix(in srgb,var(--accent) 16%,transparent);font-weight:600}
+.bendtbl tbody tr.off{cursor:default;color:var(--muted)}
+.bendtbl tbody tr.off td[colspan]{text-align:left;font-size:12px}
+.bendtbl .advice{display:block;font-size:11px;font-weight:600;color:var(--accent)}
+.bendwarn{position:fixed;inset:0;z-index:1200;display:grid;place-items:center;padding:12px;background:rgba(0,0,0,.55)}
+.bendwarn[hidden]{display:none}
+.bendwarn-box{display:flex;flex-direction:column;gap:10px;width:min(560px,100%);max-height:100%;overflow:auto;padding:16px;background:var(--panel);color:var(--ink);border:1.5px solid var(--ink);box-shadow:0 10px 30px rgba(0,0,0,.3)}
+.bendwarn-box p{margin:0}
+.bendwarn-box img{display:block;width:100%;height:auto}
+.bendwarn-box button{align-self:flex-end;min-height:44px;padding:8px 22px;font:600 15px var(--f-body);border:1px solid var(--accent);background:var(--accent);color:var(--panel);cursor:pointer}
+#tipBox.withimg{max-width:min(440px,calc(100vw - 16px))}
+#tipBox img{display:block;width:100%;height:auto;margin-top:6px}

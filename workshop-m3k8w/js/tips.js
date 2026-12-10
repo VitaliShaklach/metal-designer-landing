@@ -43,7 +43,7 @@ const TIPS={
   cUseT:'Учесть толщину листа: на выпуклом шве деталь укорачивается ещё на t/tan(угол/2) (не больше 2t) — внутренние кромки сходятся, снаружи остаётся канавка под шов. Без галочки детали точно по граням модели — на углах листы налезут друг на друга',
   sNGap:'Расстояние между деталями на листе при раскрое — под ширину реза. Ставится само от «Резки»: лазер — 5 мм, плазма — 7 мм (рез шире, кромка греется; плазме нужно 6–8). Поменяли число руками — смена резки его больше не трогает. На фигуру не влияет',
   cTpl:'Вырезать вместе с деталями уголки-шаблоны: клин под угол шва, по одному на каждый угол; с гибкой — и под углы сгибов. На уголке гравировка «У152°» — как угол у шва в чертежах. «152°» — уголок в стык изнутри, «152° внутрь» — приложить снаружи; прихватил — переставил на следующий шов с тем же углом. Сняли галочку — уголков в раскрое нет. Почти плоские швы (178–180°) — по линейке.',
-  cBend:'Соседние детали резать одной заготовкой и сгибать по линии, а не варить. Гнём, где угол между гранями от 90°, линия сгиба 20–450 мм, грань у сгиба от 20 мм, не больше 6 сгибов на заготовку, развёртка не налезает сама на себя и влезает в лист. Две линии сгиба на одной детали могут сходиться в вершине («угол коробки»): там на листе вырез под соседнюю деталь, с прорезями — ещё разгрузочное отверстие. Из многих вариантов сборки берётся тот, где меньше кусков. Деталей на резку получается меньше, а сварки — меньше на метры шва. Во вкладке «Детали» тогда — позиции на резку. На гравировке — линии сгиба и «V144 (2)»: V — гнуть на себя, m — от себя, число — угол между гранями, в скобках — порядок. В DXF линии сгиба — на слоях BEND_V и BEND_M.',
+  sBend:'Соседние детали можно не сваривать, а вырезать одним куском и согнуть по линии. «До 4 сгибов» — это потолок на один кусок: часть кусков выйдет на 4 сгиба, часть меньше. Чем больше сгибов, тем крупнее куски и меньше выставлять на сварке. Зато гнуть дольше, легко спутать порядок, ошибка в одном угле перекашивает весь кусок, и согнутая часть может упереться в стол — вот так:',
   cEngrave:'Номер каждой детали гравируется лазером — его видно на эскизах деталей и в раскрое. Как это режет лазер: в DXF два слоя. Сначала слой ENGRAVE — цифры линиями, лазер проходит их на малой мощности (режим гравировки/маркировки), остаётся тонкий след, лист не прорезается. Потом слой CUT — контур детали на полной мощности, одна врезка на деталь. В программе лазера слою ENGRAVE назначают гравировку, CUT — резку. Детали лежат внутренней стороной вверх, поэтому номер окажется внутри фигуры и снаружи не виден. Снимите галочку — гравировки в DXF не будет',
   cLEdges:'Тёмные линии — наши швы между деталями. Снимите, если они мешают смотреть на кальку. Выбор запоминается в этом браузере',
   cLVerts:'Синие точки — углы граней. Тянуть точку — редкий случай, поэтому по умолчанию они скрыты. Пока точки скрыты, клик попадает в грань; «Провести шов» показывает их сам',
@@ -72,16 +72,18 @@ const TIPS={
   pEb:'Перемычка за крайней прорезью (без крайних — от края детали до первой прорези)',
   pD:'Кружок во внутреннем угле детали, где кончается линия гиба: без него металл в угле рвётся или выпирает при гибе. Только во внутренних углах; 0 — без отверстий',
   cNotch:'Крайние прорези выходят на край детали — как у мастера: сгиб начинается без усилия от самой кромки. Снять — линия начинается с перемычки'};
+// подсказки с картинкой-примером под текстом (#236)
+const TIP_IMG={sBend:'img/g4-upor.png'};
 (()=>{let box=document.getElementById('tipBox');if(!box){box=document.createElement('div');box.id='tipBox';box.hidden=true;document.body.appendChild(box);}
-  const mk=tx=>{const i=document.createElement('i');i.className='tip';i.textContent='?';
-    const show=()=>{box.textContent=tx;box.hidden=false;const r=i.getBoundingClientRect(),w=box.offsetWidth;box.style.left=Math.max(8,Math.min(innerWidth-w-8,r.left-w/2))+'px';box.style.top=(r.bottom+6)+'px';};
-    i.addEventListener('mouseenter',show);i.addEventListener('mouseleave',()=>box.hidden=true);
-    i.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();box.hidden?show():box.hidden=true;});return i;};
-  Object.entries(TIPS).forEach(([id,tx])=>{const el=document.getElementById(id);if(!el)return;
+  const mk=(tx,pic)=>{const i=document.createElement('i');i.className='tip';i.textContent='?';
+    const show=()=>{box.textContent=tx;box.classList.toggle('withimg',!!pic);if(pic){const im=new Image(900,720);im.src=pic;im.alt='Так не надо: согнутое упирается в стол';box.appendChild(im);}box.hidden=false;const r=i.getBoundingClientRect(),w=box.offsetWidth;box.style.left=Math.max(8,Math.min(innerWidth-w-8,r.left-w/2))+'px';box.style.top=(pic?Math.max(8,Math.min(r.bottom+6,innerHeight-box.offsetHeight-8)):r.bottom+6)+'px';};
+    let at=0;i.addEventListener('mouseenter',()=>{at=Date.now();show();});i.addEventListener('mouseleave',()=>box.hidden=true);
+    i.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();if(pic&&!box.hidden&&Date.now()-at<500){at=0;return;}/* телефон: касание уже открыло подсказку с картинкой — тем же касанием не закрываем (#236) */box.hidden?show():box.hidden=true;});return i;};
+  Object.entries(TIPS).forEach(([id,tx])=>{const el=document.getElementById(id);if(!el)return;const pic=TIP_IMG[id];
     const lab=el.closest('label');
     if(lab&&lab.classList.contains('chk')){const sp=lab.querySelector('span');const sm=sp&&sp.querySelector('small');if(sm)sm.remove();(sp||lab).appendChild(mk(tx));}
     else if(lab){const sp=lab.querySelector('span');if(sp){sp.appendChild(mk(tx));return;}const t=[...lab.childNodes].find(n=>n.nodeType===3&&n.textContent.trim());   // «?» в одной строке с подписью
-      const w=document.createElement('span');w.className='lt';if(t){t.replaceWith(w);w.append(t);}lab.prepend(w);w.appendChild(mk(tx));}
+      const w=document.createElement('span');w.className='lt';if(t){t.replaceWith(w);w.append(t);}lab.prepend(w);w.appendChild(mk(tx,pic));}
     else if(el.tagName==='BUTTON')el.appendChild(mk(tx));
     else if(el.classList.contains('edbtns')){const p=document.createElement('p');p.className='note';p.textContent='Операции с гранью';p.appendChild(mk(tx));el.before(p);}
     else if(el.classList.contains('rot')){el.querySelector('span').appendChild(mk(tx));}
