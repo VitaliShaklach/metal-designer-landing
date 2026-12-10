@@ -204,7 +204,8 @@ for (const [name, url, fig] of PAGES) {
     expect(r.order.slice(2)).toEqual(['31-35', '20-31', '14-20', '8-14']);
     expect(r.titles[0]).toBe('Карта заготовки со сгибами');
     expect(r.titles[1]).toBe('Гибка на столе');
-    expect(r.titles.slice(2).every(t => /^Гибка — проверка/.test(t))).toBe(true);
+    expect(r.titles[2]).toBe('Гибка по шагам');   // #235
+    expect(r.titles.slice(3).every(t => /^Гибка — проверка/.test(t))).toBe(true);
     for (let k = 1; k <= 6; k++) expect(r.body).toContain(`Шаг ${k}: гнём линию №${k}`);
     expect(r.body).toContain('1. Как вышла из лазера');
     expect(r.body).toContain('2. Линии сгиба');
@@ -227,3 +228,35 @@ test('мастерская: ручная группа глаза при «до 4
   await page.locator('#bendGrpList li button').click();
   expect(errs).toEqual([]);
 });
+
+// #235 «Гибка по шагам»: как меняется форма — плоский лист и по картинке после каждого сгиба; лист — после «Гибки на столе»
+for (const [name, url, fig] of PAGES) {
+  test(`${name}: Г5 — лист «Гибка по шагам» после «Гибки на столе»: старт и 6 картинок в одном масштабе, подписи «Сгиб N: загибаем …, на X°, на себя / от себя»`, async ({page}) => {
+    test.slow();
+    const errs = await open(page, url, fig);
+    const r = await page.evaluate(nos => {
+      const bi = CUR.BL.findIndex(b => b.parts.map(pi => CUR.R.parts[pi].no).sort((a, b) => a - b).join() === nos);
+      const {L} = asmUnits(), x = L.find(u => u.bi === bi), y = x.tw >= 0 ? L[x.tw] : null, A = cardsOf(x, y, cardPiece(x, y));
+      const el = new DOMParser().parseFromString(`<svg xmlns="http://www.w3.org/2000/svg">${A[2].body}</svg>`, 'image/svg+xml');
+      const all = s => [...el.querySelectorAll(s)];
+      return {titles: A.map(a => a.title), head: A[2].head,
+        caps: all('.shc').map(t => t.textContent.replace(/\s+/g, ' ').trim()),
+        frames: all('.shf').map(g => ({orange: g.querySelectorAll('polygon.mv').length, faces: g.querySelectorAll('polygon').length,
+          now: g.querySelectorAll('line.now').length, next: g.querySelectorAll('line.next').length})),
+        sheets: buildCards().filter(c => c.svg.includes('class="shf"')).length, blanks: CUR.BL.filter((b, i) => asmUnits().L.some((u, k, U) => u.bi === i && (u.tw < 0 || u.tw > k))).length};
+    }, G5);
+    expect(r.titles.slice(0, 3)).toEqual(['Карта заготовки со сгибами', 'Гибка на столе', 'Гибка по шагам']);
+    expect(r.head).toMatch(/^Гибка по шагам Г5/);
+    expect(r.caps).toHaveLength(7);
+    expect(r.caps[0]).toBe('Старт: плоский лист');
+    r.caps.slice(1).forEach((c, i) => expect(c).toMatch(new RegExp(`^Сгиб ${i + 1}: загибаем детал[ьи] [\\d., ]+, на \\d+°, (на себя|от себя)$`)));
+    expect(r.caps[1]).toBe('Сгиб 1: загибаем деталь 32, на 16°, от себя');
+    expect(r.caps[6]).toBe('Сгиб 6: загибаем детали 14, 20, 31, 32, 35, 46, на 32°, от себя');
+    expect(r.frames.map(f => f.faces)).toEqual([7, 7, 7, 7, 7, 7, 7]);
+    expect(r.frames.map(f => f.orange)).toEqual([0, 1, 2, 3, 4, 5, 6]);
+    expect(r.frames.map(f => f.now)).toEqual([0, 1, 1, 1, 1, 1, 1]);
+    expect(r.frames.map(f => f.next)).toEqual([1, 1, 1, 1, 1, 1, 0]);
+    expect(r.sheets).toBeGreaterThanOrEqual(r.blanks);
+    expect(errs).toEqual([]);
+  });
+}

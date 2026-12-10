@@ -71,6 +71,27 @@ function bendSeqApply(BL,R,V,J,o){o=o||{};const t0=Date.now(),ms=o.ms||BSEQ.ms;i
    → {L — длина линии, k, id, parts: [{pi, move, P — вершины детали}]} */
 function bendStepScene(b,R,V,J,k,after){const s=b.seq&&b.seq.steps[k-1];if(!s)return null;const C={R,V},j=J[s.id],F=bendFrame(C,j,s.root),done=new Set(b.seq.steps.slice(0,after?k:k-1).map(x=>x.id)),T=bendPose(b,R,V,J,s.root,done),mv=new Set(s.move);
   return {L:F.L,k,id:s.id,parts:b.parts.map(pi=>({pi,move:mv.has(pi),P:R.parts[pi].full.map(i=>{const [x,y,z]=F.loc(bsAp(T.get(pi),V[i]));return [x*s.sg,y,z*s.sg];})}))};}
+/* #235 форма по шагам: что получается из плоского листа. Кадр 0 — плоский лист, кадр k — согнуты первые k стыков порядка b.seq (поза — bendPose).
+   Ракурс и масштаб одни на все кадры: неподвижна деталь root — та, что чаще всех лежит на столе (поровну — большая); moved — сторона от линии шага без неё, она и повернулась.
+   o.flat: Map деталь → [x, y] — середина детали на развёртке: плоский кадр ложится так же, как на картинках «Как вышла из лазера» и «Линии сгиба», потом наклон BS_TILT.
+   → {root, tilt, frames: [{k, id — стык, согнутый на этом кадре (0 — null), next — следующий, moved, parts: [{pi, move, P: [[x вправо, y вверх, z к нам]]}], lines: [{id, k, A, B}]}], box: [x0, y0, x1, y1] — общая рамка */
+const BS_TILT=-48;
+function bendShapeFrames(b,R,V,J,o){const S=b.seq&&b.seq.steps;if(!S||!S.length)return null;
+  const on=pi=>S.filter(s=>s.clamp.includes(pi)).length,area=pi=>R.parts[pi].area||0,root=b.parts.reduce((a,p)=>on(p)>on(a)||on(p)===on(a)&&area(p)>area(a)?p:a,b.parts[0]);
+  const pose=k=>bendPose(b,R,V,J,root,new Set(S.slice(0,k).map(s=>s.id))),mid=Q=>Q.reduce((a,q)=>V3.add(a,V3.mul(q,1/Q.length)),[0,0,0]),at=(T,pi)=>R.parts[pi].full.map(i=>bsAp(T.get(pi),V[i]));
+  // поворот (и зеркало — смотрим со стороны гравировки), при котором середины деталей плоской позы ложатся на середины на развёртке
+  const T0=pose(0),F=R.parts[root].full,n0=R.parts[root].n,a0=V3.norm(V3.sub(V[F[1]],V[F[0]])),b0=V3.cross(n0,a0),C=b.parts.map(pi=>mid(at(T0,pi))),O=mid(C),U=C.map(q=>[V3.dot(V3.sub(q,O),a0),V3.dot(V3.sub(q,O),b0)]);
+  const W=b.parts.map((pi,i)=>o&&o.flat&&o.flat.get(pi)||U[i]),w0=[0,1].map(k=>W.reduce((a,q)=>a+q[k]/W.length,0));let best=null;
+  [1,-1].forEach(m=>{let sn=0,cs=0;U.forEach((q,i)=>{const x=q[0],y=q[1]*m,X=W[i][0]-w0[0],Y=W[i][1]-w0[1];cs+=x*X+y*Y;sn+=x*Y-y*X;});const th=Math.atan2(sn,cs),c=Math.cos(th),s=Math.sin(th);
+    const err=U.reduce((a,q,i)=>a+Math.hypot(c*q[0]-s*q[1]*m-(W[i][0]-w0[0]),s*q[0]+c*q[1]*m-(W[i][1]-w0[1])),0);if(!best||err<best.err-1e-6)best={m,c,s,err};});
+  const {m,c,s}=best,e1=V3.add(V3.mul(a0,c),V3.mul(b0,-s*m)),e2=V3.add(V3.mul(a0,s),V3.mul(b0,c*m)),e3=V3.cross(e1,e2),al=BS_TILT*Math.PI/180,ca=Math.cos(al),sa=Math.sin(al);
+  const view=q=>{const v=V3.sub(q,O),x=V3.dot(v,e1),y=V3.dot(v,e2),z=V3.dot(v,e3);return [x,y*ca-z*sa,y*sa+z*ca];};
+  const frames=[],box=[1e9,1e9,-1e9,-1e9],kOf=new Map(S.map(x=>[x.id,x.k]));
+  for(let k=0;k<=S.length;k++){const T=k?pose(k):T0,st=k?S[k-1]:null,moved=st?(st.clamp.includes(root)?st.move:st.clamp).slice():[];
+    const parts=b.parts.map(pi=>{const P=at(T,pi).map(view);P.forEach(q=>{box[0]=Math.min(box[0],q[0]);box[1]=Math.min(box[1],q[1]);box[2]=Math.max(box[2],q[0]);box[3]=Math.max(box[3],q[1]);});return {pi,move:moved.includes(pi),P};});
+    const lines=b.bends.map(id=>{const j=J[id];return {id,k:kOf.get(id),A:view(bsAp(T.get(j.p),V[j.A])),B:view(bsAp(T.get(j.p),V[j.B]))};}).sort((x,y)=>x.k-y.k);
+    frames.push({k,id:st?st.id:null,next:S[k]?S[k].id:null,moved,parts,lines});}
+  return {root,tilt:BS_TILT,frames,box};}
 /* картинка шага k заготовки B для листа «Гибка на столе»: стол, дощечка по линии, две струбцины, заготовка до сгиба — на столе голубым, свисает оранжевым, линия сгиба красным по краю.
    Рендерер — снимков (shotScene), сцена своя. asp — ширина/высота → {url, labs: [{x, y, t}] — номера деталей в долях кадра}; нет WebGL → null */
 function bendTableShot(B,k,asp){if(typeof THREE==='undefined'||typeof shotScene!=='function'||!CUR||!CUR.BP||!CUR.M3)return null;let S;try{S=shotScene();}catch(e){return null;}

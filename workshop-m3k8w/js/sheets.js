@@ -425,8 +425,31 @@ function cardTable(x,y,c){const B=x.bi>=0&&CUR.BL?CUR.BL[x.bi]:null;if(!B||!B.se
     out.push({head:'Гибка на столе '+x.name+(y?` и ${y.name}`:''),title:'Гибка на столе',scale:'—',mass:c.mass,body:s,rows:0,
       alt:`гибка на столе ${x.name}${y?` и ${y.name}`:''}: ${first?'как вышла из лазера, линии сгиба с номерами шагов, ':''}шаги ${ls[0].k}–${ls[ls.length-1].k} из ${S.steps.length}${bad.length?`, порядка без помех нет (задевает на шагах ${bad.join(', ')})`:', порядок без помех'}`});p0+=n;}
   return out;}
-// карта куска и её листы: карта, у заготовки — «Гибка на столе» (#234), потом снимки «Гибка — проверка угла»
-const cardsOf=(x,y,c)=>[c,...cardTable(x,y,c),...(c.bends?cardBends(c):[])];
+/* #235 лист «Гибка по шагам» — после «Гибки на столе»: как меняется форма заготовки. Старт (плоский лист) и по картинке после каждого сгиба, ракурс и масштаб одни (bendShapeFrames).
+   Оранжевое — то, что повернули на этом шаге; сплошная красная — только что согнутая линия, пунктирная — следующая. Рисунок — SVG, без WebGL. Картинки «из лазера» и «линии сгиба» — на «Гибке на столе» */
+function cardShape(x,y,c){const B=x.bi>=0&&CUR.BL?CUR.BL[x.bi]:null;if(!B||!B.seq||!B.lines.length||typeof bendShapeFrames!=='function')return [];const R=CUR.R,nm=pi=>R.parts[pi].no,t=bendAlign(B.pts,true),avg=Q=>Q.reduce((a,q)=>[a[0]+q[0]/Q.length,a[1]+q[1]/Q.length],[0,0]);
+  const G=bendShapeFrames(B,R,CUR.M3.V,CUR.BP.J,{flat:new Map(B.regions.map(z=>[z.pi,avg(z.pts.map(q=>trPt(t,q)))]))});if(!G)return [];
+  const CW=91.5,IH=51,CH=60.5,bw=G.box[2]-G.box[0]||1,bh=G.box[3]-G.box[1]||1,k=Math.min((CW-5)/bw,(IH-5)/bh),lineOf=new Map(B.lines.map(l=>[l.id,l]));
+  const say=f=>{if(!f.k)return 'Старт: плоский лист';const l=lineOf.get(f.id),no=f.moved.map(nm).sort((a,b)=>a-b);return `Сгиб ${f.k}: загибаем ${no.length>1?'детали':'деталь'} ${no.join(', ')}, на ${180-l.ang}°, ${l.kind==='V'?'на себя':'от себя'}`;};
+  const cell=(f,cx,cy)=>{const T=q=>[cx+(CW-bw*k)/2+(q[0]-G.box[0])*k,cy+(IH-bh*k)/2+(G.box[3]-q[1])*k],z=P=>P.reduce((a,q)=>a+q[2]/P.length,0),labs=[];let s=`<g class="shf" data-k="${f.k}"><rect class="t" style="stroke-width:.12" x="${r2(cx)}" y="${r2(cy)}" width="${CW}" height="${IH}"/>`;
+    // дальние грани — раньше; тон — по наклону грани, чтобы объём читался
+    f.parts.slice().sort((a,b)=>z(a.P)-z(b.P)).forEach(p=>{const Q=p.P.map(T);let n=[0,0,0];p.P.forEach((a,i)=>n=V3.add(n,V3.cross(a,p.P[(i+1)%p.P.length])));const sh=.78+.22*Math.abs(V3.norm(n)[2]),rgb=(p.move?[250,163,76]:[196,209,224]).map(v=>Math.round(v*sh)).join(',');
+      s+=`<polygon${p.move?' class="mv"':''} style="fill:rgb(${rgb});stroke:#222;stroke-width:.22;stroke-linejoin:round" points="${Q.map(q=>r2(q[0])+','+r2(q[1])).join(' ')}"/>`;labs.push({t:String(nm(p.pi)),m:avg(Q)});});
+    const marks=[];f.lines.forEach(l=>{const A=T(l.A),C=T(l.B),now=l.id===f.id,next=l.id===f.next,done=l.k<=f.k;
+      s+=`<line${now?' class="now"':next?' class="next"':''} x1="${r2(A[0])}" y1="${r2(A[1])}" x2="${r2(C[0])}" y2="${r2(C[1])}" style="stroke:${now||next?'#d01f1f':'#555'};stroke-width:${now||next?.9:.22}${done?'':';stroke-dasharray:'+(next?'2 1.2':'1.2 .8')}"/>`;
+      if(!now&&!next)return;
+      // номер в кружке — там на линии, где дальше всего от номеров деталей и другого кружка
+      const taken=labs.map(q=>q.m).concat(marks.map(q=>q.m));let best=null;[.5,.35,.65,.22,.78].forEach(u=>{const m=[A[0]+(C[0]-A[0])*u,A[1]+(C[1]-A[1])*u],d=Math.min(5,...taken.map(q=>Math.hypot(q[0]-m[0],q[1]-m[1])));if(!best||d>best.d+.01)best={m,d};});marks.push({m:best.m,k:l.k});});
+    s+=labs.map(q=>`<text class="no" x="${r2(q.m[0])}" y="${r2(q.m[1]+1.1)}" text-anchor="middle" style="font-size:3px;paint-order:stroke;stroke:#fff;stroke-width:.7">${q.t}</text>`).join('');
+    s+=marks.map(q=>`<circle cx="${r2(q.m[0])}" cy="${r2(q.m[1])}" r="2.3" fill="#fff" stroke="#d01f1f" stroke-width=".4"/><text class="no" x="${r2(q.m[0])}" y="${r2(q.m[1]+1.05)}" text-anchor="middle" style="font-size:2.9px;fill:#d01f1f">${q.k}</text>`).join('');
+    return s+`</g><text class="shc td" x="${r2(cx+1)}" y="${r2(cy+IH+3.7)}" style="font-size:3.2px;font-style:normal;font-weight:bold">${wrapTxt(say(f),58).map((q,i)=>`<tspan x="${r2(cx+1)}" dy="${i?3.6:0}">${shEsc(q)}</tspan>`).join(' ')}</text>`;};
+  const note=wrapTxt(`Оранжевое — то, что повернули на этом шаге. Сплошная красная — только что согнутая линия, пунктирная — следующая. Деталь № ${nm(G.root)} на всех картинках не двигается.${y?` ${y.name} — так же, зеркально.`:''}`,120),out=[],N=G.frames.length;
+  for(let p0=0;p0<N;p0+=8){const fs=G.frames.slice(p0,p0+8);let s=`<text class="h2" x="23" y="22.5">Гибка по шагам — как меняется форма${N>8?` · ${p0/8+1} из ${Math.ceil(N/8)}`:''}</text>`+note.map((q,i)=>`<text class="sm" x="23" y="${r2(26.3+i*2.8)}">${shEsc(q)}</text>`).join('');
+    fs.forEach((f,i)=>{s+=cell(f,20.5+(i%2)*92.5,31+Math.floor(i/2)*CH);});
+    out.push({head:'Гибка по шагам '+x.name+(y?` и ${y.name}`:''),title:'Гибка по шагам',scale:'—',mass:c.mass,body:s,rows:0,alt:`гибка по шагам ${x.name}${y?` и ${y.name}`:''}: ${fs.map(say).join('; ')}`});}
+  return out;}
+// карта куска и её листы: карта, у заготовки — «Гибка на столе» (#234), «Гибка по шагам» (#235), потом снимки «Гибка — проверка угла»
+const cardsOf=(x,y,c)=>[c,...cardTable(x,y,c),...cardShape(x,y,c),...(c.bends?cardBends(c):[])];
 function* buildCardsGen(){if(!CUR||!CUR.PC||!CUR.R.parts.length)return [];const {L}=asmUnits(),U=L.filter((x,i)=>(x.tw<0||x.tw>i)&&CUR.PC.some(c=>c.id===(x.bi>=0?'b'+x.bi:x.ps[0].id)&&c.pts.length>2)),C=[],date=shDate();
   for(let i=0;i<U.length;i++){const x=U[i],c=cardPiece(x,x.tw>=0?L[x.tw]:null);C.push(...cardsOf(x,x.tw>=0?L[x.tw]:null,c));yield {what:'готовлю детали',done:i+1,of:U.length};}
   const out=[];for(let i=0;i<C.length;i++){const b=C[i];out.push({title:b.head,rows:b.rows,svg:wrapA4(b,{n:i+1,N:C.length,date})});yield {what:'рисую карты',done:i+1,of:C.length};}
