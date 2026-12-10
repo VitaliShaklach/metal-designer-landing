@@ -20,7 +20,7 @@ const platesReady = (page, id) => page.waitForFunction(id => typeof CUR !== 'und
 const dog7Ready = page => page.waitForFunction(() => typeof OW !== 'undefined' && OW.on && OW.id === 'shepherd7_orig' && OW.o3 && $('loading').hidden, null, {timeout: 120000});
 const options = page => page.locator('#figSel option').allTextContents();
 const DOG = '/workshop-m3k8w/#f=shepherd7_orig';
-const ITEMS = ['Овчарка плюс — оригинал', 'Плиты 1', 'Плиты 2', 'Плиты 3', 'Плиты 4'];
+const ITEMS = ['Овчарка плюс — оригинал', 'Овчарка плюс — оригинал (без цвета)', 'Плиты 1', 'Плиты 2', 'Плиты 3', 'Плиты 4'];
 
 test('выбор «Овчарка плюс»: в списке оригинал и плиты, открыт оригинал с текстурой, про линии не жалуется', async ({page}) => {
   test.slow();
@@ -40,6 +40,29 @@ test('выбор «Овчарка плюс»: в списке оригинал �
   await expect(page.locator('#msg')).not.toContainText('Линии не загрузились');
   expect(asked.filter(u => /shepherdplus\/(lines|removed)\.json/.test(u))).toEqual([]);
   expect(await page.evaluate(() => [OW.F.length / 3, localStorage.getItem('shepherd-fig'), localStorage.getItem('shepherd-dog')])).toEqual([2628, 'shepherdplus_orig', 'shepherd7_orig']);
+  expect(errs).toEqual([]);
+});
+
+test('«оригинал (без цвета)»: гипс гранями с рёбрами; «Текстура» возвращает цвет и прячет рёбра; у цветного рёбер нет', async ({page}) => {
+  test.slow();
+  needModel();
+  const errs = watch(page);
+  await page.goto('/workshop-m3k8w/#f=shepherdplus_orig');
+  await origReady(page);
+  expect(await page.evaluate(() => !!OW.o3.edges)).toBe(false);
+  await page.selectOption('#figSel', 'shepherdplus_gray');
+  await page.waitForFunction(() => OW.on && OW.fig === 'shepherdplus_gray' && OW.o3 && OW.o3.tex && $('loading').hidden, null, {timeout: 120000});
+  await expect(page.locator('#modelSel')).toHaveValue('shepherdplus');
+  await expect(page.locator('#cOrigTex')).not.toBeChecked();
+  // гранями: у каждого треугольника свои вершины; рёбра видны; материал — гипс
+  const look = () => page.evaluate(() => [!!OW.o3.geo.index, OW.o3.geo.attributes.position.count, OW.o3.edges.visible, OW.mesh.material === OW.o3.plaster]);
+  expect(await look()).toEqual([false, 2628 * 3, true, true]);
+  await page.locator('#cOrigTex').check();
+  expect(await look()).toEqual([false, 2628 * 3, false, false]);
+  await page.locator('#cOrigTex').uncheck();
+  expect(await look()).toEqual([false, 2628 * 3, true, true]);
+  await page.selectOption('#figSel', 'shepherdplusp1');
+  await platesReady(page, 'shepherdplusp1');
   expect(errs).toEqual([]);
 });
 

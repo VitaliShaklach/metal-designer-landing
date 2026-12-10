@@ -57,6 +57,8 @@ HP.forEach(n=>{const id='horsep'+n,file='plates-'+id;FIGURES[id]={name:'Конь
    Оригинал — из файла модели с текстурой (tex), файла линий нет. Не загрузился — открываются плиты (fallback): иначе на сайте до них не добраться, выбор модели вернулся бы назад.
    shepherd-plus.glb в git нет (workshop-m3k8w/models/shepherdplus/) */
 FIGURES.shepherdplus_orig={name:'Овчарка плюс — оригинал',model:'shepherdplus',file:{url:'models/shepherdplus/shepherd-plus.glb',name:'Овчарка плюс.glb',tex:true,fallback:'shepherdplusp1'}};
+// та же модель без цвета: гипс гранями с тёмными рёбрами (facets) — видно, что есть в самой форме (глаза), а что только в краске
+FIGURES.shepherdplus_gray={name:'Овчарка плюс — оригинал (без цвета)',model:'shepherdplus',file:{url:'models/shepherdplus/shepherd-plus.glb',name:'Овчарка плюс.glb',facets:true,fallback:'shepherdplusp1'}};
 const SPP=[1,2,3,4];
 SPP.forEach(n=>{const id='shepherdplusp'+n,file='plates-'+id;FIGURES[id]={name:'Овчарка плюс — плиты '+n,model:'shepherdplus',H:810,poly:true,plaster:true,need:file,build:()=>modelPoly(id)};
   LAZY[file]={ok:()=>typeof MODELS_POLY!=='undefined'&&!!MODELS_POLY[id],wait:null};});
@@ -64,5 +66,5 @@ SPP.forEach(n=>{const id='shepherdplusp'+n,file='plates-'+id;FIGURES[id]={name:'
 const plateNo=id=>(/(\d+)$/.exec(id)||[,id])[1];
 // пункты кругов сборки — за своим оригиналом (index.html на каждый круг не правим)
 (()=>{const sel=typeof document!=='undefined'&&document.getElementById?document.getElementById('figSel'):null;if(!sel)return;
-  [['shepherd7_orig',S7P.map(n=>'shepherd7p'+n)],['horse_orig',HP.map(n=>'horsep'+n)],['shepherdplus_orig',SPP.map(n=>'shepherdplusp'+n)]].forEach(([base,ids])=>{let at=sel.querySelector('option[value="'+base+'"]');if(!at)return;
+  [['shepherd7_orig',S7P.map(n=>'shepherd7p'+n)],['horse_orig',HP.map(n=>'horsep'+n)],['shepherdplus_gray',SPP.map(n=>'shepherdplusp'+n)]].forEach(([base,ids])=>{let at=sel.querySelector('option[value="'+base+'"]');if(!at)return;
     ids.forEach(id=>{if(sel.querySelector('option[value="'+id+'"]'))return;const o=document.createElement('option');o.value=id;o.textContent='Плиты '+plateNo(id);at.after(o);at=o;});});})();
