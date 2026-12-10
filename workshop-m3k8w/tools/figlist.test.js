@@ -24,7 +24,7 @@ test('horsep: пункты выпадашки — сразу за «Конь н�
 // #211 состав списка: только конь (оригинал и все круги из HP) и Овчарка 7 (оригинал, плиты из S7P); ни одной ссылки на отсутствующее
 test('состав FIGURES: horse_orig, все horsepN из HP, shepherd7_orig, shepherd7pN из S7P, «Овчарка плюс» (оригинал и круги SPP) — и больше ничего',()=>{
   const HP=J(run('HP')),S7=J(run('S7P')),SPP=J(run('SPP'));assert.ok(HP.length>=9&&S7.length>=1&&SPP.length>=1);
-  const want=['horse_orig',...HP.map(n=>'horsep'+n),'shepherd7_orig',...S7.map(n=>'shepherd7p'+n),'shepherdplus_orig',...SPP.map(n=>'shepherdplusp'+n)].sort();
+  const want=['horse_orig',...HP.map(n=>'horsep'+n),'shepherd7_orig',...S7.map(n=>'shepherd7p'+n),'shepherdplus_orig','shepherdplus_gray',...SPP.map(n=>'shepherdplusp'+n)].sort();
   assert.deepStrictEqual(J(run('Object.keys(FIGURES)')).sort(),want);
   want.forEach(id=>assert.ok(['horse','shepherd','shepherdplus'].includes(run(`figModel('${id}')`)),id));});
 // #232 «Овчарка плюс»: оригинал из файла модели (без линий — файла линий нет) и круги плит в размере модели, 810 мм
@@ -32,12 +32,16 @@ test('shepherdplus: оригинал — из файла модели с тек�
   assert.deepStrictEqual(J(run('FIGURES.shepherdplus_orig')),{name:'Овчарка плюс — оригинал',model:'shepherdplus',file:{url:'models/shepherdplus/shepherd-plus.glb',name:'Овчарка плюс.glb',tex:true,fallback:'shepherdplusp1'}});
   J(run('SPP')).forEach(n=>{const id='shepherdplusp'+n,f=J(run(`({name:FIGURES.${id}.name,model:FIGURES.${id}.model,H:FIGURES.${id}.H,poly:FIGURES.${id}.poly,plaster:FIGURES.${id}.plaster,need:FIGURES.${id}.need})`));
     assert.deepStrictEqual(f,{name:'Овчарка плюс — плиты '+n,model:'shepherdplus',H:810,poly:true,plaster:true,need:'plates-'+id});assert.strictEqual(run(`figModel('${id}')`),'shepherdplus');});});
+test('shepherdplus: «оригинал (без цвета)» — тот же файл модели, гранями и без текстуры',()=>{
+  assert.deepStrictEqual(J(run('FIGURES.shepherdplus_gray')),{name:'Овчарка плюс — оригинал (без цвета)',model:'shepherdplus',file:{url:'models/shepherdplus/shepherd-plus.glb',name:'Овчарка плюс.glb',facets:true,fallback:'shepherdplusp1'}});
+  const h=fs.readFileSync(__dirname+'/../index.html','utf8');
+  assert.match(h,/<option value="shepherdplus_orig">[^<]*<\/option><option value="shepherdplus_gray">Овчарка плюс — оригинал \(без цвета\)<\/option>/);});
 test('shepherdplus: пункты выпадашки — за «Овчарка плюс — оригинал», подпись «Плиты N»',()=>{
-  const L=[],mk=(v,t)=>({value:v,textContent:t,after(o){L.splice(L.indexOf(this)+1,0,o);}});L.push(mk('shepherdplus_orig',''),mk('x',''));
+  const L=[],mk=(v,t)=>({value:v,textContent:t,after(o){L.splice(L.indexOf(this)+1,0,o);}});L.push(mk('shepherdplus_orig',''),mk('shepherdplus_gray',''),mk('x',''));
   const sel={querySelector:q=>L.find(o=>q.includes('"'+o.value+'"'))||null},dc={console,Math,document:{getElementById:id=>id==='figSel'?sel:null,createElement:()=>mk('',''),currentScript:null}};vm.createContext(dc);
   vm.runInContext(['mesh','models-poly','figures'].map(f=>fs.readFileSync(__dirname+'/../js/'+f+'.js','utf8')).join('\n;\n'),dc);
   const SPP=J(vm.runInContext('SPP',dc));
-  assert.deepStrictEqual(L.map(o=>o.value),['shepherdplus_orig',...SPP.map(n=>'shepherdplusp'+n),'x']);
+  assert.deepStrictEqual(L.map(o=>o.value),['shepherdplus_orig','shepherdplus_gray',...SPP.map(n=>'shepherdplusp'+n),'x']);
   SPP.forEach(n=>assert.strictEqual(L.find(o=>o.value==='shepherdplusp'+n).textContent,'Плиты '+n));});
 test('ссылки фигур: view/orig/ow/need/ref/refs указывают на существующее (фигура, LAZY-файл, файл на диске)',()=>{
   const F=J(run('FIGURES')),L=J(run('Object.keys(LAZY)')),dir=__dirname+'/../js/';
