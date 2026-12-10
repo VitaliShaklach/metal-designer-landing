@@ -585,6 +585,15 @@ body.owview #xrayGrp,body.origview #xrayGrp{display:none!important}
 .bendtbl tbody tr[aria-selected="true"]{background:color-mix(in srgb,var(--accent) 16%,transparent);font-weight:600}
 .bendtbl tbody tr.off{cursor:default;color:var(--muted)}
 .bendtbl tbody tr.off td[colspan]{text-align:left;font-size:12px}
+#bendGrp{display:flex;flex-direction:column;gap:4px;margin-top:6px}   /* #236 «Гнуть вместе»: кнопка, подсказка, ответ и список групп */
+#bendGrpMsg:empty,#bendGrpList:empty{display:none}
+#bendGrpMsg.bad{color:var(--accent)}
+#bendGrpList{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+#bendGrpList li{display:flex;gap:6px;align-items:flex-start;justify-content:space-between;font-size:13px;border:1px solid var(--line);background:var(--panel);padding:4px 6px}
+#bendGrpList li span{min-width:0;overflow-wrap:anywhere}
+#bendGrpList .gwarn,#bendGrpList small{display:block;font-size:12px;font-weight:500;color:var(--accent)}
+#bendGrpList small{color:var(--muted)}
+#bendGrpList button{flex:none}
 .bendtbl .advice{display:block;font-size:11px;font-weight:600;color:var(--accent)}
 .bendwarn{position:fixed;inset:0;z-index:1200;display:grid;place-items:center;padding:12px;background:rgba(0,0,0,.55)}
 .bendwarn[hidden]{display:none}

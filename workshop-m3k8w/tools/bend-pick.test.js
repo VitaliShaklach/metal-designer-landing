@@ -7,10 +7,17 @@ const run=s=>vm.runInContext(s,c),get=s=>JSON.parse(run(`JSON.stringify(${s})`))
 
 // числа из тикета #236 (расчёт 10.12): предел → кусков варить, швов м. Здесь модель без подгонки под целые мм размеров, поэтому у «до 6» 20,64 м (на странице — 20,7)
 const TICKET={0:[176,37.9],3:[63,23.3],4:[50,22.6],5:[52,20.7],6:[52,20.6],7:[54,21.5],8:[47,20.0]};
+// #236 часть Б: «без сирот» — кусков меньше или столько же, сколько в тикете (сироту пристёгиваем или отдаём ей ветку соседней заготовки). Расчёт 10.12 с ним
+const NOW={0:[176,37.9],3:[59,23.1],4:[49,22.3],5:[50,21.1],6:[46,20.3],7:[52,20.5],8:[43,20.6]};
 
-test('конь 37: строка сравнения для каждого предела — кусков и швов, как в тикете',()=>{
-  run(`HE=modelPoly('horse');HR=buildParts(polyBase(HE.V,HE.P,HE.S),1.5,1.5);ROWS=[0,3,4,5,6,7,8].map(n=>bendCompareRow(HR,HE.V,n,{sheet:[1250,2500]},{t:2,gap:.5,useT:true}))`);
-  for(const r of get('ROWS'))assert.deepStrictEqual([r.pieces,Math.round(r.weld/100)/10],TICKET[r.n],'предел '+r.n);
+test('конь 37: без шага «без сирот» строка сравнения для каждого предела — кусков и швов, как в тикете',()=>{
+  run(`HE=modelPoly('horse');HR=buildParts(polyBase(HE.V,HE.P,HE.S),1.5,1.5);ROWS0=[0,3,4,5,6,7,8].map(n=>bendCompareRow(HR,HE.V,n,{sheet:[1250,2500],orphans:false},{t:2,gap:.5,useT:true}))`);
+  for(const r of get('ROWS0'))assert.deepStrictEqual([r.pieces,Math.round(r.weld/100)/10],TICKET[r.n],'предел '+r.n);
+});
+
+test('конь 37: с шагом «без сирот» кусков не больше, чем в тикете, — числа расчёта 10.12',()=>{
+  run(`ROWS=[0,3,4,5,6,7,8].map(n=>bendCompareRow(HR,HE.V,n,{sheet:[1250,2500]},{t:2,gap:.5,useT:true}))`);
+  for(const r of get('ROWS')){assert.ok(r.pieces<=TICKET[r.n][0],'предел '+r.n);assert.deepStrictEqual([r.pieces,Math.round(r.weld/100)/10],NOW[r.n],'предел '+r.n);}
 });
 
 test('конь 37: крупные — заготовки от 5 сгибов; до 4 их нет, до 8 есть; все пределы достижимы',()=>{
@@ -20,8 +27,9 @@ test('конь 37: крупные — заготовки от 5 сгибов; д
   assert.ok(R.every(r=>r.ok));
 });
 
-test('советуем: самый маленький предел, у которого кусков не больше лучшего + 10 % (на коне это 4)',()=>{
-  assert.strictEqual(run('bendAdvice(ROWS)'),4);
+test('советуем: самый маленький предел, у которого кусков не больше лучшего + 10 % (на коне без «без сирот» это 4, с ним — 6: лучший 43, 4 даёт 49 > 47,3)',()=>{
+  assert.strictEqual(run('bendAdvice(ROWS0)'),4);
+  assert.strictEqual(run('bendAdvice(ROWS)'),6);
 });
 
 test('советуем: ровно +10 % ещё годится, чуть больше — нет; недостижимые пределы и «без гибки» не в счёт',()=>{

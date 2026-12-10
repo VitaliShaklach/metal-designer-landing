@@ -30,7 +30,7 @@ function later(fn,t){loading(true,t||'Считаю…');setTimeout(()=>{try{fn()
 // производство: контуры реза под толщину и шов, раскладка на лист
 function prodCalc(){const R=CUR.R,[W,H]=sheetWL();CUR.C=R.parts.map(p=>cutContour(p,ST.t,ST.gap,ST.useT));
   // гибка (галочка): заготовки со сгибами; если контур заготовки не вышел — её стыки варим и считаем заново
-  CUR.BL=[];CUR.BP=null;if(ST.bend){const PB=bendPlanBlanks(R,CUR.M3.V,{sheet:[H,W],bends:ST.bendN},{t:ST.t,gap:ST.gap,useT:ST.useT});CUR.BP=PB.P;CUR.BL=PB.BL;
+  CUR.BL=[];CUR.BP=null;CUR.BG=[];if(ST.bend){const PB=bendPlanBlanks(R,CUR.M3.V,{sheet:[H,W],bends:ST.bendN,groups:typeof bendGroupsNow==='function'?bendGroupsNow():[]},{t:ST.t,gap:ST.gap,useT:ST.useT});CUR.BP=PB.P;CUR.BL=PB.BL;CUR.BG=PB.groups;
     blankNumbers(CUR.BL,R);blankTwins(CUR.BL,R,CUR.BP.J);}   // зеркальные — парой: Г3 и Г3.1, числа у Г3.1 — как у Г3
   const BJ=CUR.BP?CUR.BL.flatMap(b=>b.bends.map(id=>CUR.BP.J[id])):[];CUR.bentKey=new Set(BJ.map(j=>bendKey(j.p,j.q)));CUR.blankOf=new Int32Array(R.parts.length).fill(-1);CUR.BL.forEach((b,i)=>b.parts.forEach(pi=>CUR.blankOf[pi]=i));
   CUR.bendSt={V:BJ.filter(j=>j.kind==='V').length,m:BJ.filter(j=>j.kind==='m').length,len:BJ.reduce((a,j)=>a+j.len,0)};
@@ -48,7 +48,7 @@ function prodCalc(){const R=CUR.R,[W,H]=sheetWL();CUR.C=R.parts.map(p=>cutContou
   CUR.cutLen=CUR.PC.reduce((a,o)=>a+(o.B?blankCut(o.B):perim(o.pts)),0);CUR.degen=CUR.PC.filter(o=>o.bad).length;CALC_KEY=calcKeyOf();}
 // ключ задания для «Рассчитать» (editor/common/calc.js): всё, от чего раскрой, чертежи и карты были бы другими — фигура и точки, толщина, шов, резка, лист, галочки. Выбор детали, вид 3D, вкладка в него не входят
 function calcKeyOf(){let h=0;CUR.M3.V.forEach(p=>{h=(Math.imul(h,31)+Math.round(p[0]*10)*7+Math.round(p[1]*10)*13+Math.round(p[2]*10)*17)|0;});
-  return JSON.stringify([NEST.want,h,CUR.M3.V.length,(CUR.M3.P||CUR.M3.F||[]).length,CUR.R.parts.length,ST.name,ST.t,ST.mat,ST.weld,ST.cut,ST.gap,ST.useT,ST.bend,ST.bendN,ST.tpl,ST.engrave,ST.perf,ST.slotW,ST.slotL,ST.slotBr,ST.slotEb,ST.slotEl,ST.slotNotch,ST.slotD,ST.sheet,ST.sw,ST.sl,ST.ngap]);}
+  return JSON.stringify([NEST.want,h,CUR.M3.V.length,(CUR.M3.P||CUR.M3.F||[]).length,CUR.R.parts.length,ST.name,ST.t,ST.mat,ST.weld,ST.cut,ST.gap,ST.useT,ST.bend,ST.bendN,ST.tpl,ST.engrave,ST.perf,ST.slotW,ST.slotL,ST.slotBr,ST.slotEb,ST.slotEl,ST.slotNotch,ST.slotD,ST.sheet,ST.sw,ST.sl,ST.ngap,typeof bendGroupsNow==='function'?bendGroupsNow():[]]);}
 function compute(){compute0();prodCalc();}
 const NEST={key:'',want:'',N:null,run:null,wait:[]};
 // раскладка по кусочкам, чтобы страница не замирала; cb — когда готово
@@ -79,7 +79,7 @@ function mergeFlat(M3){const G=dissolve(M3,ST.diss,Math.max(ST.dims.W,ST.dims.H,
 function renderAll(fit){if(OW.on){owRender();return;}if(!CUR||ST.orig)return;   // оригинал для обводки (#175) — своя сцена, без расчёта   // под оригиналом (вид) рабочая фигура стоит как была, сцену не трогаем
   if(pierceOn()&&!CUR.pierce)CUR.pierce=pierceOf(ST.base);const ed=ST.edit&&isPoly(),xs=ed||typeof ANG!=='undefined'&&ANG.on?null:ST.xset,xv=ST.xray&&ST.xshow&&ST.xset.size>0,xo=xv&&!!xs,T=ST.base.T,tri=set=>{const o=new Set();if(T)T.forEach((pi,fi)=>{if(set.has(pi))o.add(fi);});return o;};
   build3D(CUR.M3,CUR.R,{...(typeof angBuildOpts==='function'?angBuildOpts():{}),xray:xv,xset:xs,xonly:xo,sel:ST.sel,bent:CUR.bentKey&&CUR.bentKey.size?e=>e.p.length===2&&CUR.bentKey.has(bendKey(e.p[0],e.p[1])):null,grp:selBlank()>=0?new Set(CUR.BL[selBlank()].parts):null,small:ST.small?CUR.small:null,nums:ST.nums&&!ed,mat:ST.mat,edges:!ed||ST.layers.edges,verts:ed&&vertsShown(),sv:ST.sv,hi:ed&&ST.sp>=0?tri(new Set([ST.sp,ST.sp2])):null,warn:isPoly()?tri(CUR.bad):null,blue:ed&&CUR.selfx?tri(CUR.selfx):null,pierce:pierceOn()&&CUR.pierce?tri(CUR.pierce):null,mark:ed&&ST.seam?ST.seam:null,tex:traceTex(),tlines:traceSeg(),markup:ed?mkDraw():null,plaster:!!(FIGURES[ST.verBase]||{}).plaster,diff:ed&&traceOn()&&ST.layers.diff?TRC.diff:null,backs:CUR.R.parts.filter(p=>p.back&&(!xo||xs.has(p.id))).map(p=>p.full.map(i=>V3.sub(CUR.M3.V[i],V3.mul(p.n,BACK_DEPTH))))});edUI();mkUI();layersUI();traceUI();if(fit)fitBox(meshBox(CUR.M3.V),fit==='instant');
-  stats();sizeUI();facesUI();selUI();xsetUI();partsTable();sumTable();sheetsUI();$('ttl').textContent=ST.name||'Фигура';label3D();if(typeof angAfter==='function')angAfter();}
+  stats();sizeUI();facesUI();selUI();xsetUI();if(typeof bendGrpUI==='function')bendGrpUI();partsTable();sumTable();sheetsUI();$('ttl').textContent=ST.name||'Фигура';label3D();if(typeof angAfter==='function')angAfter();}
 // 3D-окно для читалок экрана: название, детали, габарит — меняется вместе с фигурой и названием
 function label3D(){if(!ok||!CUR||OW.on)return;const n=CUR.R.parts.length,b=meshBox(CUR.M3.V).size,pc=CUR.BL&&CUR.BL.length?CUR.PC.length:0;
   renderer.domElement.setAttribute('aria-label',`3D-модель «${ST.name||'Фигура'}»: ${n} ${plural(n,'деталь','детали','деталей')}${pc?`, ${pc} ${plural(pc,'позиция','позиции','позиций')} на резку`:''}, ${Math.round(b[0])} × ${Math.round(b[1])} × ${Math.round(b[2])} мм (Ш × В × Г)`);}

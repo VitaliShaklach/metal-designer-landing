@@ -21,19 +21,21 @@ const row = (page, n) => page.locator(`#bendBox tr[data-n="${n}"]`);
 async function calc(page) { await page.click('#bendRun'); await expect(page.locator('#bendBox tr[data-n]')).toHaveCount(7, {timeout: 90000}); }
 
 for (const [name, url, fig] of PAGES) {
-  test(`${name}: вместо галочки выпадашка «Гибка», по умолчанию до 6; таблица по «Рассчитать», «советуем» на 4`, async ({page}) => {
+  // #236 часть Б: «без сирот» — кусков меньше (6: 52 → 46, 3: 63 → 59, 4: 50 → 49, 8: 47 → 43), «советуем» переехал с 4 на 6 (лучший 43, +10 % = 47,3, у 4 — 49)
+  test(`${name}: вместо галочки выпадашка «Гибка», по умолчанию до 6; таблица по «Рассчитать», «советуем» на 6`, async ({page}) => {
     test.slow();
     const errs = await open(page, url, fig); await metal(page);
     await expect(page.locator('#cBend')).toHaveCount(0);
     await expect(page.locator('#sBend')).toHaveValue('6');
     await expect(page.locator('#sBend option')).toHaveCount(7);
-    expect(await pieces(page)).toBe(52);
+    expect(await pieces(page)).toBe(46);
     await expect(page.locator('#bendBox tr')).toHaveCount(0);
     await calc(page);
     await expect(row(page, 0).locator('td')).toHaveText(['Без гибки', '176', '0', '37,9']);
-    await expect(row(page, 4).locator('td')).toHaveText(['До 4 советуем', '50', '0', '22,6']);
+    await expect(row(page, 4).locator('td')).toHaveText(['До 4', '49', '0', '22,3']);
+    await expect(row(page, 6).locator('td')).toHaveText(['До 6 советуем', '46', '14', '20,3']);
     await expect(page.locator('#bendBox .advice')).toHaveCount(1);
-    await expect(page.locator('#sBend option[value="4"]')).toHaveText('До 4 сгибов — советуем');
+    await expect(page.locator('#sBend option[value="6"]')).toHaveText('До 6 сгибов — советуем');
     await expect(row(page, 6)).toHaveAttribute('aria-selected', 'true');
     await expect(page.locator('#bendBox')).toContainText('гнуть проще, брать первый раз');
     expect(errs).toEqual([]);
@@ -43,7 +45,7 @@ for (const [name, url, fig] of PAGES) {
     test.slow();
     const errs = await open(page, url, fig); await metal(page); await calc(page);
     await row(page, 3).click();   // 3 сгиба — без предупреждения
-    await expect.poll(() => pieces(page)).toBe(63);
+    await expect.poll(() => pieces(page)).toBe(59);
     await expect(page.locator('#bendWarn')).toBeHidden();
     await row(page, 4).click();
     await expect(page.locator('#bendWarn')).toBeVisible();
@@ -52,14 +54,14 @@ for (const [name, url, fig] of PAGES) {
     await page.click('#bendWarnOk');
     await expect(page.locator('#bendWarn')).toBeHidden();
     await expect(page.locator('#sBend')).toHaveValue('4');
-    await expect.poll(() => pieces(page)).toBe(50);
+    await expect.poll(() => pieces(page)).toBe(49);
     await page.waitForTimeout(700);   // проверка ключей расчётов (0,5 с): выбор строки таблицу не сбрасывает
     await expect(page.locator('#bendBox tr[data-n]')).toHaveCount(7);
     await page.selectOption('#sBend', '0');
     await expect.poll(() => pieces(page)).toBe(176);
     await expect(row(page, 0)).toHaveAttribute('aria-selected', 'true');
     await page.selectOption('#sBend', '8');
-    await expect.poll(() => pieces(page)).toBe(47);
+    await expect.poll(() => pieces(page)).toBe(43);
     await expect(page.locator('#bendWarn')).toBeHidden();
     await page.reload(); await page.waitForFunction(`typeof CUR!=="undefined"&&CUR&&$("loading").hidden`, null, {timeout: 120000});
     await metal(page); await page.selectOption('#sBend', '5');
@@ -130,3 +132,50 @@ test('телефон: «?» у «Гибки» открывается нажат�
   await expect(page.locator('#tipBox')).toBeHidden();
   await ctx.close();
 });
+
+// #236 часть Б: «Гнуть вместе» — набранные кликом детали одной заготовкой; группы помнятся для фигуры, каждую можно убрать
+const EYE = [34, 36, 49, 50, 51, 65];   // глаз коня 37: 50 сидит между 34 и 51
+const pick = (page, nos) => page.evaluate(n => { $('cXray').checked = true; ST.xray = true; ST.xset.clear(); n.forEach(x => ST.xset.add(CUR.R.parts.find(p => p.no === x).id)); renderAll(); }, nos);
+const grpParts = page => page.evaluate('CUR.BL.filter(b=>b.grp!=null).map(b=>b.parts.map(pi=>CUR.R.parts[pi].no).sort((a,b)=>a-b))');
+async function pickLimit(page, n) { await page.selectOption('#sBend', String(n)); if (await page.locator('#bendWarn').isVisible()) await page.click('#bendWarnOk'); }
+
+for (const [name, url, fig] of PAGES) {
+  test(`${name}: «Гнуть вместе» — глаз коня одной заготовкой даже при «до 4», с пометкой; группа переживает перезагрузку и убирается`, async ({page}) => {
+    test.slow();
+    const errs = await open(page, url, fig); await metal(page); await pickLimit(page, 4);
+    await expect(page.locator('#bTogether')).toBeDisabled();
+    await pick(page, EYE);
+    await expect(page.locator('#bTogether')).toBeEnabled();
+    await page.click('#bTogether');
+    await expect(page.locator('#bendGrpList li')).toHaveCount(1);
+    await expect(page.locator('#bendGrpList li')).toContainText('Детали 34, 36, 49, 50, 51, 65');
+    await expect(page.locator('#bendGrpList li')).toContainText('5 сгибов');
+    await expect(page.locator('#bendGrpList li')).toContainText('больше предела');
+    await expect(page.locator('#bendGrpMsg')).toContainText('одна заготовка');
+    await expect.poll(() => grpParts(page)).toEqual([EYE]);
+    expect(await page.evaluate('ST.xset.size')).toBe(0);
+    await page.reload(); await page.waitForFunction(`typeof CUR!=="undefined"&&CUR&&$("loading").hidden`, null, {timeout: 120000});
+    await metal(page); await pickLimit(page, 4);
+    await expect(page.locator('#bendGrpList li')).toHaveCount(1);
+    await expect.poll(() => grpParts(page)).toEqual([EYE]);
+    await page.locator('#bendGrpList li button').click();
+    await expect(page.locator('#bendGrpList li')).toHaveCount(0);
+    await expect.poll(() => grpParts(page)).toEqual([]);
+    expect(errs).toEqual([]);
+  });
+
+  test(`${name}: «Гнуть вместе» отказывает простыми словами; при «без гибки» неактивно`, async ({page}) => {
+    const errs = await open(page, url, fig); await metal(page);
+    await pick(page, [34, 65]);
+    await page.click('#bTogether');
+    await expect(page.locator('#bendGrpMsg')).toContainText('нет общей стороны');
+    await expect(page.locator('#bendGrpList li')).toHaveCount(0);
+    await pick(page, [36, 50]);
+    await page.click('#bTogether');
+    await expect(page.locator('#bendGrpMsg')).toContainText('грань у сгиба уже 20 мм');
+    await page.selectOption('#sBend', '0');
+    await expect(page.locator('#bTogether')).toBeDisabled();
+    await expect(page.locator('#bendGrp')).toContainText('Без гибки');
+    expect(errs).toEqual([]);
+  });
+}
