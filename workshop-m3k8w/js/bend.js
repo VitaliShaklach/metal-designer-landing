@@ -1,9 +1,10 @@
 /* ---------- Гибка (галочка «Гнуть»): соседние детали режутся одной заготовкой и гнутся по линии, а не варятся ----------
    Стык гнём, если угол между гранями после гибки не меньше BEND.ang, линия сгиба BEND.min…BEND.max мм, грань у сгиба не уже BEND.face,
-   на заготовку не больше BEND.bends сгибов, две линии сгиба на одной детали не сходятся в одной вершине (угол коробки гнуть трудно), развёртка не налезает сама на себя, без щелей и влезает в лист.
+   на заготовку не больше BEND.bends сгибов, развёртка не налезает сама на себя, без щелей и влезает в лист.
    Гнутые стыки не замыкаются в кольцо (лес) — так вокруг вершины с дефектом угла хотя бы один стык остаётся сварным.
+   «Угол коробки» (две линии сгиба на детали сходятся в вершине) разрешён (#229): там на листе вырез под соседнюю деталь, а с прорезями в CUT — разгрузочное отверстие; запрет — o.corner=true.
    V — выпуклый снаружи: смотрим на гравировку (изнутри) — гнуть на себя; m — вогнутый, гнуть от себя. Номера деталей не меняются. */
-const BEND={ang:135,bends:7,face:20,min:20,max:300,slit:3};   // slit — несогнутый стык в развёртке сошёлся ближе — щель
+const BEND={ang:90,bends:6,face:20,min:20,max:450,slit:3,tries:40};   // #229: было 135° / 7 / 300 мм, без перебора;   // slit — несогнутый стык в развёртке сошёлся ближе — щель
 const bendKey=(a,b)=>a<b?a+'_'+b:b+'_'+a;
 // стыки деталей: пара деталей, линия (крайние точки A, B), длина, угол между гранями, вид V / m, грань у сгиба
 function bendJoints(R,V){const J=new Map();
@@ -29,18 +30,19 @@ function bendFits(pts,W,L){const h=convexHull(pts);if(h.length<3)return true;ret
   h.forEach(r=>{const x=c*r[0]+s*r[1],y=-s*r[0]+c*r[1];x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);});return Math.min(x1-x0,y1-y0)<=W&&Math.max(x1-x0,y1-y0)<=L;});}
 
 /* какие стыки гнуть: жадно, лучшие первыми (пологие и длинные); зеркальный стык — парой.
+   Жадный проход повторяется o.tries раз с перемешанным порядком (сдвиг оценки ±30, генератор с постоянным зерном — каждый раз одно и то же);
+   берётся проход с наименьшим числом кусков, при равенстве — с меньшей длиной швов (#229).
    o: пороги BEND, sheet [W, L], convex — только V, line(j) — у эталона нарисован шов (такие в конец), ban — id стыков, которые не гнуть */
 function bendPlan(R,V,o){o=Object.assign({},BEND,o||{});const [SW,SL]=o.sheet||[1250,2500],J=bendJoints(R,V),N=R.parts.length,F2=R.parts.map(P=>bendFlat(V,P)),mm=mirrorMap(V);
   const byAB=new Map(J.map(j=>[bendKey(j.A,j.B),j])),mi=i=>mm[i]===-2?i:mm[i];J.forEach(j=>{const m=byAB.get(bendKey(mi(j.A),mi(j.B)));j.mate=m&&m!==j?m.id:-1;});
   const JP=R.parts.map(()=>[]);J.forEach(j=>{JP[j.p].push(j);JP[j.q].push(j);});
-  const why=new Map();J.forEach(j=>{const w=o.ban&&o.ban.has(j.id)?'контур':j.ang<o.ang?'угол':j.len>o.max?'длинная линия':j.len<o.min?'короткая линия':j.face<o.face?'узкая грань':o.convex&&j.kind!=='V'?'вогнутый':null;if(w)why.set(j.id,w);});
-  const score=j=>(180-j.ang)-j.len/10+(o.line&&o.line(j)?1000:0),order=J.filter(j=>!why.has(j.id)).sort((a,b)=>score(a)-score(b));
+  const why0=new Map();J.forEach(j=>{const w=o.ban&&o.ban.has(j.id)?'контур':j.ang<o.ang?'угол':j.len>o.max?'длинная линия':j.len<o.min?'короткая линия':j.face<o.face?'узкая грань':o.convex&&j.kind!=='V'?'вогнутый':null;if(w)why0.set(j.id,w);});
+  const score=j=>(180-j.ang)-j.len/10+(o.line&&o.line(j)?1000:0),cand=J.filter(j=>!why0.has(j.id));
   // заготовки: детали, их место на развёртке (поворот, сдвиг), сгибы
-  let T=R.parts.map((_,i)=>({parts:[i],bends:[],pl:new Map([[i,{c:1,s:0,x:0,y:0}]])})),of=R.parts.map((_,i)=>i);
   const at=(t,pi,v)=>{const f=t.pl.get(pi),p=F2[pi].get(v);return [f.c*p[0]-f.s*p[1]+f.x,f.s*p[0]+f.c*p[1]+f.y];},poly=(t,pi)=>R.parts[pi].full.map(v=>at(t,pi,v));
   const tryJoin=(T,of,j)=>{const a=of[j.p],b=of[j.q];if(a===b)return 'кольцо';const ta=T[a],tb=T[b];if(ta.bends.length+tb.bends.length+1>o.bends)return 'много сгибов';
     // угол коробки: две линии сгиба на одной детали сходятся в вершине — пресс мнёт вершину; полоска между линиями, которые не касаются, — можно
-    if(o.corner!==false)for(const id of ta.bends.concat(tb.bends)){const k=J[id];if((k.p===j.p||k.q===j.p||k.p===j.q||k.q===j.q)&&(k.A===j.A||k.A===j.B||k.B===j.A||k.B===j.B))return 'линии сходятся';}
+    if(o.corner===true)for(const id of ta.bends.concat(tb.bends)){const k=J[id];if((k.p===j.p||k.q===j.p||k.p===j.q||k.q===j.q)&&(k.A===j.A||k.A===j.B||k.B===j.A||k.B===j.B))return 'линии сходятся';}
     const a1=at(ta,j.p,j.A),b1=at(ta,j.p,j.B),a2=at(tb,j.q,j.A),b2=at(tb,j.q,j.B),th=Math.atan2(b1[1]-a1[1],b1[0]-a1[0])-Math.atan2(b2[1]-a2[1],b2[0]-a2[0]),c=Math.cos(th),s=Math.sin(th);
     const pl=new Map(ta.pl);tb.pl.forEach((f,pi)=>{const x0=c*f.x-s*f.y,y0=s*f.x+c*f.y,ax=c*a2[0]-s*a2[1],ay=s*a2[0]+c*a2[1];pl.set(pi,{c:c*f.c-s*f.s,s:s*f.c+c*f.s,x:x0-ax+a1[0],y:y0-ay+a1[1]});});
     const t={parts:ta.parts.concat(tb.parts),bends:ta.bends.concat(tb.bends,[j.id]),pl},inB=new Set(tb.parts);
@@ -49,10 +51,18 @@ function bendPlan(R,V,o){o=Object.assign({},BEND,o||{});const [SW,SL]=o.sheet||[
     for(const p of ta.parts)for(const k of JP[p]){const q=k.p===p?k.q:k.p;if(k===j||!inB.has(q))continue;if(Math.hypot(...[0,1].map(i=>at(t,p,k.A)[i]-at(t,q,k.A)[i]))<o.slit&&Math.hypot(...[0,1].map(i=>at(t,p,k.B)[i]-at(t,q,k.B)[i]))<o.slit)return 'щель';}
     if(!bendFits(t.parts.flatMap(pi=>poly(t,pi)),SW,SL))return 'не влезает в лист';
     const T2=T.slice(),of2=of.slice();T2[a]=t;T2[b]=null;t.parts.forEach(pi=>of2[pi]=a);return {T:T2,of:of2};};
-  const done=new Set();order.forEach(j=>{if(done.has(j.id))return;done.add(j.id);const m=j.mate>=0?J[j.mate]:null;if(m)done.add(m.id);
-    let r=tryJoin(T,of,j);if(typeof r==='string'){why.set(j.id,r);if(m)why.set(m.id,r);return;}
-    if(m&&!why.has(m.id)){const r2=tryJoin(r.T,r.of,m);if(typeof r2==='string'){why.set(j.id,'зеркальный: '+r2);why.set(m.id,r2);return;}r=r2;}
-    T=r.T;of=r.of;});
+  const pass=order=>{let T=R.parts.map((_,i)=>({parts:[i],bends:[],pl:new Map([[i,{c:1,s:0,x:0,y:0}]])})),of=R.parts.map((_,i)=>i);const why=new Map(why0),done=new Set();
+    order.forEach(j=>{if(done.has(j.id))return;done.add(j.id);const m=j.mate>=0?J[j.mate]:null;if(m)done.add(m.id);
+      let r=tryJoin(T,of,j);if(typeof r==='string'){why.set(j.id,r);if(m)why.set(m.id,r);return;}
+      if(m&&!why.has(m.id)){const r2=tryJoin(r.T,r.of,m);if(typeof r2==='string'){why.set(j.id,'зеркальный: '+r2);why.set(m.id,r2);return;}r=r2;}
+      T=r.T;of=r.of;});
+    const B=T.filter(Boolean),bt=new Set(B.flatMap(t=>t.bends));return {T,why,n:B.length,wl:J.reduce((s,j)=>bt.has(j.id)?s:s+j.len,0)};};
+  // проход 0 — без сдвига (как раньше); дальше — сдвиг оценки из генератора с зерном 1 (детерминированно)
+  let seed=1;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;let best=null;
+  // o.pick — только проход с этим номером (повтор после запрета стыков плохих заготовок: тот же порядок, без нового перебора)
+  const K=o.pick!=null?o.pick:Math.max(0,o.tries|0);for(let k=0;k<=K;k++){const d=new Map(cand.map(j=>[j.id,k?(rnd()-.5)*60:0]));if(o.pick!=null&&k!==o.pick)continue;
+    const r=pass(cand.slice().sort((a,b)=>score(a)+d.get(a.id)-score(b)-d.get(b.id)||a.id-b.id));r.k=k;if(!best||r.n<best.n||r.n===best.n&&r.wl<best.wl-1e-6)best=r;}
+  const T=best.T,why=best.why;
   const minNo=t=>Math.min(...t.parts.map(pi=>R.parts[pi].no));
   const blanks=T.filter(Boolean).sort((a,b)=>minNo(a)-minNo(b)).map(t=>({parts:t.parts.slice().sort((a,b)=>R.parts[a].no-R.parts[b].no),bends:t.bends}));
   const bent=new Set(blanks.flatMap(b=>b.bends)),bo=new Int32Array(N);let no=0;blanks.forEach((b,i)=>{b.parts.forEach(pi=>bo[pi]=i);if(b.parts.length>1)b.no=++no;b.order=bendOrder(b,J,R);});
@@ -60,7 +70,16 @@ function bendPlan(R,V,o){o=Object.assign({},BEND,o||{});const [SW,SL]=o.sheet||[
   const st={parts:N,blanks:blanks.length,multi:no,single:blanks.length-no,V:J.filter(j=>bent.has(j.id)&&j.kind==='V').length,m:J.filter(j=>bent.has(j.id)&&j.kind==='m').length,
     weld:weld.length,weldLen:weld.reduce((s,j)=>s+j.len,0),bendLen:J.filter(j=>bent.has(j.id)).reduce((s,j)=>s+j.len,0),joints:J.length,maxBends:Math.max(0,...blanks.map(b=>b.bends.length)),why:cnt};
   const pair=new Map(J.map(j=>[bendKey(j.p,j.q),j]));
-  return {blanks,J,st,bent,of:bo,F2,why,pair,isBent:(p,q)=>{const j=pair.get(bendKey(p,q));return !!j&&bent.has(j.id);}};}
+  return {blanks,J,st,bent,of:bo,F2,why,pair,pick:best.k,isBent:(p,q)=>{const j=pair.get(bendKey(p,q));return !!j&&bent.has(j.id);}};}
+
+/* план гибки и заготовки без плохих контуров (#229): заготовка не вышла (контур не сошёлся — чаще у «угла коробки») — запрещаем у неё
+   самую короткую из двух сходящихся в вершине линий (нет таких — все её сгибы) и повторяем тот же порядок (pick), до 40 кругов.
+   o — для bendPlan, bo — для bendBlank ({t, gap, useT}) → {P, BL}: BL — только хорошие заготовки со сгибами */
+function bendPlanBlanks(R,V,o,bo){const ban=new Set(o&&o.ban||[]);let P,BL=[],pick;
+  for(let k=0;k<40;k++){P=bendPlan(R,V,Object.assign({},o,{ban},k?{pick}:{}));pick=P.pick;const B=P.blanks.filter(b=>b.parts.length>1).map(b=>Object.assign(b,bendBlank(b,R,V,P,bo))),bad=B.filter(b=>b.bad);BL=B.filter(b=>!b.bad);if(!bad.length)break;
+    bad.forEach(b=>{const L=b.bends.map(i=>P.J[i]);let c=null;L.forEach((a,i)=>L.forEach((q,m)=>{if(m<=i||![a.p,a.q].some(z=>z===q.p||z===q.q)||![a.A,a.B].some(v=>v===q.A||v===q.B))return;const s=a.len<q.len?a:q;if(!c||s.len<c.len)c=s;}));
+      if(c)ban.add(c.id);else b.bends.forEach(i=>ban.add(i));});}
+  return {P,BL};}
 
 // порядок гибки: сначала крайние сгибы (у детали-листа дерева, меньшая — раньше), потом к середине → id стыков по порядку
 function bendOrder(b,J,R){const deg=new Map(b.parts.map(p=>[p,0])),left=new Set(b.bends),gone=new Set(),out=[];b.bends.forEach(id=>{const j=J[id];deg.set(j.p,deg.get(j.p)+1);deg.set(j.q,deg.get(j.q)+1);});
