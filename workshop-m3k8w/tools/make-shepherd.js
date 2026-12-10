@@ -257,14 +257,21 @@ function lineReport(st,r){const f=(v,d=1)=>(+v).toFixed(d).replace('.',','),L=[]
   L.push('');return L;}
 /* ---------- плиты из граней модели (#232): цифры сборщика tools/facet-plates.js из stat ---------- */
 function facetReport(st,r){const f=(v,d=2)=>(+v).toFixed(d).replace('.',','),L=[],row=(a,b)=>L.push('| '+a+' | '+b+' |');
-  L.push('### Сборка из граней модели','','Грань модели — плита. Мелкие и узкие оставлены как есть, только посчитаны.','','| | |','|---|---|');
+  const merge=st.opts.deg>0;
+  L.push('### Сборка из граней модели','',merge?`Соседние грани слиты в одну плиту: угол ≤ ${st.opts.deg}°, не дальше ${st.opts.tol} мм от плоскости. Плиты выровнены в плоскость, углы у соседей общие, края не спрямлялись. Мелкие и узкие оставлены как есть, только посчитаны.`:'Грань модели — плита. Мелкие и узкие оставлены как есть, только посчитаны.','','| | |','|---|---|');
   row('Треугольников в модели → плит',`${st.tris} → ${st.plates}`);
   row('Деталей мастерской (соседние почти плоские грани она считает одной деталью, 1,5°)',String(r.site.parts));
   row('Мелких плит (< '+Math.round(st.opts.small/100)+' см²)',String(st.small));
   row('Узких плит (уже '+st.opts.narrow+' мм)',String(st.narrow));
   row('Рёбер короче '+st.opts.short+' мм',String(st.short));
   row('Отход фигуры от модели, макс. / средн.',`${f(st.offMax)} / ${f(st.offMean)} мм`);
+  if(merge){row('Неплоскость плит после выравнивания',`${f(st.flat,3)} мм`);
+    row('Кусков, разобранных обратно на треугольники (дырка или «восьмёрка»)',String(st.rings));
+    row('Переслияний кусков мельче (после выравнивания отход был больше допуска)',String(st.refit||0));
+    if(st.dropped)row('Плит, ставших отрезком после выравнивания (убраны)',String(st.dropped));
+    row('Зигзагов на границах плит (3+ ребра, отход от прямой > 3 мм)',`${st.zig}, плит у них ${st.zigPlates.length}`);}
   row('Замкнутость / симметрия',`рёбер у одной плиты ${st.edgesOne}, у трёх и больше ${st.edgesMany}; симметрия — не проверяется`);
+  if(merge&&st.zigPlates.length)L.push('','Плиты с зигзагами — красным:','',['front','side','iso'].map(v=>`![зигзаги](img/${ID}_zig_${v}.png)`).join(' '));
   return L;}
 /* ---------- запуск ---------- */
 module.exports={loadTris,loadRef,noseRound,cleanFig,mergePts,fileText,NOSE,VARIANTS};
@@ -274,6 +281,9 @@ function make(){const E=loadRef(),IMG=path.join(__dirname,'img'),site=run(siteSr
   run(txt);const m=run(`modelPoly('${ID}')`),EF={V:m.V,P:m.P,S:m.S},R2=checkFigure(EF,{sym,ref:E}),S=site(ID,TH.extra);
   const front=EF.V.reduce((a,p)=>p[2]>a[2]?p:a),top=EF.V.reduce((a,p)=>p[1]>a[1]?p:a),maxDev=Math.max(...EF.P.map(Q=>polyDev(EF.V,Q))),lost=(R1.parts-R2.parts)/R1.parts;
   ['front','side','iso'].forEach(v=>render(path.join(IMG,`${ID}_${v}.png`),S.V,S.F,()=>[196,200,208],v,{S:800,shade:true,group:fi=>S.part[fi]}));
+  // #233 плиты с зигзагами на границе — красным, на отдельных снимках (Г4: не спрямляются, только показываются); m.T — плита каждого треугольника
+  const FS=VARIANTS[ID].facetStat;
+  if(FS&&FS.zigPlates&&FS.zigPlates.length){const red=new Set(FS.zigPlates);['front','side','iso'].forEach(v=>render(path.join(IMG,`${ID}_zig_${v}.png`),m.V,m.F,fi=>red.has(m.T[fi])?[225,55,45]:[196,200,208],v,{S:800,shade:true,group:fi=>m.T[fi]}));}
   // голова крупно (нос): грани ближе 330 мм к кончику морды по глубине и выше 560 мм при высоте 1000 (headDeep, headLow; у коня — нет: весь конь и есть голова)
   if(!VARIANTS[ID].noHead){const tp=S.V.reduce((a,p)=>p[2]>a[2]?p:a),keep=S.F.map((f,i)=>i).filter(i=>S.F[i].every(v=>S.V[v][2]>tp[2]-headDeep()&&S.V[v][1]>headLow())),used=[...new Set(keep.flatMap(i=>S.F[i]))],mp=new Map(used.map((v,k)=>[v,k]));
     const HV=used.map(i=>S.V[i]),HF=keep.map(i=>S.F[i].map(v=>mp.get(v)));['front','side','iso'].forEach(v=>render(path.join(IMG,`${ID}_head_${v}.png`),HV,HF,()=>[196,200,208],v,{S:500,shade:true,group:k=>S.part[keep[k]]}));}

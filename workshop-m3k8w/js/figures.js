@@ -57,7 +57,7 @@ HP.forEach(n=>{const id='horsep'+n,file='plates-'+id;FIGURES[id]={name:'Конь
    Оригинал — из файла модели с текстурой (tex), файла линий нет. Не загрузился — открываются плиты (fallback): иначе на сайте до них не добраться, выбор модели вернулся бы назад.
    shepherd-plus.glb в git нет (workshop-m3k8w/models/shepherdplus/) */
 FIGURES.shepherdplus_orig={name:'Овчарка плюс — оригинал',model:'shepherdplus',file:{url:'models/shepherdplus/shepherd-plus.glb',name:'Овчарка плюс.glb',tex:true,fallback:'shepherdplusp1'}};
-const SPP=[1];
+const SPP=[1,2,3,4];
 SPP.forEach(n=>{const id='shepherdplusp'+n,file='plates-'+id;FIGURES[id]={name:'Овчарка плюс — плиты '+n,model:'shepherdplus',H:810,poly:true,plaster:true,need:file,build:()=>modelPoly(id)};
   LAZY[file]={ok:()=>typeof MODELS_POLY!=='undefined'&&!!MODELS_POLY[id],wait:null};});
 // номер круга в подписи пункта: horsep4 → 4, shepherd7p1 → 1 (#213: «Плиты 4», с подписью «Из разметки N» её дополняет markup-store.js; FIGURES[id].name не меняется — он идёт в отчёты и DXF)

@@ -20,7 +20,7 @@ const platesReady = (page, id) => page.waitForFunction(id => typeof CUR !== 'und
 const dog7Ready = page => page.waitForFunction(() => typeof OW !== 'undefined' && OW.on && OW.id === 'shepherd7_orig' && OW.o3 && $('loading').hidden, null, {timeout: 120000});
 const options = page => page.locator('#figSel option').allTextContents();
 const DOG = '/workshop-m3k8w/#f=shepherd7_orig';
-const ITEMS = ['Овчарка плюс — оригинал', 'Плиты 1'];
+const ITEMS = ['Овчарка плюс — оригинал', 'Плиты 1', 'Плиты 2', 'Плиты 3', 'Плиты 4'];
 
 test('выбор «Овчарка плюс»: в списке оригинал и плиты, открыт оригинал с текстурой, про линии не жалуется', async ({page}) => {
   test.slow();
@@ -54,6 +54,20 @@ test('«Плиты 1»: фигура целиком, высота в разме�
   await expect(page.locator('#modelSel')).toHaveValue('shepherdplus');
   await expect(page.locator('#dH')).toHaveValue('810');
   expect(await page.evaluate(() => [ST.dims.H, ST.base.P.length, Math.round(meshBox(CUR.M3.V).size[1])])).toEqual([810, 2628, 810]);
+  expect(errs).toEqual([]);
+});
+
+for (const n of [2, 3, 4]) test(`«Плиты ${n}» (слитые грани) открываются: фигура целиком, высота 810 (#233)`, async ({page}) => {
+  test.slow();
+  const errs = watch(page), id = 'shepherdplusp' + n;
+  await page.goto('/workshop-m3k8w/#f=' + id);
+  await platesReady(page, id);
+  await expect(page.locator('#modelSel')).toHaveValue('shepherdplus');
+  await expect(page.locator('#figSel')).toHaveValue(id);
+  const [h, plates, built] = await page.evaluate(() => [ST.dims.H, ST.base.P.length, Math.round(meshBox(CUR.M3.V).size[1])]);
+  expect(h).toBe(810);
+  expect(built).toBe(810);
+  expect(plates).toBeLessThan(2628);
   expect(errs).toEqual([]);
 });
 

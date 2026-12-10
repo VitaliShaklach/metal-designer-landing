@@ -481,10 +481,10 @@ function lpCheckInput(j,names={}){const want=LP_INPUT.map(x=>'«'+x.name+'»').j
 /* Выравнивание в плоскость (спека «Как устроено» п. 5): узел — общий для k плит, их плоскости в одной точке не сходятся — плиты чуть неплоские.
    Попеременно: плоскость плиты — МНК по её вершинам (нормаль в ту же сторону, что была); вершина — точка, ближайшая к плоскостям её плит и к якорю
    (o.anchor, иначе исходное положение; вес lam: от lam0 вниз до lmin, ×dec за шаг). Вершина двух плит держится якорем на своём месте вдоль их общей линии.
-   Симметрия: пары (x → −x, 1e-6 мм) — среднее зеркально, на оси — x = 0. Стоп — когда у всех плит отход вершин от плоскости ≤ tol мм (0,01) или it шагов.
+   Симметрия: пары (x → −x, 1e-6 мм) — среднее зеркально, на оси — x = 0; o.sym === false (#233, несимметричная модель) — зеркала нет. Стоп — когда у всех плит отход вершин от плоскости ≤ tol мм (0,01) или it шагов.
    → {V, it: шагов, dev: мм, макс. неплоскость после, moved: мм, макс. сдвиг вершины}. */
 function lpLevel(V0,P,o={}){const tol=o.tol??0.01,IT=o.it??20000,lam0=o.lam??1,lmin=o.lmin??1e-6,dec=o.dec??0.995,n=V0.length;
-  const key=p=>p.map(x=>Math.round(x*1e6)).join(','),at=new Map(V0.map((p,i)=>[key(p),i])),mir=V0.map((p,i)=>Math.abs(p[0])<1e-9?i:at.has(key([-p[0],p[1],p[2]]))?at.get(key([-p[0],p[1],p[2]])):-1);
+  const key=p=>p.map(x=>Math.round(x*1e6)).join(','),at=new Map(V0.map((p,i)=>[key(p),i])),mir=V0.map((p,i)=>o.sym===false?-1:Math.abs(p[0])<1e-9?i:at.has(key([-p[0],p[1],p[2]]))?at.get(key([-p[0],p[1],p[2]])):-1);
   const VP=V0.map(()=>[]);P.forEach((Q,f)=>Q.forEach(i=>{if(!VP[i].includes(f))VP[i].push(f);}));
   const newell=(V,Q)=>{let m=[0,0,0];Q.forEach((i,k)=>{const a=V[i],b=V[Q[(k+1)%Q.length]];m=[m[0]+(a[1]-b[1])*(a[2]+b[2]),m[1]+(a[2]-b[2])*(a[0]+b[0]),m[2]+(a[0]-b[0])*(a[1]+b[1])];});return m;};
   const fit=(V,Q,prev)=>{const c=[0,0,0];Q.forEach(i=>{for(let k=0;k<3;k++)c[k]+=V[i][k]/Q.length;});const C=[[0,0,0],[0,0,0],[0,0,0]];

@@ -19,8 +19,8 @@ test('нет модели → код 1 и понятный текст',()=>{
   assert.strictEqual(r.status,1);
   assert.match(r.stderr,/нет модели .*положить shepherd-plus\.glb в workshop-m3k8w\/models\/shepherdplus\//);});
 
-test('круги 2–4 — ошибка «следующий тикет», код 1',()=>{
-  for(const n of ['2','3','4']){const r=run([n]);assert.strictEqual(r.status,1,n);assert.match(r.stderr,/следующий тикет/,n);}});
+test('новый круг без порогов, пороги у кругов 1–4 и непонятный аргумент — ошибка, код 1 (#233)',()=>{
+  for(const a of [['5'],['5','deg=8'],['2','deg=8','tol=3'],['5','deg=x','tol=3'],['5','deg=0','tol=3']]){const r=run(a);assert.strictEqual(r.status,1,a.join(' '));assert.match(r.stderr,/facet-plates/,a.join(' '));}});
 
 test('без номера или с мусором — подсказка и код 1',()=>{
   for(const a of [[],['0'],['abc']]){const r=run(a);assert.strictEqual(r.status,1,a.join());assert.match(r.stderr,/facet-plates\.js <N/);}});
@@ -55,3 +55,24 @@ test('круг 1: грань = плита — 2628 плит, отход 0, за�
   ['front','side','iso'].forEach(v=>assert.ok(fs.existsSync(path.join(T,'img','shepherdplusp1_'+v+'.png')),v));
   const r2=run(['1']);assert.strictEqual(r2.status,0,r2.stderr);
   assert.strictEqual(fs.readFileSync(OUT,'utf8'),a);assert.strictEqual(fs.readFileSync(PLATES,'utf8'),pl);assert.strictEqual(fs.readFileSync(REPORT,'utf8'),rep);});
+
+// #233 круги со слиянием: пересобирают настоящие файлы фигуры (детерминированно)
+for(const [n,deg,tol] of [[2,5,2],[3,12,5],[4,15,6]])test(`круг ${n} (${deg}° / ${tol} мм): плит меньше, замкнуто, плоские, отход не больше допуска; повторный запуск — те же байты`,()=>{
+  need();
+  const id='shepherdplusp'+n,out=path.join(T,'lineplates',id+'.json'),pl=path.join(T,'..','js','plates-'+id+'.js'),rp=path.join(T,'report-'+id+'.md');
+  const r=run([String(n)]);assert.strictEqual(r.status,0,r.stderr);
+  const a=fs.readFileSync(out,'utf8'),J=JSON.parse(a),s=J.stat;
+  assert.ok(s.plates<2628&&s.plates===J.P.length,'плит '+s.plates);assert.strictEqual(J.ticket,233);
+  assert.deepStrictEqual([s.opts.deg,s.opts.tol],[deg,tol]);
+  const E=new Map();J.P.forEach(Q=>Q.forEach((v,k)=>{const w=Q[(k+1)%Q.length],key=Math.min(v,w)+'_'+Math.max(v,w);E.set(key,(E.get(key)||0)+1);}));
+  assert.strictEqual([...E.values()].filter(c=>c===1).length,0,'щели');assert.strictEqual([...E.values()].filter(c=>c>2).length,0,'ребро у трёх плит');
+  assert.strictEqual(s.edgesOne,0);assert.strictEqual(s.edgesMany,0);
+  // плоскость плиты — по самому файлу: нормаль Ньюэлла через центр, вершины не дальше 0,02 мм (в файле округление до 0,0001, плоскость МНК чуть отличается от Ньюэлла)
+  let flat=0;J.P.forEach(Q=>{const V=Q.map(i=>J.V[i]),c=[0,1,2].map(k=>V.reduce((m,p)=>m+p[k],0)/V.length),nn=[0,0,0];V.forEach((p,i)=>{const q=V[(i+1)%V.length];for(let k=0;k<3;k++)nn[k]+=(p[(k+1)%3]-q[(k+1)%3])*(p[(k+2)%3]+q[(k+2)%3]);});
+    const l=Math.hypot(...nn)||1;V.forEach(p=>flat=Math.max(flat,Math.abs(nn.reduce((m,x,k)=>m+x/l*(p[k]-c[k]),0))));});
+  assert.ok(s.flat<=0.01,'неплоскость '+s.flat);assert.ok(flat<=0.02,'неплоскость по файлу '+flat);
+  assert.ok(s.offMax>0&&s.offMax<=tol,'отход '+s.offMax+' при допуске '+tol);assert.ok(s.offMean<=s.offMax);
+  const rep=fs.readFileSync(rp,'utf8');assert.match(rep,/Зигзагов на границах плит/);assert.match(rep,/разобранных обратно на треугольники/);
+  if(s.zigPlates.length)['front','side','iso'].forEach(v=>assert.ok(fs.existsSync(path.join(T,'img',id+'_zig_'+v+'.png')),v));
+  const plates=fs.readFileSync(pl,'utf8'),r2=run([String(n)]);assert.strictEqual(r2.status,0,r2.stderr);
+  assert.strictEqual(fs.readFileSync(out,'utf8'),a);assert.strictEqual(fs.readFileSync(pl,'utf8'),plates);assert.strictEqual(fs.readFileSync(rp,'utf8'),rep);});
