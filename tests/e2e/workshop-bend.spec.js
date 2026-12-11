@@ -15,7 +15,7 @@ async function open(page, url, fig) {
   await page.waitForFunction(`typeof CUR!=="undefined"&&CUR&&ST.fig==="${fig}"&&$("loading").hidden`, null, {timeout: 120000});
   return errs;
 }
-const metal = page => page.click('.grp[data-g="metal"] .gt');
+const bendSec = page => page.click('.grp[data-g="bend"] .gt');   // #237: гибка — свой раздел после «Металла»
 const pieces = page => page.evaluate('CUR.PC.length');
 const row = (page, n) => page.locator(`#bendBox tr[data-n="${n}"]`);
 async function calc(page) { await page.click('#bendRun'); await expect(page.locator('#bendBox tr[data-n]')).toHaveCount(7, {timeout: 90000}); }
@@ -24,7 +24,7 @@ for (const [name, url, fig] of PAGES) {
   // #236 часть Б: «без сирот» — кусков меньше (6: 52 → 46, 3: 63 → 59, 4: 50 → 49, 8: 47 → 43), «советуем» переехал с 4 на 6 (лучший 43, +10 % = 47,3, у 4 — 49)
   test(`${name}: вместо галочки выпадашка «Гибка», по умолчанию до 6; таблица по «Рассчитать», «советуем» на 6`, async ({page}) => {
     test.slow();
-    const errs = await open(page, url, fig); await metal(page);
+    const errs = await open(page, url, fig); await bendSec(page);
     await expect(page.locator('#cBend')).toHaveCount(0);
     await expect(page.locator('#sBend')).toHaveValue('6');
     await expect(page.locator('#sBend option')).toHaveCount(7);
@@ -43,7 +43,7 @@ for (const [name, url, fig] of PAGES) {
 
   test(`${name}: клик по строке выбирает вариант и пересчитывает куски; предупреждение при больше 3 — один раз на браузер`, async ({page}) => {
     test.slow();
-    const errs = await open(page, url, fig); await metal(page); await calc(page);
+    const errs = await open(page, url, fig); await bendSec(page); await calc(page);
     await row(page, 3).click();   // 3 сгиба — без предупреждения
     await expect.poll(() => pieces(page)).toBe(59);
     await expect(page.locator('#bendWarn')).toBeHidden();
@@ -64,13 +64,13 @@ for (const [name, url, fig] of PAGES) {
     await expect.poll(() => pieces(page)).toBe(43);
     await expect(page.locator('#bendWarn')).toBeHidden();
     await page.reload(); await page.waitForFunction(`typeof CUR!=="undefined"&&CUR&&$("loading").hidden`, null, {timeout: 120000});
-    await metal(page); await page.selectOption('#sBend', '5');
+    await bendSec(page); await page.selectOption('#sBend', '5');
     await expect(page.locator('#bendWarn')).toBeHidden();
     expect(errs).toEqual([]);
   });
 
   test(`${name}: «?» у «Гибки» — простыми словами и с картинкой, картинка на экране`, async ({page}) => {
-    const errs = await open(page, url, fig); await metal(page);
+    const errs = await open(page, url, fig); await bendSec(page);
     await page.locator('label:has(#sBend) .tip').scrollIntoViewIfNeeded();
     await page.waitForTimeout(300);   // любая прокрутка прячет подсказку — наводим, когда панель уже встала
     await page.locator('label:has(#sBend) .tip').hover();
@@ -89,7 +89,7 @@ test('предел, до которого фигура не дотягивает
   await page.click('#cEdit');
   await page.click('#bBlank');   // заготовка «Куб»
   await page.waitForFunction('CUR.R.parts.length===6');
-  await metal(page); await calc(page);
+  await bendSec(page); await calc(page);
   for (const n of [6, 7, 8]) {
     await expect(row(page, n)).toContainText('для этой фигуры не получается');
     await expect(page.locator(`#sBend option[value="${n}"]`)).toHaveJSProperty('disabled', true);
@@ -97,6 +97,7 @@ test('предел, до которого фигура не дотягивает
   await row(page, 8).click({force: true});
   await expect(page.locator('#sBend')).toHaveValue('6');
   // другая фигура или лист — таблица убрана, пункты снова доступны
+  await page.click('.grp[data-g="metal"] .gt');   // #237: толщина — в «Металле», он закрыт
   await page.selectOption('#sT', '3');
   await expect(page.locator('#bendBox tr')).toHaveCount(0);
   await expect(page.locator('#sBend option[value="8"]')).toHaveJSProperty('disabled', false);
@@ -107,7 +108,7 @@ test('телефон 390: таблица и предупреждение без 
   test.slow();
   await page.setViewportSize({width: 390, height: 844});
   await open(page, '/horse-r4t9p/', 'horse');
-  await page.click('#drawerBtn'); await metal(page); await calc(page);
+  await page.click('#drawerBtn'); await bendSec(page); await calc(page);
   await page.locator('#bendBox tr[data-n="8"]').click();
   await expect(page.locator('#bendWarnOk')).toBeInViewport();
   expect(await page.evaluate('document.documentElement.scrollWidth')).toBeLessThanOrEqual(390);
@@ -118,7 +119,7 @@ test('телефон: «?» у «Гибки» открывается нажат�
   const ctx = await browser.newContext({viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true});
   const page = await ctx.newPage();
   await open(page, '/horse-r4t9p/', 'horse');
-  await page.tap('#drawerBtn'); await page.tap('.grp[data-g="metal"] .gt');   // только касания: мышь на телефоне не бывает
+  await page.tap('#drawerBtn'); await page.tap('.grp[data-g="bend"] .gt');   // только касания: мышь на телефоне не бывает
   const tip = page.locator('label:has(#sBend) .tip');
   await tip.evaluate(e => e.scrollIntoView({block: 'center'}));
   await page.waitForTimeout(800);
@@ -142,7 +143,7 @@ async function pickLimit(page, n) { await page.selectOption('#sBend', String(n))
 for (const [name, url, fig] of PAGES) {
   test(`${name}: «Гнуть вместе» — глаз коня одной заготовкой даже при «до 4», с пометкой; группа переживает перезагрузку и убирается`, async ({page}) => {
     test.slow();
-    const errs = await open(page, url, fig); await metal(page); await pickLimit(page, 4);
+    const errs = await open(page, url, fig); await bendSec(page); await pickLimit(page, 4);
     await expect(page.locator('#bTogether')).toBeDisabled();
     await pick(page, EYE);
     await expect(page.locator('#bTogether')).toBeEnabled();
@@ -155,7 +156,7 @@ for (const [name, url, fig] of PAGES) {
     await expect.poll(() => grpParts(page)).toEqual([EYE]);
     expect(await page.evaluate('ST.xset.size')).toBe(0);
     await page.reload(); await page.waitForFunction(`typeof CUR!=="undefined"&&CUR&&$("loading").hidden`, null, {timeout: 120000});
-    await metal(page); await pickLimit(page, 4);
+    await bendSec(page); await pickLimit(page, 4);
     await expect(page.locator('#bendGrpList li')).toHaveCount(1);
     await expect.poll(() => grpParts(page)).toEqual([EYE]);
     await page.locator('#bendGrpList li button').click();
@@ -165,7 +166,7 @@ for (const [name, url, fig] of PAGES) {
   });
 
   test(`${name}: «Гнуть вместе» отказывает простыми словами; при «без гибки» неактивно`, async ({page}) => {
-    const errs = await open(page, url, fig); await metal(page);
+    const errs = await open(page, url, fig); await bendSec(page);
     await pick(page, [34, 65]);
     await page.click('#bTogether');
     await expect(page.locator('#bendGrpMsg')).toContainText('нет общей стороны');
@@ -218,7 +219,7 @@ for (const [name, url, fig] of PAGES) {
 
 test('мастерская: ручная группа глаза при «до 4» (5 сгибов) — тоже лист «Гибка на столе», шаги 1–5', async ({page}) => {
   test.slow();
-  const errs = await open(page, '/workshop-m3k8w/#f=horsep37', 'horsep37'); await metal(page); await pickLimit(page, 4);
+  const errs = await open(page, '/workshop-m3k8w/#f=horsep37', 'horsep37'); await bendSec(page); await pickLimit(page, 4);
   await pick(page, EYE); await page.click('#bTogether');
   await expect(page.locator('#bendGrpList li')).toHaveCount(1);
   const r = await tableSheets(page, '34,36,49,50,51,65');

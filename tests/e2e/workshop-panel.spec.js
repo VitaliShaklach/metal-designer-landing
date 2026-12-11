@@ -53,3 +53,24 @@ test('отметки у закрытых секций: «Изломы · вкл�
   await page.click('#nearGrp > summary');
   await expect(page.locator('#fnb-near')).toBeHidden();
 });
+
+// #237: раздел «Гибка» сразу после «Металла»; «Граней» и «Пропорций как в модели» нет; в «Размере фигуры» — «Многоугольников: N»
+test('панель: раздел «Гибка» после «Металла», «Граней» и «Пропорций как в модели» нет', async ({page}) => {
+  const errs = [];
+  page.on('pageerror', e => errs.push(e.message));
+  await page.goto('/workshop-m3k8w/#f=horsep37');
+  await page.waitForFunction('typeof CUR!=="undefined"&&CUR&&ST.fig==="horsep37"&&$("loading").hidden', null, {timeout: 120000});
+  const g = await page.$$eval('.grp[data-g]', a => a.map(e => e.dataset.g));
+  expect(g.indexOf('bend')).toBe(g.indexOf('metal') + 1);
+  expect(g).not.toContain('faces');
+  await expect(page.locator('#bReset,#fRng,#dRng,#minW,#cSmall')).toHaveCount(0);
+  await expect(page.locator('.grp[data-g="metal"] #sBend')).toHaveCount(0);
+  await expect(page.locator('.grp[data-g="bend"] #sBend')).toHaveCount(1);
+  await expect(page.locator('.grp[data-g="bend"] #bendCmp')).toHaveCount(1);
+  await expect(page.locator('.grp[data-g="bend"] #bendGrp')).toHaveCount(1);
+  expect(await page.evaluate(() => document.querySelector('.grp[data-g="bend"]').classList.contains('shut'))).toBe(true);
+  await expect(page.locator('#cProp')).toHaveCount(1);
+  await expect(page.locator('#polyN')).toHaveText(/^Многоугольников: \d+$/);
+  await expect(page.locator('.grp[data-g="size"] #polyN')).toHaveCount(1);
+  expect(errs).toEqual([]);
+});

@@ -258,3 +258,19 @@ test('конь: «Вид» со швами — все швы одним объе
   expect(gone).toEqual({culled: false, disposed: true});
   expect(errs).toEqual([]);
 });
+
+// #237: раздел «Гибка» сразу после «Металла»; «Граней» и «Пропорций как в модели» нет; в «Размере фигуры» — «Многоугольников: N»
+test('конь: раздел «Гибка» после «Металла», «Граней» и «Пропорций как в модели» нет', async ({page}) => {
+  const errs = [];
+  page.on('pageerror', e => errs.push(e.message));
+  await page.goto(HORSE); await horseReady(page);
+  const g = await page.$$eval('.grp[data-g]', a => a.map(e => e.dataset.g));
+  expect(g.indexOf('bend')).toBe(g.indexOf('metal') + 1);
+  expect(g).not.toContain('faces');
+  await expect(page.locator('#bReset,#fRng,#dRng,#minW,#cSmall')).toHaveCount(0);
+  await expect(page.locator('.grp[data-g="metal"] #sBend')).toHaveCount(0);
+  await expect(page.locator('.grp[data-g="bend"] #sBend')).toHaveCount(1);
+  await expect(page.locator('#cProp')).toHaveCount(1);
+  await expect(page.locator('.grp[data-g="size"] #polyN')).toHaveText(/^Многоугольников: \d+$/);
+  expect(errs).toEqual([]);
+});

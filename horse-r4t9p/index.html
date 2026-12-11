@@ -6,9 +6,9 @@
 <title>Конь — фигура из листа · Редактор</title>
 <meta name="description" content="Голова коня на стену из листа металла, высота 1000 мм. Растягивайте фигуру — детали, масса, длина реза и швов пересчитываются.">
 <link rel="icon" href="../editor/mangal/img/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../fonts/fonts.css?v=2026-12-11d">
-<link rel="stylesheet" href="../editor/editor.css?v=2026-12-11d">
-<link rel="stylesheet" href="css/style.css?v=2026-12-11d">
+<link rel="stylesheet" href="../fonts/fonts.css?v=2026-12-12a">
+<link rel="stylesheet" href="../editor/editor.css?v=2026-12-12a">
+<link rel="stylesheet" href="css/style.css?v=2026-12-12a">
 <!-- #226 страница коня: движок и вёрстка — копия мастерской (workshop-m3k8w); инструменты мастерской (разметка, сверка, кальки, оригинал, выбор модели) спрятаны -->
 <style>#modelLbl,#figLbl,#origBox,#mkBox,#traceRow,#calkaRow,#modelRow,#diffRow,#diffNo,#edTrace,#edMore,#nearSave{display:none!important}</style>
 </head>
@@ -59,7 +59,7 @@
           <div class="xyz3"><label>Высота<input class="inp" id="dH" type="number" min="50" step="10"></label><label>Ширина<input class="inp" id="dW" type="number" min="50" step="10"></label><label>Глубина<input class="inp" id="dD" type="number" min="50" step="10"></label></div>
           <label class="chk"><input type="checkbox" id="cProp" checked><span>Пропорционально<small>Меняете одно — остальные тянутся следом. Снимите галочку, чтобы растянуть только по одной оси</small></span></label>
           <label class="chk"><input type="checkbox" id="cGab"><span>Габариты на модели<small>Ширина, глубина и высота стрелками, как на чертеже</small></span></label>
-          <button id="bReset" type="button" class="wide">Пропорции как в модели</button>
+          <p class="note" id="polyN">Многоугольников: N</p>
         </div>
 
         <div class="grp shut" data-g="edit"><button type="button" class="gt">Редактор</button>
@@ -107,14 +107,6 @@
           </div>
         </div>
 
-        <div class="grp shut" data-g="faces"><button type="button" class="gt">Грани</button>
-          <label class="rng"><span>Граней (треугольников): <b id="fVal"></b></span><input type="range" id="fRng" min="40" max="800" step="10"></label>
-          <p class="note" id="fNote"></p>
-          <label class="rng"><span>Слить почти плоские грани: <b id="dVal"></b></span><input type="range" id="dRng" min="0" max="25" step="1" value="0"></label>
-          <div class="row2"><label>Мин. ширина детали, мм<input class="inp" id="minW" type="number" min="0" step="5"></label><label class="chk lone"><input type="checkbox" id="cSmall" checked><span>Подсветить узкие</span></label></div>
-          <p class="note">Узкие треугольники программа сама стягивает или перекладывает диагональ. Что осталось уже — подсвечено красным</p>
-        </div>
-
         <div class="grp shut" data-g="metal"><button type="button" class="gt">Металл</button>
           <div class="row2"><label>Толщина<select id="sT"><option value="1">1 мм</option><option value="1.2">1,2 мм</option><option value="1.5">1,5 мм</option><option value="2" selected>2 мм</option><option value="3">3 мм</option></select></label>
             <label>Материал<select id="sMat"><option value="steel">Сталь</option><option value="inox">Нержавейка</option><option value="corten">Кортен</option><option value="alu">Алюминий</option></select></label></div>
@@ -125,6 +117,10 @@
           <label class="chk"><input type="checkbox" id="cUseT" checked><span>Учитывать толщину листа</span></label>
           <label class="chk"><input type="checkbox" id="cEngrave" checked><span>Гравировка деталей</span></label>
           <label class="chk"><input type="checkbox" id="cTpl"><span>Уголки-шаблоны для сварки</span></label>
+          <div class="row2" id="ownSheet" hidden><label>Лист, ширина<input class="inp" id="sW" type="number" value="1250" min="100"></label><label>длина<input class="inp" id="sL" type="number" value="2500" min="100"></label></div>
+        </div>
+
+        <div class="grp shut" data-g="bend"><button type="button" class="gt">Гибка</button>
           <div class="row2"><label>Гибка<select id="sBend"><option value="0">Без гибки</option><option value="3">До 3 сгибов</option><option value="4">До 4 сгибов</option><option value="5">До 5 сгибов</option><option value="6" selected>До 6 сгибов</option><option value="7">До 7 сгибов</option><option value="8">До 8 сгибов</option></select></label></div>
           <div id="bendCmp">
             <div class="dimbar nestbar"><button id="bendRun" class="calcbtn" type="button">Рассчитать</button><span class="note">сравнить все варианты гибки</span></div>
@@ -137,7 +133,6 @@
             <p class="note" id="bendGrpMsg" role="status"></p>
             <ul id="bendGrpList"></ul>
           </div>
-          <div class="row2" id="ownSheet" hidden><label>Лист, ширина<input class="inp" id="sW" type="number" value="1250" min="100"></label><label>длина<input class="inp" id="sL" type="number" value="2500" min="100"></label></div>
         </div>
 
         <div class="grp shut" data-g="perf"><button type="button" class="gt">Перфорация сгибов</button>
@@ -217,44 +212,44 @@
 
 <div class="zoom" id="zoom" hidden><div class="zoombar"><span id="zoomTtl"></span><button type="button" id="zoomOut" aria-label="Мельче">−</button><span id="zoomK">100%</span><button type="button" id="zoomIn" aria-label="Крупнее">+</button><button type="button" id="zoomFit">Весь лист</button><button type="button" id="zoomX" aria-label="Закрыть">✕</button></div><div class="zoombox" id="zoomBox"></div></div>
 <div class="bendwarn" id="bendWarn" hidden role="dialog" aria-modal="true" aria-labelledby="bendWarnT"><div class="bendwarn-box"><b id="bendWarnT">Больше 3 сгибов</b><p>Гнуть будет сложнее, согнутое может упереться в стол.</p><img src="img/g4-upor.png" alt="Так не надо: согнутое упирается в стол" width="900" height="720" loading="lazy"><button type="button" id="bendWarnOk">Понятно</button></div></div>
-<script src="../vendor/three/three.min.js?v=2026-12-11d"></script>
-<script src="../vendor/three/OrbitControls.js?v=2026-12-11d"></script>
-<script src="../vendor/three/CSS2DRenderer.js?v=2026-12-11d"></script>
-<script src="../editor/common/calc.js?v=2026-12-11d"></script>
-<script src="js/mesh.js?v=2026-12-11d"></script>
-<script src="js/models-poly.js?v=2026-12-11d"></script>
-<script src="js/figures.js?v=2026-12-11d"></script>
-<script src="js/layers.js?v=2026-12-11d"></script>
-<script src="js/edit.js?v=2026-12-11d"></script>
-<script src="js/versions.js?v=2026-12-11d"></script>
-<script src="js/markup-store.js?v=2026-12-11d"></script>
-<script src="js/trace.js?v=2026-12-11d"></script>
-<script src="js/tlines.js?v=2026-12-11d"></script>
-<script src="js/markup.js?v=2026-12-11d"></script>
-<script src="js/apply.js?v=2026-12-11d"></script>
-<script src="js/ribbon.js?v=2026-12-11d"></script>
-<script src="js/view3d.js?v=2026-12-11d"></script>
-<script src="js/xset.js?v=2026-12-11d"></script>
-<script src="js/dims3d.js?v=2026-12-11d"></script>
-<script src="js/finish.js?v=2026-12-11d"></script>
-<script src="js/orig.js?v=2026-12-11d"></script>
-<script src="js/ow-core.js?v=2026-12-11d"></script>
-<script src="js/ow-miss.js?v=2026-12-11d"></script>
-<script src="js/ow-thr.js?v=2026-12-11d"></script>
-<script src="js/ow-near.js?v=2026-12-11d"></script>
-<script src="js/ow-crease.js?v=2026-12-11d"></script>
-<script src="js/owork.js?v=2026-12-11d"></script>
-<script src="js/prod.js?v=2026-12-11d"></script>
-<script src="js/bend.js?v=2026-12-11d"></script>
-<script src="js/bendseq.js?v=2026-12-11d"></script>
-<script src="js/bend3d.js?v=2026-12-11d"></script>
-<script src="js/slots.js?v=2026-12-11d"></script>
-<script src="js/sheets.js?v=2026-12-11d"></script>
-<script src="js/ui.js?v=2026-12-11d"></script>
-<script src="js/bendpick.js?v=2026-12-11d"></script>
-<script src="js/angles-core.js?v=2026-12-11d"></script>
-<script src="js/angles.js?v=2026-12-11d"></script>
-<script src="js/tips.js?v=2026-12-11d"></script>
+<script src="../vendor/three/three.min.js?v=2026-12-12a"></script>
+<script src="../vendor/three/OrbitControls.js?v=2026-12-12a"></script>
+<script src="../vendor/three/CSS2DRenderer.js?v=2026-12-12a"></script>
+<script src="../editor/common/calc.js?v=2026-12-12a"></script>
+<script src="js/mesh.js?v=2026-12-12a"></script>
+<script src="js/models-poly.js?v=2026-12-12a"></script>
+<script src="js/figures.js?v=2026-12-12a"></script>
+<script src="js/layers.js?v=2026-12-12a"></script>
+<script src="js/edit.js?v=2026-12-12a"></script>
+<script src="js/versions.js?v=2026-12-12a"></script>
+<script src="js/markup-store.js?v=2026-12-12a"></script>
+<script src="js/trace.js?v=2026-12-12a"></script>
+<script src="js/tlines.js?v=2026-12-12a"></script>
+<script src="js/markup.js?v=2026-12-12a"></script>
+<script src="js/apply.js?v=2026-12-12a"></script>
+<script src="js/ribbon.js?v=2026-12-12a"></script>
+<script src="js/view3d.js?v=2026-12-12a"></script>
+<script src="js/xset.js?v=2026-12-12a"></script>
+<script src="js/dims3d.js?v=2026-12-12a"></script>
+<script src="js/finish.js?v=2026-12-12a"></script>
+<script src="js/orig.js?v=2026-12-12a"></script>
+<script src="js/ow-core.js?v=2026-12-12a"></script>
+<script src="js/ow-miss.js?v=2026-12-12a"></script>
+<script src="js/ow-thr.js?v=2026-12-12a"></script>
+<script src="js/ow-near.js?v=2026-12-12a"></script>
+<script src="js/ow-crease.js?v=2026-12-12a"></script>
+<script src="js/owork.js?v=2026-12-12a"></script>
+<script src="js/prod.js?v=2026-12-12a"></script>
+<script src="js/bend.js?v=2026-12-12a"></script>
+<script src="js/bendseq.js?v=2026-12-12a"></script>
+<script src="js/bend3d.js?v=2026-12-12a"></script>
+<script src="js/slots.js?v=2026-12-12a"></script>
+<script src="js/sheets.js?v=2026-12-12a"></script>
+<script src="js/ui.js?v=2026-12-12a"></script>
+<script src="js/bendpick.js?v=2026-12-12a"></script>
+<script src="js/angles-core.js?v=2026-12-12a"></script>
+<script src="js/angles.js?v=2026-12-12a"></script>
+<script src="js/tips.js?v=2026-12-12a"></script>
 <div id="printBox"></div>
 </body>
 </html>
