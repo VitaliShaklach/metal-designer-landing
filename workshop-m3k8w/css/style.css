@@ -585,15 +585,28 @@ body.owview #xrayGrp,body.origview #xrayGrp{display:none!important}
 .bendtbl tbody tr[aria-selected="true"]{background:color-mix(in srgb,var(--accent) 16%,transparent);font-weight:600}
 .bendtbl tbody tr.off{cursor:default;color:var(--muted)}
 .bendtbl tbody tr.off td[colspan]{text-align:left;font-size:12px}
-#bendGrp{display:flex;flex-direction:column;gap:4px;margin-top:6px}   /* #236 «Гнуть вместе»: кнопка, подсказка, ответ и список групп */
-#bendGrpMsg:empty,#bendGrpList:empty{display:none}
-#bendGrpMsg.bad{color:var(--accent)}
+#bendGrp{display:flex;flex-direction:column;gap:4px;margin-top:6px}   /* #239 ручные узлы: кнопка, подсказка, предупреждение, ответ и список узлов */
+#nodeMsg:empty,#bendGrpHint:empty,#bendGrpList:empty{display:none}
+#nodeMsg.bad,#nodeWarn{color:var(--accent)}
 #bendGrpList{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
 #bendGrpList li{display:flex;gap:6px;align-items:flex-start;justify-content:space-between;font-size:13px;border:1px solid var(--line);background:var(--panel);padding:4px 6px}
 #bendGrpList li span{min-width:0;overflow-wrap:anywhere}
 #bendGrpList .gwarn,#bendGrpList small{display:block;font-size:12px;font-weight:500;color:var(--accent)}
 #bendGrpList small{color:var(--muted)}
 #bendGrpList button{flex:none}
+#bendGrpList .nsw{flex:none;width:12px;height:12px;margin-top:3px;border:1px solid var(--line)}   /* цвет узла на фигуре */
+#bendGrpList li:hover{border-color:var(--accent)}
+/* #239 режим выбора узла: подсказка, счётчик, «Готово» и «Отмена» — поверх 3D сверху; на телефоне закреплены внизу экрана. Всплывашка отказа — не модальная, гаснет сама */
+.nodebar{position:absolute;left:12px;top:54px;z-index:4;display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;max-width:calc(100% - 24px);background:var(--panel);color:var(--ink);border:1px solid var(--accent);box-shadow:0 2px 10px rgba(0,0,0,.18);padding:6px 8px;font-size:13px}
+.nodebar[hidden],.nodetoast[hidden]{display:none}
+.nodebar .nodetip{font-weight:600}
+.nodebar .nodewhy{display:none;flex-basis:100%;font-size:12px;color:var(--accent)}   /* причина и предупреждение — в полосе только на телефоне; на десктопе они под кнопками в панели */
+#nodeCnt{font-family:var(--f-mono);color:var(--muted)}
+.nodebar button{font:inherit;padding:6px 12px;min-height:34px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+.nodebar button.calcbtn{background:var(--accent);border-color:var(--accent);color:#fff}
+.nodebar button:disabled{opacity:.45;cursor:default}
+.nodetoast{position:absolute;left:50%;bottom:44px;transform:translateX(-50%);z-index:5;max-width:min(440px,calc(100% - 24px));background:#b3261e;color:#fff;padding:8px 12px;font-size:13px;box-shadow:0 4px 14px rgba(0,0,0,.25);pointer-events:none}
+@media (max-width:900px){.nodebar{position:fixed;left:0;right:0;top:auto;bottom:0;max-width:none;z-index:50;padding:8px 12px;border-width:2px 0 0}.nodebar .nodetip{flex-basis:100%}.nodebar button{min-height:44px;flex:1}.nodebar .nodewhy:not(:empty):not([hidden]){display:block}body.nodeon .drawerbtn{display:none}.nodetoast{position:fixed;bottom:120px;z-index:51}}
 .bendtbl .advice{display:block;font-size:11px;font-weight:600;color:var(--accent)}
 #tipBox.withimg{max-width:min(440px,calc(100vw - 16px))}
 #tipBox img{display:block;width:100%;height:auto;margin-top:6px}

@@ -59,7 +59,7 @@ test('предел, которого не набирает ни одна заг�
   assert.strictEqual(run('C4.ok'),false);
 });
 
-test('движок коня и мастерской — копии: bend.js и bendpick.js одинаковы',()=>{
+test('движок коня и мастерской — копии: bend.js, bendpick.js и bendnode.js (#239) одинаковы',()=>{
   const f=(d,n)=>fs.readFileSync(path.join(ROOT,d,'js',n),'utf8').split('\r').join('');
-  for(const n of ['bend.js','bendpick.js'])assert.ok(f('horse-r4t9p',n)===f('workshop-m3k8w',n),n);
+  for(const n of ['bend.js','bendpick.js','bendnode.js'])assert.ok(f('horse-r4t9p',n)===f('workshop-m3k8w',n),n);
 });

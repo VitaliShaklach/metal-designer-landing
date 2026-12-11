@@ -67,7 +67,8 @@ function angLook(a,b){const G=angGeom(CUR.R,CUR.M3,a,b);if(!G)return;const s=V3.
 // клик по детали в режиме углов
 function angTapUI(pi){if(pi<0)return;const r=angTap(CUR.R,ANG.pick,pi);ANG.pick=r.pick;ANG.note=r.note;ST.sel=ANG.pick.length?ANG.pick[ANG.pick.length-1]:-1;ST.selB=-1;renderAll();}
 // включить / выключить: на узком экране (до 900 px) карточка сразу свёрнута, шире — раскрыта; свёрнутость держится до выключения
-function angSet(on){ANG.on=on;ANG.note='';ANG.pick=on&&ST.sel>=0?[ST.sel]:[];ANG.fold=on&&innerWidth<=900;const b=$('bAng');if(b)b.setAttribute('aria-pressed',on);$('stage').classList.toggle('angmode',on);renderAll();if(!on&&typeof edUI==='function')edUI();}
+function angSet(on){if(on&&ST.node&&typeof nodeCancel==='function')nodeCancel();   // #239 «Углы» и выбор узла вместе не живут
+  ANG.on=on;ANG.note='';ANG.pick=on&&ST.sel>=0?[ST.sel]:[];ANG.fold=on&&innerWidth<=900;const b=$('bAng');if(b)b.setAttribute('aria-pressed',on);$('stage').classList.toggle('angmode',on);renderAll();if(!on&&typeof edUI==='function')edUI();}
 // после каждой перерисовки: цепочка — для текущей фигуры (сменилась фигура или число деталей — сброс), 3D и карточка
 function angAfter(){if(!CUR)return;const k=ST.fig+':'+CUR.R.parts.length;if(ANG.key!==k){if(ANG.key)ANG.pick=[];ANG.key=k;}ANG.pick=ANG.pick.filter(i=>i<CUR.R.parts.length);
   angDraw3D();angCard();if(ANG.on&&!ST.edit)$('hint').textContent='Углы: тапайте детали по очереди · повторный тап — убрать · вращать — тянуть пальцем';}
