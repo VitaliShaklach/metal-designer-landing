@@ -4,7 +4,7 @@
    Гнутые стыки не замыкаются в кольцо (лес) — так вокруг вершины с дефектом угла хотя бы один стык остаётся сварным.
    «Угол коробки» (две линии сгиба на детали сходятся в вершине) разрешён (#229): там на листе вырез под соседнюю деталь, а с прорезями в CUT — разгрузочное отверстие; запрет — o.corner=true.
    V — выпуклый снаружи: смотрим на гравировку (изнутри) — гнуть на себя; m — вогнутый, гнуть от себя. Номера деталей не меняются. */
-const BEND={ang:90,bends:6,face:20,min:20,max:450,slit:3,tries:40};   // #229: было 135° / 7 / 300 мм, без перебора;   // slit — несогнутый стык в развёртке сошёлся ближе — щель
+const BEND={ang:90,bends:4,face:20,min:20,max:450,slit:3,tries:40};   // #229: было 135° / 7 / 300 мм, без перебора; #238: 4 сгиба = «до 5 деталей в узле» (было 6);   // slit — несогнутый стык в развёртке сошёлся ближе — щель
 const bendKey=(a,b)=>a<b?a+'_'+b:b+'_'+a;
 // стыки деталей: пара деталей, линия (крайние точки A, B), длина, угол между гранями, вид V / m, грань у сгиба
 function bendJoints(R,V){const J=new Map();
@@ -117,9 +117,9 @@ function bendPlanBlanks(R,V,o,bo){const ban=new Set(o&&o.ban||[]),G=(o&&o.groups
 function bendGroupCheck(R,V,g,o,bo){return bendPlanBlanks(R,V,Object.assign({},o,{groups:[g],tries:0}),bo).groups[0];}
 
 /* #236 строка таблицы «Гибка»: предел n сгибов на заготовку (0 — без гибки). o — {sheet}, bo — для bendBlank.
-   → {n, pieces — кусков варить, big — крупных (от 5 сгибов), weld — длина швов, мм, ok — предел достижим: хоть одна заготовка набирает n сгибов} */
+   → {n, pieces — кусков варить, big — крупных (5 деталей, 4 сгиба), weld — длина швов, мм, ok — предел достижим: хоть одна заготовка набирает n сгибов} */
 function bendCompareRow(R,V,n,o,bo){const PB=n?bendPlanBlanks(R,V,Object.assign({},o,{bends:n}),bo):{P:{J:bendJoints(R,V)},BL:[]},bent=new Set(PB.BL.flatMap(b=>b.bends));
-  return {n,pieces:R.parts.length-PB.BL.reduce((s,b)=>s+b.parts.length-1,0),big:PB.BL.filter(b=>b.bends.length>=5).length,weld:PB.P.J.reduce((s,j)=>bent.has(j.id)?s:s+j.len,0),ok:!n||PB.BL.some(b=>b.bends.length>=n)};}
+  return {n,pieces:R.parts.length-PB.BL.reduce((s,b)=>s+b.parts.length-1,0),big:PB.BL.filter(b=>b.bends.length>=4).length,weld:PB.P.J.reduce((s,j)=>bent.has(j.id)?s:s+j.len,0),ok:!n||PB.BL.some(b=>b.bends.length>=n)};}
 // «советуем»: самый лёгкий в гибке (меньше сгибов) вариант, который по числу кусков хуже лучшего не больше чем на 10 %; гнуть нечего — 0
 function bendAdvice(rows){const L=rows.filter(r=>r.n&&r.ok).sort((a,b)=>a.n-b.n),best=Math.min(...L.map(r=>r.pieces)),a=L.find(r=>r.pieces*10<=best*11);return a?a.n:0;}
 

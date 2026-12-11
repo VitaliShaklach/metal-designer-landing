@@ -6,6 +6,7 @@ const FMT={},fmt=(x,d=0)=>(FMT[d]||(FMT[d]=new Intl.NumberFormat('ru-RU',{minimu
 // #226 страница коня: свои ключи в браузере (префикс horse-page:), с мастерской на том же сайте не путаются
 const store=(k,v)=>{k='horse-page:'+k;try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v);}catch(e){return null;}};
 function msg(t){$('msg').textContent=t||'';}
+let bendClampMsg='';const bendClampSay=()=>{if(bendClampMsg){msg(bendClampMsg);bendClampMsg='';}};   // #238: файл с пределом больше 5 деталей — сообщение после «Открыто…»
 
 // состояние фигуры
 const ST={frame:null,edit:false,sym:true,sv:-1,sp:-1,sp2:-1,seam:null,traceUrl:false,verBase:'',ver:0,orig:null,refId:'',tref:'',name:'',fig:'horse',base:null,faces:260,diss:0,dims:{W:0,H:600,D:0},prop:true,gab:false,look:'work',t:2,mat:'steel',sheet:'1250x2500',sw:1250,sl:2500,cut:'laser',minW:15,weld:'tig',gap:0.5,useT:true,ngap:5,ngapOwn:false,engrave:true,tpl:false,bend:true,bendN:BEND.bends,perf:true,slotW:2,slotL:40,slotBr:3,slotEb:3,slotEl:5,slotNotch:true,slotD:3,selB:-1,allParts:false,sel:-1,nums:false,small:true};
@@ -175,7 +176,7 @@ function sumTable(){const T=CUR.T,[sl,sw]=sheetWL(),warn=[];
   const rows=[['Деталей',T.n],['Площадь металла',fmt(T.area/1e6,2)+' м²'],[`Масса (${ST.t} мм, ${MATN[ST.mat]})`,'≈ '+fmt(T.mass,1)+' кг'],['Длина реза (с учётом толщины)',fmt(CUR.cutLen/1000,1)+' м'],
     ['Длина швов',fmt(weldLen()/1000,1)+' м'],['Сварка',`${WELDN[weldOf()]} · зазор шва ${mmT(ST.gap)} мм`],['Открытый край (спина, низ)',fmt(T.open/1000,1)+' м'],['Самая узкая деталь',Math.round(T.minW)+' мм'],[`Листов ${sw} × ${sl}`,CUR.N?`${CUR.N.sheets.length} (детали в полосе ${sw} × ${Math.round(CUR.N.sheets[0]?CUR.N.sheets[0].len:0)} мм)`:'раскладываю…']];
   // гибка: сколько кусков на резку, сгибов и на сколько меньше сварки
-  if(CUR.BL&&CUR.BL.length){const B=CUR.bendSt,ns=CUR.PC.length-CUR.BL.length;rows.splice(1,0,[`Гибка (до ${ST.bendN} сгибов)`,`${CUR.PC.length} ${plural(CUR.PC.length,'позиция','позиции','позиций')} на резку: заготовок со сгибами ${CUR.BL.length} + отдельных деталей ${ns}`],
+  if(CUR.BL&&CUR.BL.length){const B=CUR.bendSt,ns=CUR.PC.length-CUR.BL.length;rows.splice(1,0,[`Гибка (до ${ST.bendN+1} деталей в узле)`,`${CUR.PC.length} ${plural(CUR.PC.length,'позиция','позиции','позиций')} на резку: заготовок со сгибами ${CUR.BL.length} + отдельных деталей ${ns}`],
     ['Сгибов (стыки, которые гнём вместо сварки)',`V ${B.V} (на себя) · m ${B.m} (от себя) · ${fmt(B.len/1000,1)} м по рёбрам модели — эти стыки не варим`]);}
   if(CUR.TPL&&CUR.TPL.length){const tp=CUR.TPL,ta=tp.reduce((a,o)=>a+Math.abs(area2(o.pts)),0),tl=tp.reduce((a,o)=>a+perim(o.pts),0);
     rows.push(['Уголки-шаблоны для сварки (оснастка, по одному на угол)',`${tp.length} шт · ${tp[0].a}°…${tp[tp.length-1].a}° · ≈ ${fmt(ta*1e-9*ST.t*(DENS[ST.mat]||7850),2)} кг · рез ${fmt(tl/1000,1)} м`]);}
@@ -193,7 +194,7 @@ function loadFigure(id,after){FIG_WANT=id;if(FIGURES[id].view){loadOrig(id);retu
   later(()=>{const f=FIGURES[id];figShow(id);ST.fig=id;ST.verBase=id;ST.ver=0;ST.refId=f.ref||'';const htr=/trace=([a-z0-9_]+)/.exec(location.hash);ST.tref=htr?htr[1]:'';ST.frame=f.frame?{min:f.frame[0],max:f.frame[1]}:null;setBase(figureMesh(id,12),{name:f.name,faces:f.faces,H:f.H});const hn=/faces=(\d+)/.exec(location.hash),hd=/diss=(\d+)/.exec(location.hash);if(hn)ST.faces=+hn[1];if(hd)ST.diss=+hd[1];if(/edit/.test(location.hash)){ST.edit=true;$('cEdit').checked=true;}if(/trace/.test(location.hash)&&ST.refId)ST.traceUrl=true;if(ST.refId&&trOn())traceLoadFor(traceId());compute();renderAll('instant');store('shepherd-fig',id);figDog(id);msg('');const hv=/v=([a-z]+)/.exec(location.hash);if(hv)viewDir(hv[1],meshBox(CUR.M3.V),/og/.test(location.hash));if(after)after();},'Строю фигуру…');}
 // файл фигуры .json (и версия из браузера — тот же JSON) → сетка и настройки
 function figFromJSON(j,name){if(j.type!=='md-art')throw new Error('это не файл фигуры');ST.weld='mig';/* старые файлы без weld — полуавтомат, зазор из файла */const m=j.P?polyBase(j.V,j.P,j.S,Array.isArray(j.H)?j.H:[]):{V:j.V,F:j.F},o={name:j.name||name,dims:j.dims,faces:j.F.length,ref:j.ref,frame:j.frame};
-  ST.bendN=BEND.bends;/* старые файлы без bendN — 6 */['t','mat','sheet','sw','sl','cut','minW','weld','gap','useT','ngap','engrave','tpl','bend','bendN','perf','diss'].forEach(k=>{if(j[k]!==undefined)ST[k]=j[k];});
+  ST.bendN=BEND.bends;/* старые файлы без bendN — до 5 деталей */['t','mat','sheet','sw','sl','cut','minW','weld','gap','useT','ngap','engrave','tpl','bend','bendN','perf','diss'].forEach(k=>{if(j[k]!==undefined)ST[k]=j[k];});{const c=bendClampN(ST.bendN);ST.bendN=c.n;if(c.was!==null&&ST.bend)bendClampMsg=`В файле было до ${c.was+1} деталей — сейчас максимум 5`;}
   // прорези: старый файл (perfL, perfStep, perfEdge) — размеры по умолчанию
   Object.entries(SLOT_KEYS).forEach(([k,d])=>{if(k in ST)ST[k]=j[k]!==undefined?j[k]:SLOT_DEF[d];});ST.ngapOwn=ST.ngap!==nestGap(ST.cut);metalUI();return {m,o};}
 // показать открытое: калька берётся, только если файл фигуры-эталона уже загружен; ver — версия из браузера {base,n}, edit — вернуть режим правки
@@ -208,7 +209,7 @@ function openFile(files){lookWork();files=[...files];const ext=f=>f.name.split('
     if(ext(file)==='json'){const j=JSON.parse(new TextDecoder().decode(buf));if(j.ow){setTimeout(()=>owFromJSON(j));return;}({m,o}=figFromJSON(j,name));}   // ow — разметка оригинала для обводки (#176); после later — иначе он спрячет «Загружаю оригинал…»
     else throw new Error('нужен файл OBJ, STL, GLB или JSON');
     finishOpen(m,o);
-    msg(`Открыто: ${m.F.length} ${plural(m.F.length,'треугольник','треугольника','треугольников')}${isDense()?' — упрощаю до '+ST.faces:''}`);},'Читаю модель…'));}
+    msg(`Открыто: ${m.F.length} ${plural(m.F.length,'треугольник','треугольника','треугольников')}${isDense()?' — упрощаю до '+ST.faces:''}`);bendClampSay();},'Читаю модель…'));}
 function figJSON(){if(OW.on)return owJSON();   // оригинал для обводки (#176): только разметка, без сетки
   const j={type:'md-art',v:1,name:ST.name,dims:ST.dims,t:ST.t,mat:ST.mat,sheet:ST.sheet,sw:ST.sw,sl:ST.sl,cut:ST.cut,minW:ST.minW,weld:ST.weld,gap:ST.gap,useT:ST.useT,ngap:ST.ngap,engrave:ST.engrave,tpl:ST.tpl,bend:ST.bend,bendN:ST.bendN,perf:ST.perf,...Object.fromEntries(Object.keys(SLOT_KEYS).filter(k=>k in ST).map(k=>[k,ST[k]])),diss:0,
     V:CUR.M3.V.map(p=>p.map(x=>Math.round(x*100)/100)),F:CUR.M3.F};if(isPoly()){j.P=ST.base.P;j.S=ST.base.S||[];if(ST.base.H&&ST.base.H.length)j.H=ST.base.H;}   // H — отверстия (#154)
@@ -273,7 +274,7 @@ async function save(){if(ST.mkCur)mkFinish();const j=figJSON(),b=ST.verBase;MSTO
 function loadVersion(val){FIG_WANT=val;const [,base,n]=val.split(':'),back=()=>figShow(figNow()),j=verGet(MSTO,verKey(base,+n));
   if(!j){msg('Эту версию не прочитать: ни файла, ни версии в памяти нет');back();return;}
   if(j.ow){owVersion(j,base,+n);return;}   // версия оригинала для обводки (#176): фигура та же, разметка своя
-  const go=()=>later(()=>{const {m,o}=figFromJSON(j,FIGURES[base]?FIGURES[base].name:base);const edit=ST.edit;finishOpen(m,o,{base,n:+n},edit);msg(`Открыта версия «${verName(base,+n)}»`);},'Открываю версию…'),
+  const go=()=>later(()=>{const {m,o}=figFromJSON(j,FIGURES[base]?FIGURES[base].name:base);const edit=ST.edit;finishOpen(m,o,{base,n:+n},edit);msg(`Открыта версия «${verName(base,+n)}»`);bendClampSay();},'Открываю версию…'),
     rid=j.ref&&FIGURES[j.ref]?j.ref:base;
   if(!figureReady(rid,()=>{if(FIG_WANT===val)go();},()=>{if(FIG_WANT===val){loading(false);back();msg('Фигура не загрузилась — проверьте интернет и выберите версию ещё раз');}})){loading(true,'Загружаю фигуру…');return;}
   go();}

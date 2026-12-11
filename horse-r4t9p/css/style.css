@@ -599,11 +599,5 @@ body.owview #xrayGrp,body.origview #xrayGrp{display:none!important}
 #bendGrpList small{color:var(--muted)}
 #bendGrpList button{flex:none}
 .bendtbl .advice{display:block;font-size:11px;font-weight:600;color:var(--accent)}
-.bendwarn{position:fixed;inset:0;z-index:1200;display:grid;place-items:center;padding:12px;background:rgba(0,0,0,.55)}
-.bendwarn[hidden]{display:none}
-.bendwarn-box{display:flex;flex-direction:column;gap:10px;width:min(560px,100%);max-height:100%;overflow:auto;padding:16px;background:var(--panel);color:var(--ink);border:1.5px solid var(--ink);box-shadow:0 10px 30px rgba(0,0,0,.3)}
-.bendwarn-box p{margin:0}
-.bendwarn-box img{display:block;width:100%;height:auto}
-.bendwarn-box button{align-self:flex-end;min-height:44px;padding:8px 22px;font:600 15px var(--f-body);border:1px solid var(--accent);background:var(--accent);color:var(--panel);cursor:pointer}
 #tipBox.withimg{max-width:min(440px,calc(100vw - 16px))}
 #tipBox img{display:block;width:100%;height:auto;margin-top:6px}
