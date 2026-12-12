@@ -170,22 +170,9 @@ test('конь: «Вид» — золото с габаритами: три по
   expect(errs).toEqual([]);
 });
 
-test('конь: «Вид» — «Править фигуру», «Начать с заготовки», строка таблицы, «Номера деталей», «Прозрачность» и «Углы» возвращают «Рабочий»', async ({page}) => {
+test('конь: «Вид» — строка таблицы, «Номера деталей», «Прозрачность» и «Углы» возвращают «Рабочий»', async ({page}) => {
   const errs = await open(page), work = {val: 'work', st: 'work', fin: false, root: true, env: false};
-  await page.click('[data-g="edit"] .gt');
-  await page.locator('#look').selectOption('mirror');
-  await page.locator('#cEdit').check();
-  expect(await look(page)).toEqual(work);
-  await page.locator('#look').selectOption('mirror');
-  await page.click('#bBlank');
-  await expect.poll(() => page.evaluate(() => ST.name)).toBe('Заготовка — куб');
-  expect(await look(page)).toEqual(work);
-  // в «Править фигуру» нажатие по холсту — сначала «Рабочий» (невидимую точку угла не утащить)
-  await page.locator('#look').selectOption('white');
-  expect((await look(page)).fin).toBe(true);
-  const cv = await page.locator('#stage canvas').first().boundingBox();
-  await page.mouse.move(cv.x + 20, cv.y + cv.height - 20); await page.mouse.down(); await page.mouse.up();
-  expect(await look(page)).toEqual(work);
+  // #246: «Править фигуру» и «Начать с заготовки» на странице коня нет; нажатие по холсту при правке (возврат «Рабочего») осталось в коде, но недостижимо
   // выбор не запоминается: открыли заново — «Рабочий»
   await page.locator('#look').selectOption('gold');
   await page.reload(); await horseReady(page);
@@ -273,5 +260,27 @@ test('конь: раздел «Гибка» после «Металла», «Г�
   await expect(page.locator('.grp[data-g="bend"] #sBend')).toHaveCount(1);
   await expect(page.locator('#cProp')).toHaveCount(1);
   await expect(page.locator('.grp[data-g="size"] #polyN')).toHaveText(/^Многоугольников: \d+$/);
+  expect(errs).toEqual([]);
+});
+
+// #246: правка фигуры — только в мастерской; на странице коня раздел «Редактор» спрятан, разметка кода осталась (на ней держатся ui.js и owork.js)
+test('конь: раздела «Редактор» не видно, «Заготовки» нет, правка не включается ни ссылкой с edit, ни при открытии файла', async ({page}) => {
+  const errs = await open(page);
+  await expect(page.locator('[data-g="edit"]')).toBeHidden();
+  await page.setViewportSize({width: 390, height: 844});
+  await expect(page.locator('[data-g="edit"]')).toBeHidden();
+  await page.setViewportSize({width: 1440, height: 1400});
+  await expect(page.locator('#blank')).toHaveCount(0);
+  await expect(page.locator('#bBlank')).toHaveCount(0);
+  await expect(page.locator('text=Начать с заготовки')).toHaveCount(0);
+  expect(await page.evaluate(() => ST.edit)).toBe(false);
+  // ссылка с edit: фигура открывается, правка нет
+  await page.goto(HORSE + '#edit'); await page.reload(); await horseReady(page);
+  expect(await page.evaluate(() => ({edit: ST.edit, box: $('edBox').hidden, ed: document.querySelector('#stage').classList.contains('editing')}))).toEqual({edit: false, box: true, ed: false});
+  // открытие файла с просьбой включить правку (finishOpen, как «Открыть модель» у мастерской) её не включает
+  expect(await page.evaluate(() => { const b = blankBox(300, 400, 260); finishOpen(polyBase(b.V, b.P), {name: 'куб'}, null, true); return [ST.edit, $('edBox').hidden]; })).toEqual([false, true]);
+  // «Открыть модель» и «Сохранить» на месте
+  await expect(page.locator('#bOpen')).toBeVisible();
+  await expect(page.locator('#bSave')).toBeVisible();
   expect(errs).toEqual([]);
 });

@@ -342,7 +342,7 @@ function owJSON(){return {type:'md-art',v:1,ow:{src:OW.src,id:OW.id,name:OW.name
 function owFromJSON(j){const o=j.ow||{},f=FIGURES[o.id];if(o.src==='file'){owFileMk(o,mkLoad(JSON.stringify(j.mk||[])));return;}if(o.src!=='fig'||!f||!f.ow){msg('Сначала откройте модель «'+(o.name||'?')+'»');return;}const mk=mkLoad(JSON.stringify(j.mk||[])),n=mk.length;
   loadFigure(o.id,()=>{mkSync();const own=mkSave(ST.mk);if(ST.mk.length&&own!==mkSave(mk)){const r=MSTO.local(()=>verPut(MSTO,o.id,{...j,mk:JSON.parse(mkSave(mk))}));
       if(r&&!r.err){verOptions();owVerShow(j,o.id,r.n,true,`Разметка из файла открыта версией «${verName(o.id,r.n)}» — разметка «${f.name}» не тронута`);return;}}
-    mkSet(mk);ST.name=j.name||f.name;$('mName').value=ST.name;ST.edit=true;$('cEdit').checked=true;renderAll();msg(`Открыта разметка: ${n} ${plural(n,'штрих','штриха','штрихов')} на «${f.name}»`);});}
+    mkSet(mk);ST.name=j.name||f.name;$('mName').value=ST.name;ST.edit=true;$('cEdit').checked=true;renderAll();msg(ST.edit?`Открыта разметка: ${n} ${plural(n,'штрих','штриха','штрихов')} на «${f.name}»`:'Разметка правится только в мастерской: здесь модель открыта для просмотра');});}
 // версия из браузера: та же фигура, разметка версии — своя (mkKey('<id>.<n>')); пусто — из самой версии
 function owVersion(j,base,n){const edit=ST.edit;loadFigure(base,()=>owVerShow(j,base,n,edit));}
 // фигура уже открыта (owOpen) — сделать её версией n: ключ разметки по версии, пустой — из JSON версии
@@ -367,7 +367,7 @@ function owFile(file,pic,own){const ext=file.name.split('.').pop().toLowerCase()
     if(!img){go('');return;}const fr=new FileReader();fr.onload=()=>go(fr.result);fr.onerror=()=>{go('');msg('Модель открыта, но картинку текстуры не прочитать — калька «Текстура» недоступна');};fr.readAsDataURL(img);},'Читаю модель…'));}   // картинка — data:-ссылкой: ссылки blob на странице — только у скачивания (saveBlob в ui.js); не прочиталась — без текстуры
 // разметка из файла — на открытую модель: была другая — не пропадает, Ctrl+Z возвращает её (два шага отмены #180: «добавить» и «очистить»)
 function owMkPut(mk){mkSync();const n=mk.length;if(!n){renderAll();msg(`В файле разметки нет штрихов — разметка «${OW.name}» не тронута`);return;}const keep=ST.mk.length>0&&mkSave(ST.mk)!==mkSave(mk);if(keep){mkDo(mkClearAll);mkDo(mkPush,mk);}else mkSet(mk);
-  ST.edit=true;$('cEdit').checked=true;renderAll();msg(`Открыта разметка: ${n} ${plural(n,'штрих','штриха','штрихов')} на «${OW.name}»`+(keep?' — прежняя разметка: Ctrl+Z дважды':''));}
+  ST.edit=true;$('cEdit').checked=true;renderAll();msg(!ST.edit?'Разметка правится только в мастерской: здесь модель открыта для просмотра':`Открыта разметка: ${n} ${plural(n,'штрих','штриха','штрихов')} на «${OW.name}»`+(keep?' — прежняя разметка: Ctrl+Z дважды':''));}
 // .json разметки модели из файла: модель открыта — разметка на неё; нет — «Сначала откройте модель», разметка ждёт модель (OW_WAIT), а если в браузере для неё пусто — ложится и туда (переживёт перезагрузку)
 function owFileMk(o,mk){const id=o.id||o.name||'?',n=mk.length;if(!n){msg(`В файле разметки нет штрихов — открывать нечего (модель «${id}»)`);return;}if(OW.on&&OW.src==='file'&&OW.id===id){owMkPut(mk);return;}
   OW_WAIT={id,mk};const k=mkKey('file:'+id),busy=mkLoad(store(k)).length>0;if(!busy)store(k,mkSave(mk));

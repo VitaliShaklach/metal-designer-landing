@@ -106,9 +106,8 @@ for (const [name, url, fig] of PAGES) {
 test('предел, до которого фигура не дотягивает, неактивен: у куба нет заготовок на 5 деталей', async ({page}) => {
   test.slow();
   const errs = await open(page, '/workshop-m3k8w/#f=horsep37', 'horsep37');
-  await page.click('.grp[data-g="edit"] .gt');
-  await page.click('#cEdit');
-  await page.click('#bBlank');   // заготовка «Куб»
+  // #246: кнопки «Начать с заготовки» больше нет — куб ставим так же, как ставила она (blankBox остаётся в edit.js)
+  await page.evaluate(() => { const b = blankBox(300, 400, 260), m = polyBase(b.V, b.P); ST.fig = ''; $('figSel').value = ''; ST.verBase = ''; ST.ver = 0; setBase(m, {name: 'Заготовка — куб', dims: {W: 300, H: 400, D: 260}}); ST.edit = true; $('cEdit').checked = true; compute(); renderAll('instant'); });
   await page.waitForFunction('CUR.R.parts.length===6');
   await bendSec(page); await calc(page);
   await expect(row(page, 4)).toContainText('для этой фигуры не получается');
