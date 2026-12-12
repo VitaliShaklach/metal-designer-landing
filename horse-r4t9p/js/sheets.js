@@ -202,6 +202,7 @@ function slotOpt(){const d=SLOT_DEF,v=(k,x)=>ST[k]!=null&&ST[k]!==''?+ST[k]:x;re
 const perfKey=()=>{if(!perfOn())return '';const o=slotOpt();return [o.w,o.len,o.br,o.eb,o.el,o.notch,o.D].join('/');};
 /* прорези заготовки B в её координатах (B.pts, l.segs), кэш на B по perfKey: holes — средние прорези {pts,b} (слой PERF);
    outline — контур реза {pts,b} с вырезами на концах линий; extra — на сколько рез контура длиннее периметра заготовки;
+   вырез, после которого контур теряет больше самого выреза (концы трёх линий в одной точке — врезка во врезку оставляла обрезок, #243), не берём: как не врезавшийся.
    ends — сколько концов с крайней прорезью (edge), с разгрузочным отверстием (relief) и закрытых перемычкой, потому что вырез не врезался (shut, #140); miss — линии без прорезей («Г5 V144») */
 function blankSlots(B){const o=slotOpt(),k=JSON.stringify(o);if(B._slots&&B._slots.k===k)return B._slots.r;const holes=[],miss=new Set(),dB=polyDist(B.pts),say=l=>miss.add('Г'+B.no+' '+bendTxt(l));
   let outline=plainShape(B.pts),edge=0,relief=0,shut=0;
@@ -215,7 +216,7 @@ function blankSlots(B){const o=slotOpt(),k=JSON.stringify(o);if(B._slots&&B._slo
       // во внутреннем угле контура (> 190°) — ещё разгрузочное отверстие Ø D с центром в конце линии: с крайней прорезью — «замочная скважина», без неё — круг
       let out=outline,ne=0,nr=0,redo=false;const bad=[];
       end.forEach((E,k)=>{const el=k?lay.eb2:lay.ea,D=!E.shut&&o.D>0&&dB(E.p)<.05&&innerCorner(B.pts,E.p,o.w)?o.D:0;if(!el&&!D)return;
-        const r=cutInto(out,endShape(E.p,E.d,o.w,el,D),E.p);if(r){out=r;if(el)ne++;if(D)nr++;}else if(el){E.open=false;E.shut=true;redo=true;}else bad.push(1);});
+        const sh=endShape(E.p,E.d,o.w,el,D),r0=cutInto(out,sh,E.p),sq=x=>Math.abs(area2(shapeFlat(x))),r=r0&&sq(r0)>sq(out)-sq(sh)-1?r0:null;if(r){out=r;if(el)ne++;if(D)nr++;}else if(el){E.open=false;E.shut=true;redo=true;}else bad.push(1);});
       if(redo)continue;   // конец закрыт — раскладка заново, врезки этой линии — с начала
       outline=out;edge+=ne;relief+=nr;shut+=end.filter(E=>E.shut).length;if(bad.length)say(l);lay.mids.forEach(([t0,t1])=>holes.push(slotShape(a,u,t0,t1,o.w)));return;}}));
   const r={holes,outline,extra:shapeLen(outline)-perim(B.pts),ends:{edge,relief,shut},miss:[...miss]};B._slots={k,r};return r;}
