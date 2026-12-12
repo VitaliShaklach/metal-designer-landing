@@ -507,6 +507,7 @@ ok(run("HN.every(h=>h.pieces>0&&h.items===h.pieces&&h.too===0&&h.cut>=h.items&&h
     'разметка лентой (#181): на оригинале зелёные 3 px, зеркальные 2 px, красные концы 10 px; превью пера — лента 3 px поверх всего, как была линия');
   ok(V3S.includes('function TL_MAT(){return TL_M||(TL_M=tlMat(0xffffff));}')&&V3S.includes('const t2=new THREE.LineSegments(tg2,TL_MAT())')&&V3S.includes("if(o.plaster)seg(L,...PLASTER_LINE)")&&V3S.includes('new THREE.LineDashedMaterial({color:0x2a6fd0,dashSize:4,gapSize:3,transparent:true,opacity:.9})'),
     'разметка лентой (#181): калька (белые линии #147/#169), линии граней и сгибов — прежние LineSegments');}
+// Круги «Плиты N»: фигура, раскрой и DXF — только у последнего круга серии (решение Виталия 13.12: старые круги не нужны, их удалят); список и подписи — у всех
 // #194 Овчарка 7 — плиты N (S7P в js/figures.js): плиты сборщика по линиям обводки Виталия (tools/line-plates.js N → make-shepherd.js shepherd7pN) — ленивый файл; пункт выпадашки
 // за «Овчарка 7 — оригинал» ставит figures.js; замкнутая, симметричная (lpSym), плиты плоские, грани наружу, вырожденных нет; раскрой и DXF; кальки — набор Овчарки 6 (S6REFS).
 // Самопересечения и протыкания печатаются: их убирают линии Виталия на кривых кусках (отчёт круга); в проверку «у всех поли-фигур ни одна грань не протыкает» круги не входят
@@ -518,7 +519,7 @@ ok(run("HN.every(h=>h.pieces>0&&h.items===h.pieces&&h.too===0&&h.cut>=h.items&&h
     sel.options=L7;dc.$S=sel;vm.runInContext('Object.assign(MKPLATES,'+JSON.stringify(SP)+');markupRelabel($S);',dc);   /* #213: подпись «Из разметки M» — по markup/shepherd/plates.json, как на странице */
     ok(S7.length>=1&&L7.map(o=>o.value).join()===['a0','shepherd7_orig',...S7,'x'].join()&&S7.every((id,i)=>T0[2+i]==='Плиты '+id.slice(10)&&L7[2+i].textContent==='Плиты '+id.slice(10)+src(id))&&L7[2].textContent==='Плиты 1. Из разметки 14',
       'Овчарка 7 — плиты (#194, #213): круги '+S7.join(', ')+' — в выпадашке сразу за «Овчарка 7 — оригинал», подписи «Плиты N», по plates.json — «'+L7[2].textContent+'»');}
-  for(const id of S7){const NM=run(`FIGURES.${id}.name`),UI7=fs.readFileSync(P+'ui.js','utf8');
+  for(const id of S7.slice(-1)){const NM=run(`FIGURES.${id}.name`),UI7=fs.readFileSync(P+'ui.js','utf8');
     ok(run(`FIGURES.${id}.need`)==='plates-'+id&&fs.existsSync(P+'plates-'+id+'.js')&&!HT7.includes('plates-'+id+'.js')&&run(`LAZY[FIGURES.${id}.need].ok()&&figureReady('${id}')`)===true&&run(`FIGURES.${id}.plaster===true&&FIGURES.${id}.H===1000`)
       &&run(`!('ref' in FIGURES.${id})&&!('refs' in FIGURES.${id})`),NM+': файл фигуры есть, на странице не подключён — грузится по выбору; в гипсе; без калек (удалены в #211)');
     const m=run(`modelPoly('${id}')`),R=checkFigure({V:m.V,P:m.P,S:m.S},{sym:true}),B=run(`meshBox(modelPoly('${id}').V).size`),MUST=['open','planar','sym','flipped','degenerate'],hb=MUST.filter(k=>R[k].length);
@@ -533,7 +534,7 @@ ok(run("HN.every(h=>h.pieces>0&&h.items===h.pieces&&h.too===0&&h.cut>=h.items&&h
 // кончик задней стенки срезан плоскостью — сзади ровно одна плита в одной плоскости; calcAll (раскрой) проходит, DXF не пуст. Самопересечения и протыкания — печатаются (отчёт круга)
 {const HP=run('HP').map(n=>'horsep'+n),HTH=fs.readFileSync(__dirname+'/../index.html','utf8'),{checkFigure,broken}=require('./check.js')(run),{lpSym}=require('./lp-core.js');
   ok(HP.length>=1,'Конь — плиты (#203): круги '+HP.join(', '));
-  for(const id of HP){const NM=run(`FIGURES.${id}.name`);
+  for(const id of HP.slice(-1)){const NM=run(`FIGURES.${id}.name`);
     ok(NM==='Конь — плиты '+id.slice(6)&&run(`figModel('${id}')`)==='horse'&&run(`FIGURES.${id}.need`)==='plates-'+id&&fs.existsSync(P+'plates-'+id+'.js')&&!HTH.includes('plates-'+id+'.js')&&run(`LAZY[FIGURES.${id}.need].ok()&&figureReady('${id}')`)===true
       &&run(`FIGURES.${id}.plaster===true&&FIGURES.${id}.H===1000&&!FIGURES.${id}.ref`),NM+': модель «Конь», файл фигуры есть, на странице не подключён — грузится по выбору; в гипсе; без калек');
     const m=run(`modelPoly('${id}')`),R=checkFigure({V:m.V,P:m.P,S:m.S},{sym:true}),B=run(`meshBox(modelPoly('${id}').V).size`),MUST=['open','planar','sym','flipped','degenerate'];
