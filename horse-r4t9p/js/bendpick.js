@@ -1,38 +1,48 @@
-/* ---------- #236 выпадашка «Гибка»: без гибки / до 2…5 деталей в узле (#238), таблица сравнения по «Рассчитать», «советуем» ----------
+/* ---------- #236, #247 раздел «Гибка»: одна таблица — без гибки / до 2…5 деталей в узле (#238), строка — выбор, числа сами, «советуем» ----------
    Расчёт строки и совет — bend.js (bendCompareRow, bendAdvice). Копия этого файла — в horse-r4t9p/js и workshop-m3k8w/js. */
 const BEND_OPTS=[0,1,2,3,4];   // сгибы: деталей в узле на одну больше (#238), «до 5 деталей» = 4 сгиба
-const BCMP={rows:[],calc:null};
+const BEND_HEAVY=1300;   // деталей больше — таблица только по кнопке «Сравнить варианты»: один вариант дольше 2 с (замер 13.12, Овчарка плюс: 1201 деталь — до 1,5 с, 1375 — до 5,6 с, 2396 — до 5,5 с)
+// key — для какой фигуры и металла числа; rows — посчитанные строки по порядку BEND_OPTS; tm — ждёт следующий шаг; go — нажали «Сравнить варианты»; fail — расчёт упал, до смены ключа не повторяем
+const BCMP={key:null,rows:[],tm:0,go:false,fail:false};
 const bendLimitLabel=n=>n?'до '+(n+1)+' деталей в узле':'Без гибки';
 const bendClampN=n=>n>4?{n:4,was:n}:{n,was:null};   // предел из файла: больше 5 деталей не даём — до 5, was — что было (сгибов)
 const bendNow=()=>ST.bend?ST.bendN:0;
 // ключ таблицы: фигура, лист и поправки развёртки. Сам выбранный предел в него не входит — клик по строке таблицу не сбрасывает
 function bendCmpKey(){if(!CUR)return '';const G=JSON.stringify(bendGroupsNow());let h=0;CUR.M3.V.forEach(p=>{h=(Math.imul(h,31)+Math.round(p[0]*10)*7+Math.round(p[1]*10)*13+Math.round(p[2]*10)*17)|0;});
   return JSON.stringify([ST.name,h,CUR.M3.V.length,CUR.R.partOf.join(),sheetWL(),ST.t,ST.gap,ST.useT,G]);}
-function bendTable(rows){const adv=bendAdvice(rows),top=Math.max(0,...rows.filter(r=>r.ok).map(r=>r.n));
-  return `<table class="bendtbl"><thead><tr><th>Гибка</th><th>Кусков варить</th><th>из них крупных<small>5 деталей</small></th><th>Швов, м</th></tr></thead><tbody>${rows.map(r=>r.ok
-    ?`<tr data-n="${r.n}" tabindex="0"><td>${r.n?'по '+(r.n+1)+' '+plural(r.n+1,'деталь','детали','деталей'):'Без гибки'}${r.n&&r.n===adv?' <b class="advice">советуем</b>':''}</td><td>${r.pieces}</td><td>${r.big}</td><td>${fmt(r.weld/1000,1)}</td></tr>`
-    :`<tr data-n="${r.n}" class="off" aria-disabled="true"><td>по ${r.n+1} ${plural(r.n+1,'деталь','детали','деталей')}</td><td colspan="3">для этой фигуры не получается</td></tr>`).join('')}</tbody></table>
-  <p class="note">Нажмите строку — раскрой, карты и DXF пересчитаются под неё.</p>${adv?`<p class="note">«${bendLimitLabel(adv)}» — гнуть проще, брать первый раз.${top>adv?` «${bendLimitLabel(top)}» — крупные куски (пол спины сразу), но гнуть сложнее.`:''}</p>`:''}`;}
-// выпадашка и таблица — под нынешний выбор; пока таблица свежая, недостижимые пункты выключены, советуемый помечен
-function bendUI(){const fresh=!!BCMP.calc&&BCMP.calc.ready(),adv=fresh?bendAdvice(BCMP.rows):0,cur=bendNow();
-  [...$('sBend').options].forEach(o=>{const n=+o.value,r=fresh&&BCMP.rows.find(x=>x.n===n),no=!!r&&!r.ok;o.disabled=no;o.textContent=bendLimitLabel(n)+(no?' — для этой фигуры не получается':n&&n===adv?' — советуем':'');});
-  $('sBend').value=String(cur);
-  $('bendBox').querySelectorAll('tr[data-n]').forEach(tr=>tr.setAttribute('aria-selected',String(+tr.dataset.n===cur)));bendGrpUI();}
+// ячейки строки: r — посчитанная строка (нет её — «…», после ошибки «—»), adv — какой вариант советуем
+const bendCells=(n,r,adv,fail)=>'<td>'+bendLimitLabel(n)+(n&&n===adv?' <b class="advice">советуем</b>':'')+'</td>'+(!r?('<td>'+(fail?'—':'…')+'</td>').repeat(3):!r.ok?'<td colspan="3">для этой фигуры не получается</td>':'<td>'+r.pieces+'</td><td>'+r.big+'</td><td>'+fmt(r.weld/1000,1)+'</td>');
+$('bendBox').innerHTML='<table class="bendtbl" aria-labelledby="bendTtl"><thead><tr><th>Гибка</th><th>Кусков варить</th><th>из них крупных<small>5 деталей</small></th><th>Швов, м</th></tr></thead><tbody>'+BEND_OPTS.map(n=>'<tr data-n="'+n+'" tabindex="0"></tr>').join('')+'</tbody></table>';
+const bendDone=()=>BCMP.rows.length===BEND_OPTS.length;
+// большой фигуре нужна кнопка; без неё таблица не считается
+const bendAsk=()=>!!CUR&&CUR.R.parts.length>BEND_HEAVY&&!BCMP.go;
+// можно ли считать: раздел открыт и на экране, не идут правка фигуры и выбор узла
+const bendCan=()=>!!CUR&&CUR.R.parts.length>0&&!$('bendCmp').closest('.grp').classList.contains('shut')&&!ST.orig&&!OW.on&&!ST.edit&&!ST.node;
+function bendNoteHtml(adv){if(BCMP.fail)return '<p class="note gwarn">Не посчиталось. Строку всё равно можно выбрать.</p>';
+  if(!bendDone()&&ST.edit)return '<p class="note">Числа появятся, когда снимете «Править фигуру».</p>';
+  if(!bendDone()&&ST.node)return '<p class="note">Числа появятся, когда закончите выбор узла.</p>';
+  const top=Math.max(0,...BCMP.rows.filter(r=>r.ok).map(r=>r.n));
+  return '<p class="note">Нажмите строку — фигура и «Итого» пересчитаются под неё. Раскрой, чертежи и карты — своими кнопками «Рассчитать».</p>'+(adv?`<p class="note">«${bendLimitLabel(adv)}» — гнуть проще, брать первый раз.${top>adv?` «${bendLimitLabel(top)}» — крупные куски (пол спины сразу), но гнуть сложнее.`:''}</p>`:'');}
+// строки правим на месте: фокус клавиатуры остаётся на своей строке
+function bendTableUI(){const adv=bendDone()?bendAdvice(BCMP.rows):0,cur=bendNow(),put=(e,h)=>{if(e._h!==h){e._h=h;e.innerHTML=h;}};
+  $('bendBox').querySelectorAll('tr[data-n]').forEach(tr=>{const n=+tr.dataset.n,r=BCMP.rows.find(x=>x.n===n),off=!!r&&!r.ok;put(tr,bendCells(n,r,adv,BCMP.fail));
+    tr.className=off?'off':'';if(off){tr.setAttribute('aria-disabled','true');tr.removeAttribute('tabindex');}else{tr.removeAttribute('aria-disabled');tr.tabIndex=0;}tr.setAttribute('aria-selected',String(n===cur));});
+  put($('bendNote'),bendNoteHtml(adv));$('bendGoBar').hidden=!bendAsk()||bendDone()||BCMP.fail;$('bBendGo').disabled=!!(ST.edit||ST.node);}
+// ключ другой — числа прежней фигуры убрать сразу, начатый расчёт бросить. Выбранная строка остаётся
+function bendFresh(){const k=bendCmpKey();if(k===BCMP.key)return;clearTimeout(BCMP.tm);Object.assign(BCMP,{key:k,rows:[],tm:0,go:false,fail:false});bendTableUI();}
+// счёт сам, по варианту за шаг: между шагами страница отвечает. Раздел закрыли — стоит, открыли — дальше с того же места
+function bendGo(){bendFresh();if(BCMP.tm||BCMP.fail||bendDone()||bendAsk()||!bendCan())return;
+  BCMP.tm=setTimeout(()=>{BCMP.tm=0;const k=BCMP.key;bendFresh();if(k===BCMP.key&&bendCan()){const [W,H]=sheetWL();
+      try{BCMP.rows.push(bendCompareRow(CUR.R,CUR.M3.V,BEND_OPTS[BCMP.rows.length],{sheet:[H,W],groups:bendGroupsNow()},{t:ST.t,gap:ST.gap,useT:ST.useT}));}catch(e){BCMP.fail=true;console.error(e);}
+      bendTableUI();}
+    bendGo();},30);}
+function bendUI(){bendFresh();bendTableUI();bendGrpUI();}
 function bendChoose(n){if(n===bendNow())return;ST.bend=n>0;if(n)ST.bendN=n;ST.allParts=false;ST.selB=-1;perfUI();bendUI();recalc();}
-// таблица: по варианту за шаг, между шагами страница успевает показать счётчик
-BCMP.calc=makeCalc({btn:$('bendRun'),box:$('bendBox'),save:[],wait:$('bendWait'),key:bendCmpKey,run:(done,live)=>{
-  const R=CUR.R,V=CUR.M3.V,[W,H]=sheetWL(),bo={t:ST.t,gap:ST.gap,useT:ST.useT},rows=[];
-  const step=()=>{if(!live())return;$('bendCnt').textContent=`· ${rows.length+1} из ${BEND_OPTS.length}`;
-    setTimeout(()=>{if(!live())return;
-      try{rows.push(bendCompareRow(R,V,BEND_OPTS[rows.length],{sheet:[H,W],groups:bendGroupsNow()},bo));}catch(e){BCMP.calc.stale();bendUI();throw e;}
-      if(rows.length<BEND_OPTS.length){step();return;}
-      BCMP.rows=rows;if(done(bendTable(rows)))bendUI();},30);};
-  step();}});
-CALCS.push(BCMP.calc);   // правка фигуры или листа убирает таблицу — вместе с раскроем и чертежами (sheetsUI)
-$('sBend').addEventListener('change',e=>bendChoose(+e.target.value));
 const bendRowClick=e=>{const tr=e.target.closest('tr[data-n]');if(tr&&!tr.classList.contains('off'))bendChoose(+tr.dataset.n);};
 $('bendBox').addEventListener('click',bendRowClick);
 $('bendBox').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();bendRowClick(e);}});
+$('bBendGo').addEventListener('click',()=>{bendFresh();BCMP.go=true;bendTableUI();bendGo();});
+$('bendCmp').closest('.grp').querySelector('.gt').addEventListener('click',bendGo);   // после обработчика ui.js, который открывает и закрывает раздел
 /* ---------- #239 ручные узлы (js/bendnode.js): «Выбрать детали для гибки самому» — режим выбора, клик по 3D идёт в nodeTap (не в набор «Прозрачности» ST.xset) ----------
    Узлы помнятся в браузере для фигуры: ключ — имя и разбиение на детали (другое разбиение — другие номера, свои узлы); старые группы #236 (массив массивов) читаются как узлы.
    Ручной узел главнее предела сгибов: больше — делаем и помечаем. В расчёт идут через prodCalc (ui.js) и таблицу сравнения.

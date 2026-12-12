@@ -256,8 +256,8 @@ test('конь: раздел «Гибка» после «Металла», «Г�
   expect(g.indexOf('bend')).toBe(g.indexOf('metal') + 1);
   expect(g).not.toContain('faces');
   await expect(page.locator('#bReset,#fRng,#dRng,#minW,#cSmall')).toHaveCount(0);
-  await expect(page.locator('.grp[data-g="metal"] #sBend')).toHaveCount(0);
-  await expect(page.locator('.grp[data-g="bend"] #sBend')).toHaveCount(1);
+  await expect(page.locator('.grp[data-g="metal"] #bendBox')).toHaveCount(0);
+  await expect(page.locator('.grp[data-g="bend"] #bendBox')).toHaveCount(1);
   await expect(page.locator('#cProp')).toHaveCount(1);
   await expect(page.locator('.grp[data-g="size"] #polyN')).toHaveText(/^Многоугольников: \d+$/);
   expect(errs).toEqual([]);

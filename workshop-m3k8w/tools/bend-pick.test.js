@@ -1,4 +1,4 @@
-// #236 выпадашка «Гибка»: строка сравнения вариантов и «советуем». node --test workshop-m3k8w/tools/bend-pick.test.js
+// #236, #247 таблица «Гибка»: строка сравнения вариантов и «советуем». node --test workshop-m3k8w/tools/bend-pick.test.js
 const test=require('node:test'),assert=require('node:assert'),fs=require('fs'),vm=require('vm'),path=require('path');
 const ROOT=path.join(__dirname,'../..'),P=path.join(ROOT,'horse-r4t9p/js');   // конь 37 — фигура страницы коня, движок — зеркало мастерской
 const c={console,TextDecoder,Math};vm.createContext(c);
@@ -43,11 +43,25 @@ test('советуем: ровно +10 % ещё годится, чуть бол�
 });
 
 // #238: предел считается деталями (сгибов + 1); в файле и внутри — сгибы
-const bpSrc=fs.readFileSync(path.join(P,'bendpick.js'),'utf8').split(/\r?\n/).filter(l=>/^const (BEND_OPTS|bendLimitLabel|bendClampN)=/.test(l)).join('\n');
-vm.runInContext(bpSrc,c);
-test('предел в деталях: 2…5, по умолчанию 5',()=>{
+const bpSrc=fs.readFileSync(path.join(P,'bendpick.js'),'utf8').split(/\r?\n/).filter(l=>/^const (BEND_OPTS|bendLimitLabel|bendClampN|bendCells)=/.test(l)).join('\n');
+vm.runInContext(fs.readFileSync(path.join(P,'ui.js'),'utf8').split(/\r?\n/).find(l=>l.startsWith('const FMT='))+'\n'+bpSrc,c);   // fmt — из ui.js
+test('предел в деталях: 2…5; старый файл без предела — до 5 (BEND.bends)',()=>{
   assert.deepStrictEqual(get('BEND_OPTS'),[0,1,2,3,4]);assert.strictEqual(run('BEND.bends'),4);
   assert.strictEqual(run('bendLimitLabel(0)'),'Без гибки');assert.strictEqual(run('bendLimitLabel(1)'),'до 2 деталей в узле');assert.strictEqual(run('bendLimitLabel(4)'),'до 5 деталей в узле');
+});
+
+// #247 строка таблицы: название — как предел, «…» до расчёта, «—» после ошибки, «советуем», недостижимый вариант
+test('строка таблицы: название предела, «…», «—», числа, «советуем», «не получается»',()=>{
+  const cells=s=>run(s).split('</td>').slice(0,-1).map(x=>x.replace(/<[^>]*>/g,'').trim());
+  assert.deepStrictEqual(cells('bendCells(0,undefined,0,false)'),['Без гибки','…','…','…']);
+  assert.deepStrictEqual(cells('bendCells(3,undefined,0,true)'),['до 4 деталей в узле','—','—','—']);
+  assert.deepStrictEqual(cells('bendCells(3,{n:3,ok:true,pieces:65,big:0,weld:21900},3,false)'),['до 4 деталей в узле советуем','65','0','21,9']);
+  assert.deepStrictEqual(cells('bendCells(4,{n:4,ok:true,pieces:60,big:7,weld:21900},3,false)'),['до 5 деталей в узле','60','7','21,9']);
+  assert.deepStrictEqual(cells('bendCells(4,{n:4,ok:false,pieces:2,big:0,weld:0},3,false)'),['до 5 деталей в узле','для этой фигуры не получается']);
+});
+
+test('новая фигура — «до 4 деталей в узле» (3 сгиба) в мастерской и у коня',()=>{
+  for(const d of ['workshop-m3k8w','horse-r4t9p'])assert.match(fs.readFileSync(path.join(ROOT,d,'js/ui.js'),'utf8'),/^const ST=\{.*\bbendN:3,/m,d);
 });
 
 test('старый файл с bendN 6 — до 5 деталей и сообщение; до 5 деталей и меньше — как есть',()=>{

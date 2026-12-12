@@ -570,17 +570,21 @@ svg.mini .engr{stroke-width:.6}
 /* #221 «Прозрачность» — только у плит: у оригинала с разметкой (режим обводки) и у вида оригинала галочки нет; #225 — всей выпадашки «Прозрачность» (#xrayGrp) */
 body.owview #xrayGrp,body.origview #xrayGrp{display:none!important}
 
-/* #236 «Гибка»: таблица сравнения в панели, предупреждение, подсказка с картинкой */
+/* #236, #247 «Гибка»: таблица вариантов в панели (строка — выбор), подсказка с картинкой */
 #bendCmp{display:flex;flex-direction:column;gap:6px}
-#bendCmp .nestwait{margin:0}
+#bendTtl{display:flex;align-items:center;font-size:13px}
+#bendGoBar[hidden],#bendNote:empty,.nestold[hidden]{display:none}
+#bendNote{display:flex;flex-direction:column;gap:6px}
+.nestold{font-size:13px;font-weight:600;color:var(--accent)}   /* #247 посчитанный раскрой сбросился */
 #bendBox{display:flex;flex-direction:column;gap:6px}
-#bendBox:empty{display:none}
 .bendtbl{min-width:0;width:100%;table-layout:fixed;font-size:13px;border:1px solid var(--line);background:var(--panel)}
 .bendtbl th,.bendtbl td{padding:5px 4px;text-align:right;vertical-align:top;white-space:normal;border-bottom:1px solid var(--line)}
 .bendtbl th{font-size:11px;font-weight:500;line-height:1.2;color:var(--muted);text-transform:none;letter-spacing:0}
 .bendtbl th small{display:block;font-size:10px}
-.bendtbl th:first-child,.bendtbl td:first-child{text-align:left;width:34%}
+.bendtbl th:first-child,.bendtbl td:first-child{text-align:left;width:42%}
 .bendtbl tbody tr{cursor:pointer}
+.bendtbl tbody td{height:40px;vertical-align:middle}
+.bendtbl tbody tr:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 .bendtbl tbody tr:hover{background:var(--bg)}
 .bendtbl tbody tr[aria-selected="true"]{background:color-mix(in srgb,var(--accent) 16%,transparent);font-weight:600}
 .bendtbl tbody tr.off{cursor:default;color:var(--muted)}

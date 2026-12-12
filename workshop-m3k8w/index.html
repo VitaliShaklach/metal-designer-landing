@@ -6,9 +6,9 @@
 <title>Овчарка — фигура из листа · Редактор</title>
 <meta name="description" content="Овчарка из листа металла, высота 1000 мм. Растягивайте фигуру — детали, масса, длина реза и швов пересчитываются.">
 <link rel="icon" href="../editor/mangal/img/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../fonts/fonts.css?v=2026-12-13g">
-<link rel="stylesheet" href="../editor/editor.css?v=2026-12-13g">
-<link rel="stylesheet" href="css/style.css?v=2026-12-13g">
+<link rel="stylesheet" href="../fonts/fonts.css?v=2026-12-13i">
+<link rel="stylesheet" href="../editor/editor.css?v=2026-12-13i">
+<link rel="stylesheet" href="css/style.css?v=2026-12-13i">
 </head>
 <body>
 <div class="edbar">
@@ -119,11 +119,11 @@
         </div>
 
         <div class="grp shut" data-g="bend"><button type="button" class="gt">Гибка</button>
-          <div class="row2"><label>Гибка<select id="sBend"><option value="0">Без гибки</option><option value="1">до 2 деталей в узле</option><option value="2">до 3 деталей в узле</option><option value="3">до 4 деталей в узле</option><option value="4" selected>до 5 деталей в узле</option></select></label></div>
           <div id="bendCmp">
-            <div class="dimbar nestbar"><button id="bendRun" class="calcbtn" type="button">Рассчитать</button><span class="note">сравнить все варианты гибки</span></div>
-            <div class="nestwait" id="bendWait" hidden><span class="nestStar" aria-hidden="true"><b><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></b></span><span>Сравниваю варианты</span><span id="bendCnt"></span></div>
+            <div id="bendTtl"><span>Сколько деталей гнуть одним куском</span></div>
             <div id="bendBox"></div>
+            <div class="dimbar nestbar" id="bendGoBar" hidden><button id="bBendGo" class="calcbtn" type="button">Сравнить варианты</button><span class="note">деталей много — сравнение займёт время</span></div>
+            <div id="bendNote" role="status"></div>
           </div>
           <div id="bendGrp">
             <div class="dimbar"><button type="button" id="bNodeNew">Выбрать детали для гибки самому</button></div>
@@ -181,7 +181,7 @@
       </div>
       <div class="subpane" id="sub-laser" role="tabpanel" aria-labelledby="st-laser">
         <p class="tabnote">Детали разложены на лист металла с зазором под рез (поле «Между деталями на листе» в разделе «Металл»: по умолчанию 5 мм: лазеру хватает 3–5, плазме нужно 6–8) и отступом 10 мм от края. Контуры — уже с учётом толщины и шва</p>
-        <div class="dimbar nestbar"><button id="nestRun" class="calcbtn" type="button">Рассчитать</button><button id="bDxfNest" type="button" disabled>DXF раскрой</button></div>
+        <div class="dimbar nestbar"><button id="nestRun" class="calcbtn" type="button">Рассчитать</button><button id="bDxfNest" type="button" disabled>DXF раскрой</button><span class="nestold" id="nestOld" role="status" hidden>Раскрой устарел — рассчитайте заново</span></div>
         <div class="nestwait" id="nestWait" hidden><span class="nestStar" aria-hidden="true"><b><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></b></span><span>Считаю раскрой, это может занять несколько минут</span><span class="nestCnt"></span></div>
         <div class="sheets" id="nestBox"></div>
       </div>
@@ -210,43 +210,43 @@
 </div>
 
 <div class="zoom" id="zoom" hidden><div class="zoombar"><span id="zoomTtl"></span><button type="button" id="zoomOut" aria-label="Мельче">−</button><span id="zoomK">100%</span><button type="button" id="zoomIn" aria-label="Крупнее">+</button><button type="button" id="zoomFit">Весь лист</button><button type="button" id="zoomX" aria-label="Закрыть">✕</button></div><div class="zoombox" id="zoomBox"></div></div>
-<script src="../vendor/three/three.min.js?v=2026-12-13g"></script>
-<script src="../vendor/three/OrbitControls.js?v=2026-12-13g"></script>
-<script src="../vendor/three/CSS2DRenderer.js?v=2026-12-13g"></script>
-<script src="../editor/common/calc.js?v=2026-12-13g"></script>
-<script src="js/mesh.js?v=2026-12-13g"></script>
-<script src="js/models-poly.js?v=2026-12-13g"></script>
-<script src="js/figures.js?v=2026-12-13g"></script>
-<script src="js/layers.js?v=2026-12-13g"></script>
-<script src="js/edit.js?v=2026-12-13g"></script>
-<script src="js/versions.js?v=2026-12-13g"></script>
-<script src="js/markup-store.js?v=2026-12-13g"></script>
-<script src="js/trace.js?v=2026-12-13g"></script>
-<script src="js/tlines.js?v=2026-12-13g"></script>
-<script src="js/markup.js?v=2026-12-13g"></script>
-<script src="js/apply.js?v=2026-12-13g"></script>
-<script src="js/ribbon.js?v=2026-12-13g"></script>
-<script src="js/view3d.js?v=2026-12-13g"></script>
-<script src="js/xset.js?v=2026-12-13g"></script>
-<script src="js/orig.js?v=2026-12-13g"></script>
-<script src="js/ow-core.js?v=2026-12-13g"></script>
-<script src="js/ow-miss.js?v=2026-12-13g"></script>
-<script src="js/ow-thr.js?v=2026-12-13g"></script>
-<script src="js/ow-near.js?v=2026-12-13g"></script>
-<script src="js/ow-crease.js?v=2026-12-13g"></script>
-<script src="js/owork.js?v=2026-12-13g"></script>
-<script src="js/prod.js?v=2026-12-13g"></script>
-<script src="js/bend.js?v=2026-12-13g"></script>
-<script src="js/bendseq.js?v=2026-12-13g"></script>
-<script src="js/bend3d.js?v=2026-12-13g"></script>
-<script src="js/slots.js?v=2026-12-13g"></script>
-<script src="js/sheets.js?v=2026-12-13g"></script>
-<script src="js/ui.js?v=2026-12-13g"></script>
-<script src="js/bendnode.js?v=2026-12-13g"></script>
-<script src="js/bendpick.js?v=2026-12-13g"></script>
-<script src="js/angles-core.js?v=2026-12-13g"></script>
-<script src="js/angles.js?v=2026-12-13g"></script>
-<script src="js/tips.js?v=2026-12-13g"></script>
+<script src="../vendor/three/three.min.js?v=2026-12-13i"></script>
+<script src="../vendor/three/OrbitControls.js?v=2026-12-13i"></script>
+<script src="../vendor/three/CSS2DRenderer.js?v=2026-12-13i"></script>
+<script src="../editor/common/calc.js?v=2026-12-13i"></script>
+<script src="js/mesh.js?v=2026-12-13i"></script>
+<script src="js/models-poly.js?v=2026-12-13i"></script>
+<script src="js/figures.js?v=2026-12-13i"></script>
+<script src="js/layers.js?v=2026-12-13i"></script>
+<script src="js/edit.js?v=2026-12-13i"></script>
+<script src="js/versions.js?v=2026-12-13i"></script>
+<script src="js/markup-store.js?v=2026-12-13i"></script>
+<script src="js/trace.js?v=2026-12-13i"></script>
+<script src="js/tlines.js?v=2026-12-13i"></script>
+<script src="js/markup.js?v=2026-12-13i"></script>
+<script src="js/apply.js?v=2026-12-13i"></script>
+<script src="js/ribbon.js?v=2026-12-13i"></script>
+<script src="js/view3d.js?v=2026-12-13i"></script>
+<script src="js/xset.js?v=2026-12-13i"></script>
+<script src="js/orig.js?v=2026-12-13i"></script>
+<script src="js/ow-core.js?v=2026-12-13i"></script>
+<script src="js/ow-miss.js?v=2026-12-13i"></script>
+<script src="js/ow-thr.js?v=2026-12-13i"></script>
+<script src="js/ow-near.js?v=2026-12-13i"></script>
+<script src="js/ow-crease.js?v=2026-12-13i"></script>
+<script src="js/owork.js?v=2026-12-13i"></script>
+<script src="js/prod.js?v=2026-12-13i"></script>
+<script src="js/bend.js?v=2026-12-13i"></script>
+<script src="js/bendseq.js?v=2026-12-13i"></script>
+<script src="js/bend3d.js?v=2026-12-13i"></script>
+<script src="js/slots.js?v=2026-12-13i"></script>
+<script src="js/sheets.js?v=2026-12-13i"></script>
+<script src="js/ui.js?v=2026-12-13i"></script>
+<script src="js/bendnode.js?v=2026-12-13i"></script>
+<script src="js/bendpick.js?v=2026-12-13i"></script>
+<script src="js/angles-core.js?v=2026-12-13i"></script>
+<script src="js/angles.js?v=2026-12-13i"></script>
+<script src="js/tips.js?v=2026-12-13i"></script>
 <div id="printBox"></div>
 </body>
 </html>

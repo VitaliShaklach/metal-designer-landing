@@ -64,8 +64,8 @@ test('панель: раздел «Гибка» после «Металла», �
   expect(g.indexOf('bend')).toBe(g.indexOf('metal') + 1);
   expect(g).not.toContain('faces');
   await expect(page.locator('#bReset,#fRng,#dRng,#minW,#cSmall')).toHaveCount(0);
-  await expect(page.locator('.grp[data-g="metal"] #sBend')).toHaveCount(0);
-  await expect(page.locator('.grp[data-g="bend"] #sBend')).toHaveCount(1);
+  await expect(page.locator('.grp[data-g="metal"] #bendBox')).toHaveCount(0);
+  await expect(page.locator('.grp[data-g="bend"] #bendBox')).toHaveCount(1);
   await expect(page.locator('.grp[data-g="bend"] #bendCmp')).toHaveCount(1);
   await expect(page.locator('.grp[data-g="bend"] #bendGrp')).toHaveCount(1);
   expect(await page.evaluate(() => document.querySelector('.grp[data-g="bend"]').classList.contains('shut'))).toBe(true);
