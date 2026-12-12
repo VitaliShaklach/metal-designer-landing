@@ -21,24 +21,25 @@ const row = (page, n) => page.locator(`#bendBox tr[data-n="${n}"]`);
 async function calc(page) { await page.click('#bendRun'); await expect(page.locator('#bendBox tr[data-n]')).toHaveCount(5, {timeout: 90000}); }
 
 for (const [name, url, fig] of PAGES) {
-  // #238: предел в деталях — «до 5 деталей» = 4 сгиба (было «до 4» — 49 кусков), «до 4» = 3 сгиба (59); старые 5…8 сгибов убраны
-  test(`${name}: выпадашка «Гибка» — без гибки и до 2…5 деталей, по умолчанию до 5; таблица по «Рассчитать», «советуем» на 5`, async ({page}) => {
+  // #238: предел в деталях — «до 5 деталей» = 4 сгиба; старые 5…8 сгибов убраны. #242: «угол коробки» и две линии на детали с одной стороны запрещены — «до 5» 76 кусков (было 49), «до 4» 78 (было 59), «до 3» 83 (было 73), «до 2» 103; советуем теперь «до 3 деталей»
+  test(`${name}: выпадашка «Гибка» — без гибки и до 2…5 деталей, по умолчанию до 5; таблица по «Рассчитать», «советуем» на 3`, async ({page}) => {
     test.slow();
     const errs = await open(page, url, fig); await bendSec(page);
     await expect(page.locator('#cBend')).toHaveCount(0);
     await expect(page.locator('#sBend')).toHaveValue('4');
     await expect(page.locator('#sBend option')).toHaveText(['Без гибки', 'до 2 деталей в узле', 'до 3 деталей в узле', 'до 4 деталей в узле', 'до 5 деталей в узле']);
-    expect(await pieces(page)).toBe(49);
+    expect(await pieces(page)).toBe(76);
     await expect(page.locator('#bendBox tr')).toHaveCount(0);
     await calc(page);
     await expect(row(page, 0).locator('td')).toHaveText(['Без гибки', '176', '0', '37,9']);
     await expect(row(page, 1).locator('td')).toHaveText(['по 2 детали', '103', '0', '28,0']);
-    await expect(row(page, 3).locator('td')).toHaveText(['по 4 детали', '59', '0', '23,1']);
-    await expect(row(page, 4).locator('td')).toHaveText(['по 5 деталей советуем', '49', '13', '22,3']);
+    await expect(row(page, 3).locator('td')).toHaveText(['по 4 детали', '78', '0', '24,1']);
+    await expect(row(page, 2).locator('td')).toHaveText(['по 3 детали советуем', '83', '0', '25,8']);
+    await expect(row(page, 4).locator('td')).toHaveText(['по 5 деталей', '76', '5', '24,7']);
     await expect(page.locator('#bendBox th').nth(2)).toContainText('из них крупных');
     await expect(page.locator('#bendBox th').nth(2)).toContainText('5 деталей');
     await expect(page.locator('#bendBox .advice')).toHaveCount(1);
-    await expect(page.locator('#sBend option[value="4"]')).toHaveText('до 5 деталей в узле — советуем');
+    await expect(page.locator('#sBend option[value="2"]')).toHaveText('до 3 деталей в узле — советуем');
     await expect(row(page, 4)).toHaveAttribute('aria-selected', 'true');
     await expect(page.locator('#bendBox')).toContainText('гнуть проще, брать первый раз');
     expect(errs).toEqual([]);
@@ -49,10 +50,10 @@ for (const [name, url, fig] of PAGES) {
     const errs = await open(page, url, fig); await bendSec(page); await calc(page);
     await expect(page.locator('#bendWarn')).toHaveCount(0);
     await row(page, 3).click();
-    await expect.poll(() => pieces(page)).toBe(59);
+    await expect.poll(() => pieces(page)).toBe(78);
     await row(page, 4).click();
     await expect(page.locator('#sBend')).toHaveValue('4');
-    await expect.poll(() => pieces(page)).toBe(49);
+    await expect.poll(() => pieces(page)).toBe(76);
     await page.waitForTimeout(700);   // проверка ключей расчётов (0,5 с): выбор строки таблицу не сбрасывает
     await expect(page.locator('#bendBox tr[data-n]')).toHaveCount(5);
     await page.selectOption('#sBend', '0');
@@ -61,7 +62,7 @@ for (const [name, url, fig] of PAGES) {
     await page.selectOption('#sBend', '1');
     await expect.poll(() => pieces(page)).toBe(103);
     await page.selectOption('#sBend', '4');
-    await expect.poll(() => pieces(page)).toBe(49);
+    await expect.poll(() => pieces(page)).toBe(76);
     await expect(page.locator('#bendWarn')).toHaveCount(0);
     expect(errs).toEqual([]);
   });
@@ -152,7 +153,7 @@ test('телефон: «?» у «Гибки» открывается нажат�
 });
 
 // #239 ручные узлы: «Выбрать детали для гибки самому» — клик по 3D идёт в узел (nodeTap), проверка на клике, всплывашка отказа; узлы помнятся для фигуры
-const EYE = [34, 36, 49, 50, 51, 65];   // глаз коня 37: 50 сидит между 34 и 51
+const EYE = [47, 64, 77, 78, 89, 90];   // #242: цепочка коня 37 (прежний «глаз» 34…65 — угол коробки, запрещён): сосед с каждой стороны, 6 деталей, 5 сгибов
 const idOf = (page, no) => page.evaluate(n => CUR.R.parts.find(p => p.no === n).id, no);
 const tapNo = (page, no) => page.evaluate(n => nodeTapUI(CUR.R.parts.find(p => p.no === n).id), no);
 const nodeNos = page => page.evaluate('ST.node?ST.node.parts.map(pi=>CUR.R.parts[pi].no).sort((a,b)=>a-b):null');
@@ -195,7 +196,7 @@ const grpAll = page => page.evaluate('CUR.BL.filter(b=>b.grp!=null).sort((a,b)=>
 const noDialogs = page => { const d = []; page.on('dialog', x => { d.push(x.message()); x.dismiss(); }); return d; };
 
 for (const [name, url, fig] of PAGES) {
-  test(`${name}: узел глаза коня — «Выбрать детали для гибки самому» → клики по 3D → «Готово» → «Узел 1: 6 деталей…»; переживает перезагрузку и убирается`, async ({page}) => {
+  test(`${name}: узел-цепочка коня — «Выбрать детали для гибки самому» → клики по 3D → «Готово» → «Узел 1: 6 деталей…»; переживает перезагрузку и убирается`, async ({page}) => {
     test.slow();
     const errs = await open(page, url, fig); const dlg = noDialogs(page); await bendSec(page); await pickLimit(page, 4);
     await expect(page.locator('#bTogether')).toHaveCount(0);   // «Гнуть вместе» убрана
@@ -206,14 +207,14 @@ for (const [name, url, fig] of PAGES) {
     await expect(page.locator('#nodeCnt')).toHaveText('выбрано: 0');
     await expect(page.locator('#bNodeOk')).toBeDisabled();
     await page.locator('#stage').scrollIntoViewIfNeeded();
-    await page.click('[data-v="front"]'); await page.waitForTimeout(900);   // спереди глаз виден целиком
-    for (const no of [34, 36, 50, 49, 51, 65]) await clickPart(page, no);
+    await page.click('[data-v="front"]'); await page.waitForTimeout(900);
+    for (const no of EYE) await clickPart(page, no);
     expect(await nodeNos(page)).toEqual(EYE);
     await expect(page.locator('#nodeCnt')).toHaveText('выбрано: 6');
     await page.click('#bNodeOk');
     await expect(page.locator('#nodeBar')).toBeHidden();
     await expect(page.locator('#bendGrpList li')).toHaveCount(1);
-    await expect(page.locator('#bendGrpList li')).toContainText('Узел 1: 6 деталей (34, 36, 49, 50, 51, 65), 5 сгибов');
+    await expect(page.locator('#bendGrpList li')).toContainText('Узел 1: 6 деталей (47, 64, 77, 78, 89, 90), 5 сгибов');
     await expect(page.locator('#bendGrpList li')).toContainText('больше 5 деталей — гнуть сложнее');
     await expect(page.locator('#nodeMsg')).toContainText('одна заготовка');
     await expect.poll(() => grpParts(page)).toEqual([EYE]);
@@ -234,36 +235,45 @@ for (const [name, url, fig] of PAGES) {
     const errs = await open(page, url, fig); const dlg = noDialogs(page); await bendSec(page);
     await page.click('#bNodeNew'); await page.locator('#stage').scrollIntoViewIfNeeded();
     await page.click('[data-v="front"]'); await page.waitForTimeout(900);
-    await clickPart(page, 34);
-    await clickPart(page, 65);   // у 65 нет общей стороны с 34
-    expect(await nodeNos(page)).toEqual([34]);
+    await clickPart(page, 47);
+    await clickPart(page, 90);   // у 90 нет общей стороны с 47
+    expect(await nodeNos(page)).toEqual([47]);
     await expect(page.locator('#nodeToast')).toBeVisible();
-    await expect(page.locator('#nodeToast')).toHaveText('У детали 65 нет общей стороны с выбранными');
-    await expect(page.locator('#nodeMsg')).toHaveText('У детали 65 нет общей стороны с выбранными');
-    expect(await page.evaluate('ST.node.flash')).toBe(await idOf(page, 65));   // мигает красным
+    await expect(page.locator('#nodeToast')).toHaveText('У детали 90 нет общей стороны с выбранными');
+    await expect(page.locator('#nodeMsg')).toHaveText('У детали 90 нет общей стороны с выбранными');
+    expect(await page.evaluate('ST.node.flash')).toBe(await idOf(page, 90));   // мигает красным
     await expect.poll(() => page.evaluate('ST.node.flash'), {timeout: 2000}).toBe(-1);
     await expect(page.locator('#nodeToast')).toBeHidden({timeout: 4000});
     await expect(page.locator('#nodeMsg')).toContainText('нет общей стороны');
-    // кого можно добавить — подсвечены, и это соседи 34
+    // кого можно добавить — подсвечены, и это соседи 47
     const near = await page.evaluate('[...nodeBuildOpts().near].map(pi=>CUR.R.parts[pi].no)');
-    expect(near).toContain(36); expect(near).not.toContain(65);
-    // стык, который не гнётся: 50 к 36
+    expect(near).toContain(64); expect(near).not.toContain(90);
+    // стык, который не гнётся: 81 к 90
     await page.click('#bNodeCancel'); await page.click('#bNodeNew');
-    await tapNo(page, 36); await tapNo(page, 50);
+    await tapNo(page, 90); await tapNo(page, 81);
     await expect(page.locator('#nodeToast')).toContainText('грань у сгиба уже 20 мм');
-    expect(await nodeNos(page)).toEqual([36]);
-    // снятие, которое разрывает узел: 34 между 36 и 49
+    expect(await nodeNos(page)).toEqual([90]);
+    // #242 угол коробки: 30 и 18 принимаются, 28 — нет (линии сгиба сходятся в вершине детали 18); 29 к 17 — две линии на детали 18 с одной стороны
     await page.click('#bNodeCancel'); await page.click('#bNodeNew');
-    for (const no of [36, 34, 49]) await tapNo(page, no);
-    expect(await nodeNos(page)).toEqual([34, 36, 49]);
-    await tapNo(page, 34);
-    await expect(page.locator('#nodeToast')).toHaveText('Без детали 34 узел распадётся на два куска');
-    expect(await nodeNos(page)).toEqual([34, 36, 49]);
+    await tapNo(page, 30); await tapNo(page, 18); await tapNo(page, 28);
+    await expect(page.locator('#nodeToast')).toContainText('линии сгиба сходятся в вершине детали 18');
+    expect(await nodeNos(page)).toEqual([18, 30]);
+    await page.click('#bNodeCancel'); await page.click('#bNodeNew');
+    await tapNo(page, 29); await tapNo(page, 18); await tapNo(page, 17);
+    await expect(page.locator('#nodeToast')).toContainText('линии сгиба на детали 18 с одной стороны');
+    expect(await nodeNos(page)).toEqual([18, 29]);
+    // снятие, которое разрывает узел: 64 между 47 и 77
+    await page.click('#bNodeCancel'); await page.click('#bNodeNew');
+    for (const no of [47, 64, 77]) await tapNo(page, no);
+    expect(await nodeNos(page)).toEqual([47, 64, 77]);
+    await tapNo(page, 64);
+    await expect(page.locator('#nodeToast')).toHaveText('Без детали 64 узел распадётся на два куска');
+    expect(await nodeNos(page)).toEqual([47, 64, 77]);
     await page.click('#bNodeOk');
-    // занятая деталь: 36 уже в узле 1
-    await page.click('#bNodeNew'); await tapNo(page, 50); await tapNo(page, 36);
-    await expect(page.locator('#nodeToast')).toHaveText('Деталь 36 уже в узле 1');
-    expect(await nodeNos(page)).toEqual([50]);
+    // занятая деталь: 64 уже в узле 1
+    await page.click('#bNodeNew'); await tapNo(page, 78); await tapNo(page, 64);
+    await expect(page.locator('#nodeToast')).toHaveText('Деталь 64 уже в узле 1');
+    expect(await nodeNos(page)).toEqual([78]);
     await page.click('#bNodeCancel');
     await page.locator('#bendGrpList li button[data-del]').click();
     expect(dlg).toEqual([]);
@@ -274,9 +284,9 @@ for (const [name, url, fig] of PAGES) {
     test.slow();
     const errs = await open(page, url, fig); await bendSec(page);
     await page.click('#bNodeNew');
-    for (const no of [34, 36, 50, 49, 51]) await tapNo(page, no);
+    for (const no of [47, 64, 77, 78, 89]) await tapNo(page, no);
     await expect(page.locator('#nodeWarn')).toBeHidden();
-    await tapNo(page, 65);
+    await tapNo(page, 90);
     await expect(page.locator('#nodeWarn')).toBeVisible();
     await expect(page.locator('#nodeWarn')).toHaveText('больше 5 деталей — гнуть сложнее: согнутое может упереться в стол или тиски, ошибка в одном угле перекосит весь кусок');
     await page.click('#bNodeCancel');   // новый узел — «Отмена»: ничего не сохранилось
@@ -285,15 +295,15 @@ for (const [name, url, fig] of PAGES) {
     await expect(page.locator('#bendGrpList li')).toHaveCount(1);
     await page.locator('#bendGrpList li button[data-edit]').click();
     await expect(page.locator('#nodeCnt')).toHaveText('выбрано: 6');
-    await tapNo(page, 65);
+    await tapNo(page, 90);
     await expect(page.locator('#nodeCnt')).toHaveText('выбрано: 5');
     await page.click('#bNodeCancel');
     await expect(page.locator('#bendGrpList li')).toContainText('Узел 1: 6 деталей');
     await page.locator('#bendGrpList li button[data-edit]').click();
-    await tapNo(page, 65); await page.click('#bNodeOk');
-    await expect(page.locator('#bendGrpList li')).toContainText('Узел 1: 5 деталей (34, 36, 49, 50, 51), 4 сгиба');
+    await tapNo(page, 90); await page.click('#bNodeOk');
+    await expect(page.locator('#bendGrpList li')).toContainText('Узел 1: 5 деталей (47, 64, 77, 78, 89), 4 сгиба');
     await expect(page.locator('#bendGrpList li')).not.toContainText('больше 5 деталей');
-    await expect.poll(() => grpParts(page)).toEqual([[34, 36, 49, 50, 51]]);
+    await expect.poll(() => grpParts(page)).toEqual([[47, 64, 77, 78, 89]]);
     await page.locator('#bendGrpList li button[data-del]').click();
     await expect(page.locator('#bendGrpList li')).toHaveCount(0);
     await expect.poll(() => grpParts(page)).toEqual([]);
@@ -305,15 +315,15 @@ for (const [name, url, fig] of PAGES) {
     const errs = await open(page, url, fig); await bendSec(page);
     await page.locator('#stage').scrollIntoViewIfNeeded(); await page.click('[data-v="front"]'); await page.waitForTimeout(900);
     await page.evaluate(() => { const c = $('cXray'); c.checked = true; c.dispatchEvent(new Event('change')); });
-    await clickPart(page, 34);
-    expect(await page.evaluate('[...ST.xset].map(pi=>CUR.R.parts[pi].no)')).toEqual([34]);   // «Прозрачность»: клик набирает детали, как раньше
+    await clickPart(page, 47);
+    expect(await page.evaluate('[...ST.xset].map(pi=>CUR.R.parts[pi].no)')).toEqual([47]);   // «Прозрачность»: клик набирает детали, как раньше
     await page.click('#bNodeNew');
-    await clickPart(page, 36);
-    expect(await nodeNos(page)).toEqual([36]);
-    expect(await page.evaluate('[...ST.xset].map(pi=>CUR.R.parts[pi].no)')).toEqual([34]);   // в режиме узла набор не меняется
+    await clickPart(page, 64);
+    expect(await nodeNos(page)).toEqual([64]);
+    expect(await page.evaluate('[...ST.xset].map(pi=>CUR.R.parts[pi].no)')).toEqual([47]);   // в режиме узла набор не меняется
     await page.click('#bNodeCancel');
-    await clickPart(page, 36);
-    expect(await page.evaluate('[...ST.xset].map(pi=>CUR.R.parts[pi].no).sort((a,b)=>a-b)')).toEqual([34, 36]);
+    await clickPart(page, 64);
+    expect(await page.evaluate('[...ST.xset].map(pi=>CUR.R.parts[pi].no).sort((a,b)=>a-b)')).toEqual([47, 64]);
     await page.selectOption('#sBend', '0');
     await expect(page.locator('#bNodeNew')).toBeEnabled();   // #241: узлы работают и при «Без гибки»
     expect(errs).toEqual([]);
@@ -323,8 +333,8 @@ for (const [name, url, fig] of PAGES) {
 test('мастерская: смена фигуры во время выбора узла — режим закрыт, ошибок нет', async ({page}) => {
   test.slow();
   const errs = await open(page, '/workshop-m3k8w/#f=horsep37', 'horsep37'); await bendSec(page);
-  await page.click('#bNodeNew'); await tapNo(page, 34);
-  expect(await nodeNos(page)).toEqual([34]);
+  await page.click('#bNodeNew'); await tapNo(page, 47);
+  expect(await nodeNos(page)).toEqual([47]);
   expect(await page.evaluate('!!FIGURES.horsep36')).toBe(true);
   await page.evaluate('loadFigure("horsep36")');   // то же, что выбор в списке «Фигура»
   await page.waitForFunction('ST.fig==="horsep36"&&$("loading").hidden', null, {timeout: 120000});
@@ -347,12 +357,12 @@ test('телефон 390: в режиме узла «Готово» и «Отм�
     expect(b.y + b.height).toBeLessThanOrEqual(844); expect(b.y).toBeGreaterThan(844 - 140);
     expect(b.x).toBeGreaterThanOrEqual(0); expect(b.x + b.width).toBeLessThanOrEqual(390);
   }
-  await tapNo(page, 34); await tapNo(page, 65);
+  await tapNo(page, 47); await tapNo(page, 90);
   await expect(page.locator('#nodeToast')).toBeVisible();
   const t = await page.locator('#nodeToast').boundingBox();
   expect(t.x).toBeGreaterThanOrEqual(0); expect(t.x + t.width).toBeLessThanOrEqual(390);
   await expect(page.locator('#nodeWhy')).toBeVisible();   // причина остаётся и на телефоне — в полосе с кнопками, панель-то убрана
-  await expect(page.locator('#nodeWhy')).toHaveText('У детали 65 нет общей стороны с выбранными');
+  await expect(page.locator('#nodeWhy')).toHaveText('У детали 90 нет общей стороны с выбранными');
   expect(await page.evaluate('document.documentElement.scrollWidth')).toBeLessThanOrEqual(390);
   await page.click('#bNodeCancel');
   await expect(page.locator('#nodeBar')).toBeHidden();
@@ -360,8 +370,8 @@ test('телефон 390: в режиме узла «Готово» и «Отм�
 });
 
 // #234 «Гибка на столе»: порядок без помех, номера линий по нему, лист в «Картах деталей» сразу после карты заготовки
-const G5 = '8,14,20,31,32,35,46';
-// #238: предел «до 5 деталей» — 4 сгиба, заготовка Г5 (7 деталей, 6 сгибов) набирается только вручную (#239: ручной узел, больше предела)
+const G5 = '47,64,77,78,89,90';
+// #238: предел «до 5 деталей» — 4 сгиба, заготовка из 6 деталей и 5 сгибов набирается только вручную (#239: ручной узел, больше предела). #242: прежняя Г5 из 7 деталей (8, 14, 20, 31, 32, 35, 46) — с углом коробки, запрещена; здесь цепочка 47-64-77-78-89-90
 const g5 = async page => { await bendSec(page); await makeNode(page, G5.split(',').map(Number)); await expect(page.locator('#bendGrpList li')).toHaveCount(1); await expect.poll(() => grpParts(page)).toHaveLength(1); };
 const tableSheets = (page, nos) => page.evaluate(nos => {
   const bi = CUR.BL.findIndex(b => b.parts.map(pi => CUR.R.parts[pi].no).sort((a, b) => a - b).join() === nos), B = CUR.BL[bi];
@@ -374,35 +384,34 @@ const tableSheets = (page, nos) => page.evaluate(nos => {
 }, nos);
 
 for (const [name, url, fig] of PAGES) {
-  test(`${name}: Г5 (8, 14, 20, 31, 32, 35, 46) — порядок без помех: сначала 35-46 и 32-46 (в прототипе 5 → 6, тут 6 → 5 — свисает меньше), потом 31-35 → 20-31 → 14-20 → 8-14, лист «Гибка на столе» после карты заготовки`, async ({page}) => {
+  test(`${name}: цепочка 47…90 — порядок без помех: с конца 89-90 → 78-89 → 77-78 → 64-77 → 47-64, лист «Гибка на столе» после карты заготовки`, async ({page}) => {
     test.slow();
     const errs = await open(page, url, fig); await g5(page);
     const r = await tableSheets(page, G5);
     expect(r.ok).toBe(true);
-    expect(r.ks).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(r.ks).toEqual([1, 2, 3, 4, 5]);
     expect(r.same).toBe(true);
-    expect(r.order.slice(0, 2).sort()).toEqual(['32-46', '35-46']);
-    expect(r.order.slice(2)).toEqual(['31-35', '20-31', '14-20', '8-14']);
+    expect(r.order).toEqual(['89-90', '78-89', '77-78', '64-77', '47-64']);
     expect(r.titles[0]).toBe('Карта заготовки со сгибами');
     expect(r.titles[1]).toBe('Гибка на столе');
     expect(r.titles[2]).toBe('Гибка по шагам');   // #235
     expect(r.titles.slice(3).every(t => /^Гибка — проверка/.test(t))).toBe(true);
-    for (let k = 1; k <= 6; k++) expect(r.body).toContain(`Шаг ${k}: гнём линию №${k}`);
+    for (let k = 1; k <= 5; k++) expect(r.body).toContain(`Шаг ${k}: гнём линию №${k}`);
     expect(r.body).toContain('1. Как вышла из лазера');
     expect(r.body).toContain('2. Линии сгиба');
     expect(r.body).not.toContain('Порядка без помех нет');
-    expect(r.imgs).toBe(6);
+    expect(r.imgs).toBe(5);
     expect(r.req).not.toContain('тиск');
     expect(errs).toEqual([]);
   });
 }
 
-test('мастерская: ручной узел глаза при «до 5 деталей» (6 деталей — 5 сгибов) — тоже лист «Гибка на столе», шаги 1–5', async ({page}) => {
+test('мастерская: ручной узел-цепочка при «до 5 деталей» (6 деталей — 5 сгибов) — тоже лист «Гибка на столе», шаги 1–5', async ({page}) => {
   test.slow();
   const errs = await open(page, '/workshop-m3k8w/#f=horsep37', 'horsep37'); await bendSec(page); await pickLimit(page, 4);
   await makeNode(page, EYE);
   await expect(page.locator('#bendGrpList li')).toHaveCount(1); await expect.poll(() => grpParts(page)).toEqual([EYE]);
-  const r = await tableSheets(page, '34,36,49,50,51,65');
+  const r = await tableSheets(page, '47,64,77,78,89,90');
   expect(r.ks).toEqual([1, 2, 3, 4, 5]);
   expect(r.titles[1]).toBe('Гибка на столе');
   for (let k = 1; k <= 5; k++) expect(r.body).toContain(`Шаг ${k}: гнём линию №${k}`);
@@ -412,7 +421,7 @@ test('мастерская: ручной узел глаза при «до 5 д�
 
 // #235 «Гибка по шагам»: как меняется форма — плоский лист и по картинке после каждого сгиба; лист — после «Гибки на столе»
 for (const [name, url, fig] of PAGES) {
-  test(`${name}: Г5 — лист «Гибка по шагам» после «Гибки на столе»: старт и 6 картинок в одном масштабе, подписи «Сгиб N: загибаем …, на X°, на себя / от себя»`, async ({page}) => {
+  test(`${name}: цепочка — лист «Гибка по шагам» после «Гибки на столе»: старт и 5 картинок в одном масштабе, подписи «Сгиб N: загибаем …, на X°, на себя / от себя»`, async ({page}) => {
     test.slow();
     const errs = await open(page, url, fig); await g5(page);
     const r = await page.evaluate(nos => {
@@ -427,16 +436,16 @@ for (const [name, url, fig] of PAGES) {
         sheets: buildCards().filter(c => c.svg.includes('class="shf"')).length, blanks: CUR.BL.filter((b, i) => asmUnits().L.some((u, k, U) => u.bi === i && (u.tw < 0 || u.tw > k))).length};
     }, G5);
     expect(r.titles.slice(0, 3)).toEqual(['Карта заготовки со сгибами', 'Гибка на столе', 'Гибка по шагам']);
-    expect(r.head).toMatch(/^Гибка по шагам Г5/);
-    expect(r.caps).toHaveLength(7);
+    expect(r.head).toMatch(/^Гибка по шагам Г\d+/);
+    expect(r.caps).toHaveLength(6);
     expect(r.caps[0]).toBe('Старт: плоский лист');
     r.caps.slice(1).forEach((c, i) => expect(c).toMatch(new RegExp(`^Сгиб ${i + 1}: загибаем детал[ьи] [\\d., ]+, на \\d+°, (на себя|от себя)$`)));
-    expect(r.caps[1]).toBe('Сгиб 1: загибаем деталь 32, на 16°, от себя');
-    expect(r.caps[6]).toBe('Сгиб 6: загибаем детали 14, 20, 31, 32, 35, 46, на 32°, от себя');
-    expect(r.frames.map(f => f.faces)).toEqual([7, 7, 7, 7, 7, 7, 7]);
-    expect(r.frames.map(f => f.orange)).toEqual([0, 1, 2, 3, 4, 5, 6]);
-    expect(r.frames.map(f => f.now)).toEqual([0, 1, 1, 1, 1, 1, 1]);
-    expect(r.frames.map(f => f.next)).toEqual([1, 1, 1, 1, 1, 1, 0]);
+    expect(r.caps[1]).toBe('Сгиб 1: загибаем деталь 90, на 50°, на себя');
+    expect(r.caps[5]).toBe('Сгиб 5: загибаем детали 64, 77, 78, 89, 90, на 40°, на себя');
+    expect(r.frames.map(f => f.faces)).toEqual([6, 6, 6, 6, 6, 6]);
+    expect(r.frames.map(f => f.orange)).toEqual([0, 1, 2, 3, 4, 5]);
+    expect(r.frames.map(f => f.now)).toEqual([0, 1, 1, 1, 1, 1]);
+    expect(r.frames.map(f => f.next)).toEqual([1, 1, 1, 1, 1, 0]);
     expect(r.sheets).toBeGreaterThanOrEqual(r.blanks);
     expect(errs).toEqual([]);
   });
@@ -445,27 +454,27 @@ for (const [name, url, fig] of PAGES) {
 // #240 зеркальный узел: узел на одной стороне сразу строит такой же на другой; пара связана; галка «Зеркально»; когда зеркало не строится — причина
 const EYE1 = EYE.map(n => n + 0.1);
 for (const [name, url, fig] of PAGES) {
-  test(`${name}: зеркальный узел — узел глаза даёт узел второго глаза с тем же числом деталей; правка и «Убрать» ведут второй; галка «Зеркально»`, async ({page}) => {
+  test(`${name}: зеркальный узел — узел цепочки даёт узел на другой стороне с тем же числом деталей; правка и «Убрать» ведут второй; галка «Зеркально»`, async ({page}) => {
     test.slow();
     const errs = await open(page, url, fig); const dlg = noDialogs(page); await bendSec(page); await pickLimit(page, 4);
     await makeNode(page, EYE);
     const li = page.locator('#bendGrpList li');
     await expect(li).toHaveCount(1);
     await expect(li.locator('input[data-mir]')).toBeChecked();   // по умолчанию включена
-    await expect(li).toContainText('зеркальный узел: 6 деталей (34.1, 36.1, 49.1, 50.1, 51.1, 65.1)');
+    await expect(li).toContainText('зеркальный узел: 6 деталей (47.1, 64.1, 77.1, 78.1, 89.1, 90.1)');
     await expect.poll(() => grpAll(page)).toEqual([EYE, EYE1]);   // в расчёт идут обе группы: основная и зеркальная
     expect(await page.evaluate('[...nodeBuildOpts().multi.keys()].length')).toBe(12);   // оба узла закрашены
-    // правка основного: снять 65 — зеркальный теряет 65.1
+    // правка основного: снять 90 — зеркальный теряет 90.1
     await li.locator('button[data-edit]').click();
-    await tapNo(page, 65);
+    await tapNo(page, 90);
     await page.click('#bNodeOk');
-    await expect(li).toContainText('Узел 1: 5 деталей (34, 36, 49, 50, 51)');
-    await expect(li).toContainText('зеркальный узел: 5 деталей (34.1, 36.1, 49.1, 50.1, 51.1)');
-    await expect.poll(() => grpAll(page)).toEqual([[34, 36, 49, 50, 51], [34.1, 36.1, 49.1, 50.1, 51.1]]);
+    await expect(li).toContainText('Узел 1: 5 деталей (47, 64, 77, 78, 89)');
+    await expect(li).toContainText('зеркальный узел: 5 деталей (47.1, 64.1, 77.1, 78.1, 89.1)');
+    await expect.poll(() => grpAll(page)).toEqual([[47, 64, 77, 78, 89], [47.1, 64.1, 77.1, 78.1, 89.1]]);
     // галка снята — зеркального узла нет, основной на месте
     await li.locator('input[data-mir]').uncheck();
     await expect(li).not.toContainText('зеркальный узел');
-    await expect.poll(() => grpAll(page)).toEqual([[34, 36, 49, 50, 51]]);
+    await expect.poll(() => grpAll(page)).toEqual([[47, 64, 77, 78, 89]]);
     await li.locator('input[data-mir]').check();
     await expect.poll(() => grpAll(page)).toHaveLength(2);
     // галка переживает перезагрузку
@@ -495,16 +504,16 @@ for (const [name, url, fig] of PAGES) {
     await expect(li).toContainText(/на середине|нет зеркальной пары/);
     await expect(li.locator('input[data-mir]')).toBeChecked();
     await expect.poll(() => grpAll(page)).toHaveLength(1);
-    // второй узел: 34.1 и 36.1 (зеркальные детали первого глаза) заняты — зеркало следующего не строится, причина с номером узла
+    // второй узел: 47.1 и 64.1 (зеркальные детали первого узла) заняты — зеркало следующего не строится, причина с номером узла
     await li.locator('button[data-del]').click();
-    await makeNode(page, [34, 36]);
-    await makeNode(page, [49, 51]);
+    await makeNode(page, [47, 64]);
+    await makeNode(page, [89, 90]);
     await expect(li).toHaveCount(2);
-    await expect(li.nth(0)).toContainText('зеркальный узел: 2 детали (34.1, 36.1)');
-    await expect(li.nth(1)).toContainText('зеркальный узел: 2 детали (49.1, 51.1)');
+    await expect(li.nth(0)).toContainText('зеркальный узел: 2 детали (47.1, 64.1)');
+    await expect(li.nth(1)).toContainText('зеркальный узел: 2 детали (89.1, 90.1)');
     // клик по детали зеркала другого узла — отказ «уже в узле 1»
     await page.click('#bNodeNew');
-    await tapNo(page, 36.1);
+    await tapNo(page, 64.1);
     await expect(page.locator('#nodeToast')).toContainText('уже в узле 1');
     await page.click('#bNodeCancel');
     expect(errs).toEqual([]);
@@ -512,7 +521,7 @@ for (const [name, url, fig] of PAGES) {
 }
 
 // #241 узлы при «Без гибки», в таблице «Рассчитать» и в файле фигуры
-const EYE241 = [34, 36, 49, 50, 51, 65];
+const EYE241 = EYE;
 for (const [name, url, fig] of PAGES) {
   test(`${name}: «Без гибки» с узлом — узел одна заготовка (с зеркалом), остальное по одной детали; таблица считает узлы на месте`, async ({page}) => {
     test.slow();

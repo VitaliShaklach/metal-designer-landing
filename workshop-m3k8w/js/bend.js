@@ -2,9 +2,9 @@
    Стык гнём, если угол между гранями после гибки не меньше BEND.ang, линия сгиба BEND.min…BEND.max мм, грань у сгиба не уже BEND.face,
    на заготовку не больше BEND.bends сгибов, развёртка не налезает сама на себя, без щелей и влезает в лист.
    Гнутые стыки не замыкаются в кольцо (лес) — так вокруг вершины с дефектом угла хотя бы один стык остаётся сварным.
-   «Угол коробки» (две линии сгиба на детали сходятся в вершине) разрешён (#229): там на листе вырез под соседнюю деталь, а с прорезями в CUT — разгрузочное отверстие; запрет — o.corner=true.
+   «Угол коробки» (две линии сгиба на детали сходятся в вершине) запрещён (#242, решение Виталия 12.12): деталь не должна тянуться в две стороны сразу, один из двух стыков режем и варим. Цепочки A–B–C (сосед с каждой стороны) остаются; o.corner=false — старое поведение (#229).
    V — выпуклый снаружи: смотрим на гравировку (изнутри) — гнуть на себя; m — вогнутый, гнуть от себя. Номера деталей не меняются. */
-const BEND={ang:90,bends:4,face:20,min:20,max:450,slit:3,tries:40};   // #229: было 135° / 7 / 300 мм, без перебора; #238: 4 сгиба = «до 5 деталей в узле» (было 6);   // slit — несогнутый стык в развёртке сошёлся ближе — щель
+const BEND={ang:90,bends:4,face:20,min:20,max:450,slit:3,tries:40,corner:true};   // #229: было 135° / 7 / 300 мм, без перебора; #238: 4 сгиба = «до 5 деталей в узле» (было 6);   // slit — несогнутый стык в развёртке сошёлся ближе — щель
 const bendKey=(a,b)=>a<b?a+'_'+b:b+'_'+a;
 // стыки деталей: пара деталей, линия (крайние точки A, B), длина, угол между гранями, вид V / m, грань у сгиба
 function bendJoints(R,V){const J=new Map();
@@ -43,9 +43,12 @@ function bendPlan(R,V,o){o=Object.assign({},BEND,o||{});const [SW,SL]=o.sheet||[
   // заготовки: детали, их место на развёртке (поворот, сдвиг), сгибы
   const at=(t,pi,v)=>{const f=t.pl.get(pi),p=F2[pi].get(v);return [f.c*p[0]-f.s*p[1]+f.x,f.s*p[0]+f.c*p[1]+f.y];},poly=(t,pi)=>R.parts[pi].full.map(v=>at(t,pi,v));
   let hit=null;const one=i=>({parts:[i],bends:[],pl:new Map([[i,{c:1,s:0,x:0,y:0}]])});
+  const dirTo=(t,pi,k)=>{const pts=R.parts[pi].full.map(v=>at(t,pi,v)),n=pts.length,cx=pts.reduce((x,q)=>x+q[0],0)/n,cy=pts.reduce((x,q)=>x+q[1],0)/n,a=at(t,pi,k.A),b=at(t,pi,k.B);return Math.atan2((a[1]+b[1])/2-cy,(a[0]+b[0])/2-cx);};
   const tryJoin=(T,of,j,lim=o.bends)=>{const a=of[j.p],b=of[j.q];if(a===b)return 'кольцо';const ta=T[a],tb=T[b];if(ta.lock||tb.lock)return 'ручная группа';if(ta.bends.length+tb.bends.length+1>lim)return 'много сгибов';
     // угол коробки: две линии сгиба на одной детали сходятся в вершине — пресс мнёт вершину; полоска между линиями, которые не касаются, — можно
-    if(o.corner===true)for(const id of ta.bends.concat(tb.bends)){const k=J[id];if((k.p===j.p||k.q===j.p||k.p===j.q||k.q===j.q)&&(k.A===j.A||k.A===j.B||k.B===j.A||k.B===j.B))return 'линии сходятся';}
+    if(o.corner===true)for(const id of ta.bends.concat(tb.bends)){const k=J[id];if((k.p===j.p||k.q===j.p||k.p===j.q||k.q===j.q)&&(k.A===j.A||k.A===j.B||k.B===j.A||k.B===j.B)){hit=[k.p===j.p||k.q===j.p?j.p:j.q];return 'линии сходятся';}}
+    // две линии на детали с одной стороны (угол между направлениями от центра детали меньше 90°), хоть и не в вершине: тоже тянет в две стороны сразу (#242)
+    if(o.corner===true)for(const [t,pi] of [[ta,j.p],[tb,j.q]]){const d0=dirTo(t,pi,j);for(const id of t.bends){const k=J[id];if(k.p!==pi&&k.q!==pi)continue;let d=Math.abs(d0-dirTo(t,pi,k));if(d>Math.PI)d=2*Math.PI-d;if(d<Math.PI/2-1e-6){hit=[pi];return 'с одной стороны';}}}
     const a1=at(ta,j.p,j.A),b1=at(ta,j.p,j.B),a2=at(tb,j.q,j.A),b2=at(tb,j.q,j.B),th=Math.atan2(b1[1]-a1[1],b1[0]-a1[0])-Math.atan2(b2[1]-a2[1],b2[0]-a2[0]),c=Math.cos(th),s=Math.sin(th);
     const pl=new Map(ta.pl);tb.pl.forEach((f,pi)=>{const x0=c*f.x-s*f.y,y0=s*f.x+c*f.y,ax=c*a2[0]-s*a2[1],ay=s*a2[0]+c*a2[1];pl.set(pi,{c:c*f.c-s*f.s,s:s*f.c+c*f.s,x:x0-ax+a1[0],y:y0-ay+a1[1]});});
     const t={parts:ta.parts.concat(tb.parts),bends:ta.bends.concat(tb.bends,[j.id]),pl},inB=new Set(tb.parts);
@@ -65,7 +68,7 @@ function bendPlan(R,V,o){o=Object.assign({},BEND,o||{});const [SW,SL]=o.sheet||[
       for(const j of ord){if(of1[j.p]===of1[j.q])continue;hit=null;const r=tryJoin(T1,of1,j,Infinity);if(typeof r==='string'){fails.push([j,r,hit]);continue;}T1=r.T;of1=r.of;}
       const left=new Set(g.map(p=>of1[p])).size;if(left===1){const t=T1[of1[g[0]]];T1=T1.slice();T1[of1[g[0]]]=Object.assign({},t,{lock:true});return {T:T1,of:of1,bends:t.bends.length};}
       if(!bestF||left<bestF.left)bestF={left,fails:fails.filter(([j])=>of1[j.p]!==of1[j.q])};}
-    const msg=([j,r,h])=>r==='налезает'?'детали '+nm(h[0])+' и '+nm(h[1])+' налезают друг на друга на развёртке':r==='щель'?'на развёртке детали '+nm(h[0])+' и '+nm(h[1])+' сходятся вплотную, без зазора':r==='не влезает в лист'?'развёртка не влезает в лист':r==='линии сходятся'?'линии сгиба у '+nm(j.p)+' и '+nm(j.q)+' сходятся в одной вершине':r;
+    const msg=([j,r,h])=>r==='налезает'?'детали '+nm(h[0])+' и '+nm(h[1])+' налезают друг на друга на развёртке':r==='щель'?'на развёртке детали '+nm(h[0])+' и '+nm(h[1])+' сходятся вплотную, без зазора':r==='не влезает в лист'?'развёртка не влезает в лист':r==='с одной стороны'?'линии сгиба на детали '+nm(h[0])+' с одной стороны, деталь тянет в две стороны сразу':r==='линии сходятся'?'линии сгиба сходятся в вершине детали '+nm(h[0]):r;
     return {why:[...new Set(bestF.fails.map(msg))].join('; ')||'развёртка не складывается'};};
   let T0=R.parts.map((_,i)=>one(i)),of0=R.parts.map((_,i)=>i);const grp=(o.groups||[]).map((g,gi)=>{if(!g)return null;const r=joinGroup(T0,of0,g);if(r.why)return {ok:false,why:r.why};T0=r.T;of0=r.of;T0[of0[g[0]]].grp=gi;return {ok:true,bends:r.bends,over:r.bends>o.bends};});
   const pass=order=>{let T=T0.slice(),of=of0.slice();const why=new Map(why0),done=new Set();

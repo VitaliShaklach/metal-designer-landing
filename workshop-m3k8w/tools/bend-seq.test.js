@@ -5,9 +5,10 @@ const c={console,TextDecoder,Math,Date};vm.createContext(c);
 vm.runInContext(['mesh','edit','models-poly','figures','plates-horse','prod','slots','sheets','bend','bendseq'].map(f=>fs.readFileSync(path.join(P,f+'.js'),'utf8')).join('\n;\n'),c);
 const run=s=>vm.runInContext(s,c),get=s=>JSON.parse(run(`JSON.stringify(${s})`));
 run(`HE=modelPoly('horse');HR=buildParts(polyBase(HE.V,HE.P,HE.S),1.5,1.5);pairNumbers(HR,HE.V);ids=a=>a.map(n=>HR.parts.find(p=>p.no===n).id);no=pi=>HR.parts[pi].no;
-  SH={sheet:[1250,2500]};BO={t:2,gap:.5,useT:true};EYE=ids([34,36,49,50,51,65]);
+  SH={sheet:[1250,2500]};BO={t:2,gap:.5,useT:true};EYE=ids([47,64,77,78,89,90]);   // #242: ручная группа — цепочка (прежний «глаз» 34…65 — угол коробки, запрещён)
   plan=o=>{const PB=bendPlanBlanks(HR,HE.V,Object.assign({},SH,o),BO);blankNumbers(PB.BL,HR);return PB;};
-  P6=plan({bends:6});G5=P6.BL.find(b=>b.parts.map(no).sort((x,y)=>x-y).join()==='8,14,20,31,32,35,46');
+  P6=plan({bends:6,corner:false});   // Г5 из 7 деталей — заготовка с углом коробки: после #242 автосборка её не делает, порядок гибки проверяем на ней через corner:false
+  G5=P6.BL.find(b=>b.parts.map(no).sort((x,y)=>x-y).join()==='8,14,20,31,32,35,46');
   jid=(a,b)=>G5.bends.find(id=>{const j=P6.P.J[id];return [no(j.p),no(j.q)].sort((x,y)=>x-y).join()===[a,b].sort((x,y)=>x-y).join();});
   CH=[[8,14],[14,20],[20,31],[31,35],[35,46],[46,32]].map(([a,b])=>jid(a,b));
   valid=(b,S)=>{const seen=new Set();return S.steps.length===b.bends.length&&S.steps.every(s=>{const cl=new Set(s.clamp),ok=!seen.has(s.id)&&s.clamp.length+s.move.length===b.parts.length&&
@@ -37,7 +38,7 @@ test('bendSeqApply: номера линий = порядок гибки (1…n �
   assert.deepStrictEqual(m[0],m[1]);
 });
 
-test('все заготовки коня 37 при «до 8» и ручная группа глаза при «до 4» (5 сгибов — больше предела): шаги правильные, вся фигура не дольше 5 с',()=>{
+test('все заготовки коня 37 при «до 8» и ручная группа-цепочка при «до 4» (5 сгибов — больше предела): шаги правильные, вся фигура не дольше 5 с',()=>{
   for(const o of ['{bends:8}','{bends:4,groups:[EYE]}']){
     run(`PB=plan(${o});PB_J=PB.P.J;blankTwins(PB.BL,HR,PB.P.J);T0=Date.now();bendSeqApply(PB.BL,HR,HE.V,PB.P.J,{fresh:true});T1=Date.now()-T0;`);
     console.log(`  ${o}: заготовок ${run('PB.BL.length')}, без помех ${run('PB.BL.filter(b=>b.seq.ok).length')}, ${run('T1')} мс`);

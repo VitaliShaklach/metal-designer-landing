@@ -5,7 +5,7 @@ const c={console,TextDecoder,Math,Date};vm.createContext(c);
 vm.runInContext(['mesh','edit','models-poly','figures','plates-horse','prod','slots','sheets','bend','bendseq'].map(f=>fs.readFileSync(path.join(P,f+'.js'),'utf8')).join('\n;\n'),c);
 const run=s=>vm.runInContext(s,c),get=s=>JSON.parse(run(`JSON.stringify(${s})`));
 run(`HE=modelPoly('horse');HR=buildParts(polyBase(HE.V,HE.P,HE.S),1.5,1.5);pairNumbers(HR,HE.V);no=pi=>HR.parts[pi].no;
-  PB=bendPlanBlanks(HR,HE.V,{sheet:[1250,2500],bends:6},{t:2,gap:.5,useT:true});blankNumbers(PB.BL,HR);bendSeqApply(PB.BL,HR,HE.V,PB.P.J);blankTwins(PB.BL,HR,PB.P.J);
+  PB=bendPlanBlanks(HR,HE.V,{sheet:[1250,2500],bends:6,corner:false},{t:2,gap:.5,useT:true});blankNumbers(PB.BL,HR);bendSeqApply(PB.BL,HR,HE.V,PB.P.J);blankTwins(PB.BL,HR,PB.P.J);
   G5=PB.BL.find(b=>b.parts.map(no).sort((x,y)=>x-y).join()==='8,14,20,31,32,35,46');
   mid=P=>P.reduce((a,q)=>[a[0]+q[0]/P.length,a[1]+q[1]/P.length],[0,0]);flatOf=b=>new Map(b.regions.map(z=>[z.pi,mid(z.pts)]));
   F=bendShapeFrames(G5,HR,HE.V,PB.P.J,{flat:flatOf(G5)});`);
