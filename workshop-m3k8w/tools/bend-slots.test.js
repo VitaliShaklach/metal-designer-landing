@@ -2,7 +2,8 @@
 const test=require('node:test'),assert=require('node:assert'),fs=require('fs'),vm=require('vm'),path=require('path');
 const P=path.join(__dirname,'../../horse-r4t9p/js');   // конь 37 — фигура страницы коня, движок — зеркало мастерской
 const c={console,TextDecoder,Math,Map,Set};vm.createContext(c);
-vm.runInContext(['mesh','edit','models-poly','figures','plates-horse','prod','slots','sheets','bend','bendnode'].map(f=>fs.readFileSync(path.join(P,f+'.js'),'utf8')).join('\n;\n'),c);
+vm.runInContext(['mesh','edit','models-poly','figures','../../workshop-m3k8w/js/plates-horsep37','prod','slots','sheets','bend','bendnode'].map(f=>fs.readFileSync(path.join(P,f+'.js'),'utf8')).join('\n;\n'),c);
+vm.runInContext('MODELS_POLY.horse=MODELS_POLY.horsep37',c);   // числа и номера деталей в тестах — плиты 37; на странице коня с 13.12 — плиты 38
 const run=s=>vm.runInContext(s,c),get=s=>JSON.parse(run(`JSON.stringify(${s})`));
 run(`ST={slotNotch:true,slotD:3};HE=modelPoly('horse');HR=buildParts(polyBase(HE.V,HE.P,HE.S),1.5,1.5);pairNumbers(HR,HE.V);no=p=>HR.parts[p].no;sq=S=>Math.abs(area2(shapeFlat(S)));`);
 

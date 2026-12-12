@@ -5,12 +5,15 @@ const {test, expect} = require('@playwright/test');
 test.use({viewport: {width: 1440, height: 900}});
 test.skip(({isMobile}) => isMobile, 'проверка на десктопе; ширину телефона тест ставит сам');
 
+const P37 = require('fs').readFileSync(require('path').join(__dirname, '../../workshop-m3k8w/js/plates-horsep37.js'), 'utf8').replace('MODELS_POLY.horsep37=', 'MODELS_POLY.horse=');
 const PAGES = [['мастерская', '/workshop-m3k8w/#f=horsep37', 'horsep37'], ['страница коня', '/horse-r4t9p/', 'horse']];
 
 async function open(page, url, fig) {
   const errs = [];
   page.on('pageerror', e => errs.push(e.message));
   page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
+  // числа и номера деталей в этих тестах — плиты 37; на странице коня с 13.12 — плиты 38 (проверка — horse-page.spec.js)
+  if (fig === 'horse') await page.route('**/plates-horse.js*', r => r.fulfill({contentType: 'text/javascript', body: P37}));
   await page.goto(url);
   await page.waitForFunction(`typeof CUR!=="undefined"&&CUR&&ST.fig==="${fig}"&&$("loading").hidden`, null, {timeout: 120000});
   return errs;
