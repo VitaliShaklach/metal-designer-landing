@@ -589,11 +589,13 @@ body.owview #xrayGrp,body.origview #xrayGrp{display:none!important}
 #nodeMsg:empty,#bendGrpHint:empty,#bendGrpList:empty{display:none}
 #nodeMsg.bad,#nodeWarn{color:var(--accent)}
 #bendGrpList{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
-#bendGrpList li{display:flex;gap:6px;align-items:flex-start;justify-content:space-between;font-size:13px;border:1px solid var(--line);background:var(--panel);padding:4px 6px}
+#bendGrpList li{display:flex;flex-wrap:wrap;gap:6px;align-items:flex-start;justify-content:space-between;font-size:13px;border:1px solid var(--line);background:var(--panel);padding:4px 6px}
 #bendGrpList li span{min-width:0;overflow-wrap:anywhere}
 #bendGrpList .gwarn,#bendGrpList small{display:block;font-size:12px;font-weight:500;color:var(--accent)}
 #bendGrpList small{color:var(--muted)}
 #bendGrpList button{flex:none}
+#bendGrpList .mir{flex:none;display:flex;gap:4px;align-items:center;font-size:12px;cursor:pointer}   /* галка «Зеркально» (#240) */
+#bendGrpList .mirwhy{color:var(--accent)}
 #bendGrpList .nsw{flex:none;width:12px;height:12px;margin-top:3px;border:1px solid var(--line)}   /* цвет узла на фигуре */
 #bendGrpList li:hover{border-color:var(--accent)}
 /* #239 режим выбора узла: подсказка, счётчик, «Готово» и «Отмена» — поверх 3D сверху; на телефоне закреплены внизу экрана. Всплывашка отказа — не модальная, гаснет сама */

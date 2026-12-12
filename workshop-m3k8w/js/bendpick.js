@@ -42,15 +42,16 @@ const NODE_COL=['#9fc7e8','#f2c48d','#b9dca0','#e3a9c9','#d8cf8a','#b3aee0'];   
 const NODE_HOT=['#3f8fd1','#e08a1f','#5fa83a','#c9508f','#a99a1f','#6c62c9'];   // тот же узел под наведением строки
 let NODE_HOV=-1,NODE_TOAST_T=0,NODE_FLASH_T=0;   // строка списка под мышью; таймеры: всплывашка гаснет, мигание кончается
 function bendGrpKey(){let h=0;CUR.R.partOf.forEach(x=>{h=(Math.imul(h,31)+x)|0;});return 'bend-groups:'+ST.name+':'+CUR.R.parts.length+':'+h;}
-function bendNodesNow(){if(!CUR)return [];const k=bendGrpKey();if(k!==BGRP.key){BGRP.key=k;let a=[];try{a=JSON.parse(store(k)||'[]');}catch(e){a=[];}BGRP.list=nodeLoad(a,CUR.R.parts.length);}
+function bendNodesNow(){if(!CUR)return [];const k=bendGrpKey();if(k!==BGRP.key){BGRP.key=k;let a=[];try{a=JSON.parse(store(k)||'[]');}catch(e){a=[];}BGRP.list=nodeLoad(a,CUR.R.parts.length);nodeRelinkNow();}
   return BGRP.list;}
 const bendGroupsNow=()=>nodeGroups(bendNodesNow());
+function nodeRelinkNow(){const [o,bo]=nodeOpts();nodeRelink(CUR.R,CUR.M3.V,BGRP.list,o,bo);}   // зеркала следуют за основными узлами (#240)
 function bendGrpSave(){store(BGRP.key,JSON.stringify(BGRP.list));}
 const nDet=n=>n+' '+plural(n,'деталь','детали','деталей'),nBend=n=>n+' '+plural(n,'сгиб','сгиба','сгибов');
 const bendNos=g=>g.map(pi=>CUR.R.parts[pi].no).sort((a,b)=>a-b).join(', ');
 const nodeOpts=()=>{const [W,H]=sheetWL();return [{sheet:[H,W],bends:ST.bendN},{t:ST.t,gap:ST.gap,useT:ST.useT}];};
 // детали других узлов: id → номер узла (с 1); skip — узел, который сейчас правим
-function nodeBusy(skip){const m=new Map();bendNodesNow().forEach((x,i)=>{if(i!==skip)x.parts.forEach(pi=>m.set(pi,i+1));});return m;}
+function nodeBusy(skip){const m=new Map();bendNodesNow().forEach((x,i)=>{if(i!==skip){x.parts.forEach(pi=>m.set(pi,i+1));if(x.twin)x.twin.forEach(pi=>m.set(pi,i+1));}});return m;}
 function nodeSay(t,bad){const m=$('nodeMsg');m.textContent=t||'';m.classList.toggle('bad',!!bad);$('nodeWhy').textContent=bad?t:'';}   // nodeWhy — та же причина в полосе «Готово / Отмена» (на телефоне панель убрана)
 const NODE_WARN_TXT='больше '+NODE_WARN+' деталей — гнуть сложнее: согнутое может упереться в стол или тиски, ошибка в одном угле перекосит весь кусок';
 function nodeCandNow(){const N=ST.node,[o,bo]=nodeOpts();N.cand=N.parts.length?nodeCandidates(CUR.R,CUR.M3.V,N.parts,nodeBusy(N.i),o,bo):new Set();}
@@ -66,14 +67,14 @@ function nodeTapUI(pi){const N=ST.node;if(!N||!CUR||pi<0)return;const [o,bo]=nod
   const t=r.own?r.why[0].toUpperCase()+r.why.slice(1):'Деталь '+no+': '+r.why;
   nodeToast(t);nodeSay(t,true);N.flash=pi;renderAll();clearTimeout(NODE_FLASH_T);NODE_FLASH_T=setTimeout(()=>{if(ST.node===N&&N.flash===pi){N.flash=-1;renderAll();}},600);}
 function nodeOk(){const N=ST.node;if(!N)return;if(!CUR||N.key!==bendGrpKey()){nodeEnd();nodeSay('Фигура поменялась — узел не сохранён, номера деталей уже другие.',true);renderAll();return;}if(N.parts.length<2){nodeSay('Выберите хотя бы две детали — или «Отмена».',true);return;}
-  const L=bendNodesNow(),x={parts:N.parts.slice(),mirror:false,twin:null,why:''},k=N.i>=0&&L[N.i]?N.i:L.length;L[k]=x;bendGrpSave();nodeEnd();
-  nodeSay(`Узел ${k+1}: ${nDet(x.parts.length)} — одна заготовка, ${nBend(x.parts.length-1)}.`);recalc();}
+  const L=bendNodesNow(),k=N.i>=0&&L[N.i]?N.i:L.length,x={parts:N.parts.slice(),mirror:k<L.length?L[k].mirror:true,twin:null,why:''};L[k]=x;nodeRelinkNow();bendGrpSave();nodeEnd();
+  nodeSay(`Узел ${k+1}: ${nDet(x.parts.length)} — одна заготовка, ${nBend(x.parts.length-1)}.${x.twin?' Зеркальный узел построен.':x.why?' Зеркало не построено: '+x.why+'.':''}`);recalc();}
 function nodeCancel(){if(!ST.node)return;nodeEnd();nodeSay('');renderAll();}
 // цвета для build3D (ui.js): в режиме — выбранные оранжевые, отказ красный, кого можно добавить — светло-зелёные (o.near), остальное притушено (o.dim); вне режима — узлы бледными цветами
 function nodeBuildOpts(){if(!CUR)return {};const N=ST.node,multi=new Map();if(!N&&(ST.edit||typeof ANG!=='undefined'&&ANG.on))return {};   // «Углы» и правка фигуры — со своими цветами
   if(N){N.parts.forEach(pi=>multi.set(pi,'#d0561f'));if(N.flash>=0)multi.set(N.flash,'#d01f1f');const near=new Set([...N.cand].filter(pi=>!multi.has(pi)));
     return {multi,near,dim:N.parts.length?new Set(CUR.R.parts.map((_,i)=>i).filter(pi=>!multi.has(pi)&&!near.has(pi))):null};}
-  const keep=pi=>pi===ST.sel||ST.xray&&ST.xset.has(pi);bendNodesNow().forEach((x,i)=>x.parts.forEach(pi=>{if(!keep(pi))multi.set(pi,(i===NODE_HOV?NODE_HOT:NODE_COL)[i%NODE_COL.length]);}));
+  const keep=pi=>pi===ST.sel||ST.xray&&ST.xset.has(pi);bendNodesNow().forEach((x,i)=>x.parts.concat(x.twin||[]).forEach(pi=>{if(!keep(pi))multi.set(pi,(i===NODE_HOV?NODE_HOT:NODE_COL)[i%NODE_COL.length]);}));
   return multi.size?{multi}:{};}
 function bendGrpUI(){const on=!!ST.bend,L=CUR?bendNodesNow():[],res=CUR&&CUR.BG||[];
   if(ST.node&&(!CUR||bendGrpKey()!==ST.node.key)){nodeEnd();nodeSay('');}   // другая фигура или разбиение во время выбора — режим закрыт, номера старые
@@ -82,12 +83,13 @@ function bendGrpUI(){const on=!!ST.bend,L=CUR?bendNodesNow():[],res=CUR&&CUR.BG|
   $('nodeWarn').hidden=$('nodeBarWarn').hidden=k<=NODE_WARN;$('nodeWarn').textContent=$('nodeBarWarn').textContent=NODE_WARN_TXT;
   $('bendGrpHint').textContent=!on?'При «Без гибки» не работает — выберите предел деталей.':N?(N.i>=0?`Правим узел ${N.i+1}. `:'')+'Кликайте детали на фигуре — подходящие подсвечены зелёным. Узел — от 2 до '+NODE_MAX+' деталей.':'';
   $('bendGrpList').innerHTML=L.map((x,i)=>{const r=res[i],b=on&&r&&r.ok&&CUR.BL?CUR.BL.find(y=>y.grp===i):null,n=x.parts.length;
-    return `<li data-i="${i}"><i class="nsw" style="background:${NODE_COL[i%NODE_COL.length]}"></i><span>Узел ${i+1}: ${nDet(n)} (${bendNos(x.parts)}), ${nBend(n-1)}${b?` — Г${b.no}`:''}${n>NODE_WARN?`<b class="gwarn">${NODE_WARN_TXT}</b>`:''}${b&&r.over?`<b class="gwarn">больше предела «до ${ST.bendN+1} деталей в узле» — гнуть сложнее</b>`:''}${on&&r&&!r.ok?`<b class="gwarn">не вышел: ${esc(r.why)}</b>`:''}${on?'':'<small>не действует: без гибки</small>'}</span><button type="button" data-edit="${i}"${N||!on?' disabled':''}>Править</button><button type="button" data-del="${i}"${N?' disabled':''}>Убрать</button></li>`;}).join('');}
+    return `<li data-i="${i}"><i class="nsw" style="background:${NODE_COL[i%NODE_COL.length]}"></i><span>Узел ${i+1}: ${nDet(n)} (${bendNos(x.parts)}), ${nBend(n-1)}${b?` — Г${b.no}`:''}${n>NODE_WARN?`<b class="gwarn">${NODE_WARN_TXT}</b>`:''}${b&&r.over?`<b class="gwarn">больше предела «до ${ST.bendN+1} деталей в узле» — гнуть сложнее</b>`:''}${on&&r&&!r.ok?`<b class="gwarn">не вышел: ${esc(r.why)}</b>`:''}${x.twin?`<small class="mirnote">зеркальный узел: ${nDet(x.twin.length)} (${bendNos(x.twin)})</small>`:x.mirror&&x.why?`<b class="gwarn mirwhy">зеркало не строится: ${esc(x.why)}</b>`:''}${on?'':'<small>не действует: без гибки</small>'}</span><label class="mir"><input type="checkbox" data-mir="${i}"${x.mirror?' checked':''}${N?' disabled':''}> Зеркально</label><button type="button" data-edit="${i}"${N||!on?' disabled':''}>Править</button><button type="button" data-del="${i}"${N?' disabled':''}>Убрать</button></li>`;}).join('');}
 $('bNodeNew').addEventListener('click',()=>{if(!ST.node)nodeStart(-1);});
 $('bNodeOk').addEventListener('click',nodeOk);
 $('bNodeCancel').addEventListener('click',nodeCancel);
 $('bendGrpList').addEventListener('click',e=>{const d=e.target.closest('button[data-del]'),ed=e.target.closest('button[data-edit]');if(ST.node)return;
-  if(ed){nodeStart(+ed.dataset.edit);return;}if(!d)return;const i=+d.dataset.del;BGRP.list.splice(i,1);bendGrpSave();NODE_HOV=-1;nodeSay(`Узел ${i+1} убран — его детали снова в общей раскладке.`);recalc();});
+  if(ed){nodeStart(+ed.dataset.edit);return;}if(!d)return;const i=+d.dataset.del;BGRP.list.splice(i,1);nodeRelinkNow();bendGrpSave();NODE_HOV=-1;nodeSay(`Узел ${i+1} убран — его детали снова в общей раскладке.`);recalc();});
+$('bendGrpList').addEventListener('change',e=>{const m=e.target.closest('input[data-mir]');if(!m||ST.node)return;const i=+m.dataset.mir,x=BGRP.list[i];if(!x)return;x.mirror=m.checked;nodeRelinkNow();bendGrpSave();nodeSay(x.mirror?(x.twin?`Узел ${i+1}: зеркальный узел построен.`:`Узел ${i+1}: зеркало не строится — ${x.why}.`):`Узел ${i+1}: зеркальный узел убран.`,x.mirror&&!x.twin);recalc();});
 // наведение на строку списка подсвечивает узел на фигуре
 $('bendGrpList').addEventListener('mouseover',e=>{const li=e.target.closest('li[data-i]'),i=li?+li.dataset.i:-1;if(ST.node||i===NODE_HOV)return;NODE_HOV=i;renderAll();});
 $('bendGrpList').addEventListener('mouseleave',()=>{if(NODE_HOV<0)return;NODE_HOV=-1;if(!ST.node)renderAll();});

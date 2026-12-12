@@ -189,8 +189,9 @@ async function clickPart(page, no) {
   }
   expect(p, `деталь ${no} видна на экране`).not.toBeNull(); await page.mouse.click(p.x, p.y);
 }
-const grpParts = page => page.evaluate('CUR.BL.filter(b=>b.grp!=null).map(b=>b.parts.map(pi=>CUR.R.parts[pi].no).sort((a,b)=>a-b))');
+const grpParts = page => page.evaluate('CUR.BL.filter(b=>b.grp!=null&&b.grp<BGRP.list.length).map(b=>b.parts.map(pi=>CUR.R.parts[pi].no).sort((a,b)=>a-b))');
 async function pickLimit(page, n) { await page.selectOption('#sBend', String(n)); }
+const grpAll = page => page.evaluate('CUR.BL.filter(b=>b.grp!=null).sort((a,b)=>a.grp-b.grp).map(b=>b.parts.map(pi=>CUR.R.parts[pi].no).sort((a,b)=>a-b))');
 const noDialogs = page => { const d = []; page.on('dialog', x => { d.push(x.message()); x.dismiss(); }); return d; };
 
 for (const [name, url, fig] of PAGES) {
@@ -216,7 +217,7 @@ for (const [name, url, fig] of PAGES) {
     await expect(page.locator('#bendGrpList li')).toContainText('больше 5 деталей — гнуть сложнее');
     await expect(page.locator('#nodeMsg')).toContainText('одна заготовка');
     await expect.poll(() => grpParts(page)).toEqual([EYE]);
-    expect(await page.evaluate('[...nodeBuildOpts().multi.keys()].length')).toBe(6);   // узел на фигуре своим бледным цветом
+    expect(await page.evaluate('[...nodeBuildOpts().multi.keys()].length')).toBe(12);   // узел на фигуре своим бледным цветом, и зеркальный (#240): 6 + 6
     await page.reload(); await page.waitForFunction(`typeof CUR!=="undefined"&&CUR&&$("loading").hidden`, null, {timeout: 120000});
     await bendSec(page); await pickLimit(page, 4);
     await expect(page.locator('#bendGrpList li')).toHaveCount(1);
@@ -438,6 +439,75 @@ for (const [name, url, fig] of PAGES) {
     expect(r.frames.map(f => f.now)).toEqual([0, 1, 1, 1, 1, 1, 1]);
     expect(r.frames.map(f => f.next)).toEqual([1, 1, 1, 1, 1, 1, 0]);
     expect(r.sheets).toBeGreaterThanOrEqual(r.blanks);
+    expect(errs).toEqual([]);
+  });
+}
+
+// #240 зеркальный узел: узел на одной стороне сразу строит такой же на другой; пара связана; галка «Зеркально»; когда зеркало не строится — причина
+const EYE1 = EYE.map(n => n + 0.1);
+for (const [name, url, fig] of PAGES) {
+  test(`${name}: зеркальный узел — узел глаза даёт узел второго глаза с тем же числом деталей; правка и «Убрать» ведут второй; галка «Зеркально»`, async ({page}) => {
+    test.slow();
+    const errs = await open(page, url, fig); const dlg = noDialogs(page); await bendSec(page); await pickLimit(page, 4);
+    await makeNode(page, EYE);
+    const li = page.locator('#bendGrpList li');
+    await expect(li).toHaveCount(1);
+    await expect(li.locator('input[data-mir]')).toBeChecked();   // по умолчанию включена
+    await expect(li).toContainText('зеркальный узел: 6 деталей (34.1, 36.1, 49.1, 50.1, 51.1, 65.1)');
+    await expect.poll(() => grpAll(page)).toEqual([EYE, EYE1]);   // в расчёт идут обе группы: основная и зеркальная
+    expect(await page.evaluate('[...nodeBuildOpts().multi.keys()].length')).toBe(12);   // оба узла закрашены
+    // правка основного: снять 65 — зеркальный теряет 65.1
+    await li.locator('button[data-edit]').click();
+    await tapNo(page, 65);
+    await page.click('#bNodeOk');
+    await expect(li).toContainText('Узел 1: 5 деталей (34, 36, 49, 50, 51)');
+    await expect(li).toContainText('зеркальный узел: 5 деталей (34.1, 36.1, 49.1, 50.1, 51.1)');
+    await expect.poll(() => grpAll(page)).toEqual([[34, 36, 49, 50, 51], [34.1, 36.1, 49.1, 50.1, 51.1]]);
+    // галка снята — зеркального узла нет, основной на месте
+    await li.locator('input[data-mir]').uncheck();
+    await expect(li).not.toContainText('зеркальный узел');
+    await expect.poll(() => grpAll(page)).toEqual([[34, 36, 49, 50, 51]]);
+    await li.locator('input[data-mir]').check();
+    await expect.poll(() => grpAll(page)).toHaveLength(2);
+    // галка переживает перезагрузку
+    await page.reload(); await page.waitForFunction(`typeof CUR!=="undefined"&&CUR&&$("loading").hidden`, null, {timeout: 120000});
+    await bendSec(page); await pickLimit(page, 4);
+    await expect(li.locator('input[data-mir]')).toBeChecked();
+    await expect(li).toContainText('зеркальный узел: 5 деталей');
+    // «Убрать» убирает оба
+    await li.locator('button[data-del]').click();
+    await expect(li).toHaveCount(0);
+    await expect.poll(() => grpAll(page)).toEqual([]);
+    expect(dlg).toEqual([]); expect(errs).toEqual([]);
+  });
+
+  test(`${name}: зеркало не строится — причина словами в строке узла, основной узел на месте; зеркальная деталь занята — «уже в узле»`, async ({page}) => {
+    test.slow();
+    const errs = await open(page, url, fig); await bendSec(page); await pickLimit(page, 4);
+    // деталь на середине (пара — она сама) с соседом, который гнётся вместе с ней
+    const mid = await page.evaluate(() => { const tw = partTwins(CUR.R, CUR.M3.V), [o, bo] = nodeOpts();
+      for (let i = 0; i < tw.length; i++) if (tw[i] === i) for (const q of nodeAdj(CUR.R).get(i)) { if (nodeTap(CUR.R, CUR.M3.V, [i], q, new Map(), o, bo).ok) return [CUR.R.parts[i].no, CUR.R.parts[q].no]; } return null; });
+    expect(mid).not.toBeNull();
+    await makeNode(page, mid);
+    const li = page.locator('#bendGrpList li');
+    await expect(li).toHaveCount(1);
+    await expect(li).toContainText('Узел 1: 2 детали');   // основной на месте
+    await expect(li).toContainText('зеркало не строится');
+    await expect(li).toContainText(/на середине|нет зеркальной пары/);
+    await expect(li.locator('input[data-mir]')).toBeChecked();
+    await expect.poll(() => grpAll(page)).toHaveLength(1);
+    // второй узел: 34.1 и 36.1 (зеркальные детали первого глаза) заняты — зеркало следующего не строится, причина с номером узла
+    await li.locator('button[data-del]').click();
+    await makeNode(page, [34, 36]);
+    await makeNode(page, [49, 51]);
+    await expect(li).toHaveCount(2);
+    await expect(li.nth(0)).toContainText('зеркальный узел: 2 детали (34.1, 36.1)');
+    await expect(li.nth(1)).toContainText('зеркальный узел: 2 детали (49.1, 51.1)');
+    // клик по детали зеркала другого узла — отказ «уже в узле 1»
+    await page.click('#bNodeNew');
+    await tapNo(page, 36.1);
+    await expect(page.locator('#nodeToast')).toContainText('уже в узле 1');
+    await page.click('#bNodeCancel');
     expect(errs).toEqual([]);
   });
 }

@@ -93,3 +93,60 @@ test('own — в причине уже назван номер детали (в�
 test('nodeGroups — что отдать в bendPlanBlanks: детали каждого узла',()=>{
   assert.deepStrictEqual(get('nodeGroups([{parts:[1,2],mirror:false,twin:null,why:""},{parts:[5,6,7],mirror:false,twin:null,why:""}])'),[[1,2],[5,6,7]]);
 });
+
+// #240 зеркальный узел: пара связана, причины словами, основной на месте
+run(`TW=partTwins(HR,HE.V);twNos=a=>a.map(pi=>HR.parts[pi].no).sort((x,y)=>x-y);`);
+test('зеркало глаза: детали другой стороны (34.1 …), столько же деталей, развёртка проходит',()=>{
+  const r=get('nodeMirror(HR,HE.V,EYE,TW,new Map(),SH,BO)');
+  assert.ok(!r.why,r.why);assert.strictEqual(r.parts.length,6);
+  assert.deepStrictEqual(get(`twNos(${JSON.stringify(r.parts)})`),[34.1,36.1,49.1,50.1,51.1,65.1]);
+  assert.ok(r.parts.every(pi=>!get('EYE').includes(pi)));
+});
+test('зеркало не строится: деталь на середине — причина словами',()=>{
+  run(`MID=HR.parts.map((_,i)=>i).find(i=>TW[i]===i)`);
+  assert.ok(get('MID')>=0,'на коне есть деталь на середине');
+  const r=get('nodeMirror(HR,HE.V,[MID],TW,new Map(),SH,BO)');
+  assert.ok(!r.parts);assert.match(r.why,/на середине/);assert.match(r.why,new RegExp(String(get('HR.parts[MID].no'))));
+});
+test('зеркало не строится: пары нет — причина словами',()=>{
+  const r=get('nodeMirror(HR,HE.V,EYE,TW.map((t,i)=>i===EYE[0]?-1:t),new Map(),SH,BO)');
+  assert.ok(!r.parts);assert.match(r.why,/нет зеркальной пары/);
+});
+test('зеркало не строится: зеркальная деталь занята другим узлом — «уже в узле 2»',()=>{
+  const r=get('nodeMirror(HR,HE.V,EYE,TW,new Map([[TW[EYE[1]],2]]),SH,BO)');
+  assert.ok(!r.parts);assert.match(r.why,/уже в узле 2/);
+});
+test('зеркало не строится: зеркальные детали не соединены или не складываются — причина',()=>{
+  const r=get('nodeMirror(HR,HE.V,EYE,TW.map((t,i)=>i===EYE[0]?TW[EYE[5]]:t),new Map(),SH,BO)');
+  assert.ok(!r.parts);assert.ok(r.why.length>5);
+});
+test('зеркало не строится: зеркальная деталь уже в самом узле — причина',()=>{
+  const r=get('nodeMirror(HR,HE.V,[EYE[0],TW[EYE[0]]],TW,new Map(),SH,BO)');
+  assert.ok(!r.parts);assert.ok(r.why);
+});
+test('nodeRelink: зеркало следует за основным; снятая галка — зеркала нет; основной на месте при отказе',()=>{
+  run(`LST=[{parts:EYE.slice(),mirror:true,twin:null,why:''}];nodeRelink(HR,HE.V,LST,SH,BO)`);
+  assert.deepStrictEqual(get('twNos(LST[0].twin)'),[34.1,36.1,49.1,50.1,51.1,65.1]);
+  run(`LST[0].parts=ids([34,36]);nodeRelink(HR,HE.V,LST,SH,BO)`);
+  assert.deepStrictEqual(get('twNos(LST[0].twin)'),[34.1,36.1]);
+  run(`LST[0].mirror=false;nodeRelink(HR,HE.V,LST,SH,BO)`);
+  assert.strictEqual(get('LST[0].twin'),null);assert.strictEqual(get('LST[0].why'),'');
+  run(`LST[0].mirror=true;LST[0].parts=[MID,...ids([34])];nodeRelink(HR,HE.V,LST,SH,BO)`);
+  assert.strictEqual(get('LST[0].twin'),null);assert.ok(get('LST[0].why').length>3);assert.strictEqual(get('LST[0].parts.length'),2);
+});
+test('nodeRelink: основные узлы главнее зеркал — зеркало чужого узла не отбирает деталь у основного',()=>{
+  run(`LS2=[{parts:ids([34,36]),mirror:true,twin:null,why:''},{parts:ids([34.1,36.1]),mirror:true,twin:null,why:''}];nodeRelink(HR,HE.V,LS2,SH,BO)`);
+  assert.strictEqual(get('LS2[0].twin'),null);assert.match(get('LS2[0].why'),/уже в узле 2/);
+  assert.strictEqual(get('LS2[1].twin'),null);
+});
+test('nodeGroups: основные по порядку, потом зеркальные у узлов с включённой галкой',()=>{
+  assert.deepStrictEqual(get('nodeGroups([{parts:[1,2],mirror:true,twin:[11,12],why:""},{parts:[5,6],mirror:false,twin:null,why:""},{parts:[7,8],mirror:true,twin:null,why:"нет"}])'),[[1,2],[5,6],[7,8],[11,12]]);
+});
+test('nodeLoad хранит галку «Зеркально» нового формата; старый формат — без зеркала',()=>{
+  assert.strictEqual(get('nodeLoad([{parts:[9,10],mirror:true,twin:[1,2],why:""}],176)[0].mirror'),true);
+  assert.strictEqual(get('nodeLoad([{parts:[9,10],mirror:true,twin:[1,2],why:""}],176)[0].twin'),null);
+});
+test('«Без гибки» не нужна: расчёт с узлом и зеркалом даёт две группы',()=>{
+  run(`LS3=[{parts:EYE.slice(),mirror:true,twin:null,why:''}];nodeRelink(HR,HE.V,LS3,SH,BO);PB3=bendPlanBlanks(HR,HE.V,Object.assign({groups:nodeGroups(LS3)},SH),BO)`);
+  assert.deepStrictEqual(get('PB3.groups.map(g=>g.ok)'),[true,true]);
+});

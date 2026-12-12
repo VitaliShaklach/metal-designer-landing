@@ -35,7 +35,24 @@ function nodeCandidates(R,V,node,busy,o,bo){const free=pi=>!(busy&&busy.has(pi))
 function nodeLoad(a,n){if(!Array.isArray(a))return [];const used=new Set(),out=[];
   a.forEach(x=>{const parts=Array.isArray(x)?x:x&&Array.isArray(x.parts)?x.parts:null;if(!parts||parts.length<2)return;
     if(!parts.every(pi=>Number.isInteger(pi)&&pi>=0&&pi<n)||new Set(parts).size!==parts.length||parts.some(pi=>used.has(pi)))return;
-    parts.forEach(pi=>used.add(pi));out.push({parts:parts.slice(),mirror:false,twin:null,why:''});});
+    parts.forEach(pi=>used.add(pi));out.push({parts:parts.slice(),mirror:!Array.isArray(x)&&x.mirror===true,twin:null,why:''});});
   return out;}
-// что отдать в bendPlanBlanks({groups}): детали каждого узла по порядку (индекс группы = индекс узла)
-const nodeGroups=nodes=>nodes.map(x=>x.parts);
+/* #240 зеркальный узел: те же детали на другой стороне (глаза коня). tw — partTwins(R,V) (пара / сама / −1); busy — детали других узлов и чужих зеркал (id → номер узла с 1).
+   → {parts} | {why}: зеркало не строится — причина словами, основной узел остаётся как был */
+function nodeMirror(R,V,node,tw,busy,o,bo){const no=pi=>R.parts[pi].no,out=[];
+  for(const pi of node){const t=tw[pi];
+    if(t===pi)return {why:'деталь '+no(pi)+' на середине — зеркальной пары нет'};
+    if(t==null||t<0)return {why:'у детали '+no(pi)+' нет зеркальной пары'};
+    if(node.includes(t))return {why:'зеркальная деталь '+no(t)+' уже в этом узле'};
+    if(busy&&busy.has(t))return {why:'зеркальная деталь '+no(t)+' уже в узле '+busy.get(t)};
+    out.push(t);}
+  if(!nodeLinked(R,out))return {why:'зеркальные детали не соединены общими сторонами'};
+  if(out.length>1){const r=nodeCheck(R,V,out,o,bo);if(!r.ok)return {why:'зеркальный узел не складывается: '+r.why};}
+  return {parts:out};}
+// пересчитать зеркала всех узлов по порядку (list меняется на месте): основные детали всех узлов главнее зеркал, зеркало узла 1 главнее зеркала узла 2
+function nodeRelink(R,V,list,o,bo){const tw=partTwins(R,V),busy=new Map();list.forEach((x,i)=>x.parts.forEach(pi=>busy.set(pi,i+1)));
+  list.forEach((x,i)=>{x.twin=null;x.why='';if(!x.mirror)return;
+    const b=new Map(busy);x.parts.forEach(pi=>b.delete(pi));const r=nodeMirror(R,V,x.parts,tw,b,o,bo);
+    if(r.parts){x.twin=r.parts;r.parts.forEach(pi=>busy.set(pi,i+1));}else x.why=r.why;});}
+// что отдать в bendPlanBlanks({groups}): детали каждого узла по порядку (индекс группы = индекс узла), потом зеркальные у узлов с галкой «Зеркально»
+const nodeGroups=nodes=>nodes.map(x=>x.parts).concat(nodes.filter(x=>x.mirror&&x.twin).map(x=>x.twin));
