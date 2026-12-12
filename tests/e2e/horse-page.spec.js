@@ -28,11 +28,13 @@ const shown = page => page.evaluate(() => { const m = root.children.find(o => o.
   const XO = ST.xray && ST.xshow && ST.xset.size ? ST.xset : null, want = CUR.R.edges.filter(e => !XO || e.p.some(p => XO.has(p))).length * 2;
   return {vis: [...vis].sort((a, b) => a - b), segs, want, nums: LBL.filter(l => l.element && l.element.classList.contains('pno')).length}; });
 
+// #245: умолчание — полуавтомат и зазор 1 мм; числа этих тестов — для «TIG, зазор 0,5», ставим их явно в начале
+const pinTig = page => page.evaluate(() => { $('sWeld').value = 'tig'; $('sWeld').dispatchEvent(new Event('change')); return new Promise(r => setTimeout(r, 400)); });
 async function open(page) {
   const errs = [];
   page.on('pageerror', e => errs.push(e.message));
   page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
-  await page.goto(HORSE); await horseReady(page);
+  await page.goto(HORSE); await horseReady(page); await pinTig(page);
   return errs;
 }
 
@@ -251,7 +253,7 @@ test('конь: «Вид» со швами — все швы одним объе
 test('конь: раздел «Гибка» после «Металла», «Граней» и «Пропорций как в модели» нет', async ({page}) => {
   const errs = [];
   page.on('pageerror', e => errs.push(e.message));
-  await page.goto(HORSE); await horseReady(page);
+  await page.goto(HORSE); await horseReady(page); await pinTig(page);
   const g = await page.$$eval('.grp[data-g]', a => a.map(e => e.dataset.g));
   expect(g.indexOf('bend')).toBe(g.indexOf('metal') + 1);
   expect(g).not.toContain('faces');

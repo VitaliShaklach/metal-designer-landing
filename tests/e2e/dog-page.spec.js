@@ -7,11 +7,13 @@ test.skip(({isMobile}) => isMobile, 'страница добермана — п�
 
 const DOG = '/dog-k7q2m/';
 const dogReady = page => page.waitForFunction(() => typeof CUR !== 'undefined' && CUR && $('loading').hidden && !camAnim, null, {timeout: 120000});
+// #245: умолчание — полуавтомат и зазор 1 мм; числа этих тестов — для «TIG, зазор 0,5», ставим их явно в начале
+const pinTig = page => page.evaluate(() => { $('sWeld').value = 'tig'; $('sWeld').dispatchEvent(new Event('change')); return new Promise(r => setTimeout(r, 400)); });
 async function open(page, url = DOG) {
   const errs = [];
   page.on('pageerror', e => errs.push(e.message));
   page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
-  await page.goto(url); await dogReady(page);
+  await page.goto(url); await dogReady(page); await pinTig(page);
   return errs;
 }
 

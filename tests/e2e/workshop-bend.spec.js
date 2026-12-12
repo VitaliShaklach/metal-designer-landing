@@ -8,6 +8,8 @@ test.skip(({isMobile}) => isMobile, 'проверка на десктопе; ш�
 const P37 = require('fs').readFileSync(require('path').join(__dirname, '../../workshop-m3k8w/js/plates-horsep37.js'), 'utf8').replace('MODELS_POLY.horsep37=', 'MODELS_POLY.horse=');
 const PAGES = [['мастерская', '/workshop-m3k8w/#f=horsep37', 'horsep37'], ['страница коня', '/horse-r4t9p/', 'horse']];
 
+// #245: умолчание — полуавтомат и зазор 1 мм; числа этих тестов — для «TIG, зазор 0,5», ставим их явно в начале
+const pinTig = page => page.evaluate(() => { $('sWeld').value = 'tig'; $('sWeld').dispatchEvent(new Event('change')); return new Promise(r => setTimeout(r, 400)); });
 async function open(page, url, fig) {
   const errs = [];
   page.on('pageerror', e => errs.push(e.message));
@@ -16,6 +18,7 @@ async function open(page, url, fig) {
   if (fig === 'horse') await page.route('**/plates-horse.js*', r => r.fulfill({contentType: 'text/javascript', body: P37}));
   await page.goto(url);
   await page.waitForFunction(`typeof CUR!=="undefined"&&CUR&&ST.fig==="${fig}"&&$("loading").hidden`, null, {timeout: 120000});
+  await pinTig(page);
   return errs;
 }
 const bendSec = page => page.click('.grp[data-g="bend"] .gt');   // #237: гибка — свой раздел после «Металла»

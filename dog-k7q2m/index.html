@@ -6,9 +6,9 @@
 <title>Доберман 11 — фигура из листа · Редактор</title>
 <meta name="description" content="Доберман из листа металла. Растягивайте фигуру — детали, масса, длина реза и швов пересчитываются.">
 <link rel="icon" href="../editor/mangal/img/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../fonts/fonts.css?v=2026-12-13a">
-<link rel="stylesheet" href="../editor/editor.css?v=2026-12-13a">
-<link rel="stylesheet" href="css/style.css?v=2026-12-13a">
+<link rel="stylesheet" href="../fonts/fonts.css?v=2026-12-13b">
+<link rel="stylesheet" href="../editor/editor.css?v=2026-12-13b">
+<link rel="stylesheet" href="css/style.css?v=2026-12-13b">
 </head>
 <body>
 <div class="edbar">
@@ -79,7 +79,7 @@
             <label>Материал<select id="sMat"><option value="steel">Сталь</option><option value="inox">Нержавейка</option><option value="corten">Кортен</option><option value="alu">Алюминий</option></select></label></div>
           <div class="row2"><label>Лист<select id="sSheet"><option value="1000x2000">1000 × 2000</option><option value="1250x2500" selected>1250 × 2500</option><option value="1500x3000">1500 × 3000</option><option value="1500x6000">1500 × 6000</option><option value="own">Свой размер</option></select></label>
             <label>Резка<select id="sCut"><option value="laser" selected>Лазер</option><option value="plasma">Плазма</option></select></label></div>
-          <div class="row2"><label>Сварка<select id="sWeld"><option value="tig" selected>TIG (аргон)</option><option value="mig">Полуавтомат (MIG/MAG)</option></select></label><label>Зазор под сварку, мм<input class="inp" id="sGap" type="number" value="0.5" min="0" step=".5"></label></div>
+          <div class="row2"><label>Сварка<select id="sWeld"><option value="tig">TIG (аргон)</option><option value="mig" selected>Полуавтомат (MIG/MAG)</option></select></label><label>Зазор под сварку, мм<input class="inp" id="sGap" type="number" value="1" min="0" step=".5"></label></div>
           <div class="row2"><label>Между деталями на листе, мм<input class="inp" id="sNGap" type="number" value="5" min="1" step=".5"></label></div>
           <label class="chk"><input type="checkbox" id="cUseT" checked><span>Учитывать толщину листа</span></label>
           <label class="chk"><input type="checkbox" id="cEngrave" checked><span>Гравировка деталей</span></label>
@@ -158,26 +158,26 @@
 </div>
 
 <div class="zoom" id="zoom" hidden><div class="zoombar"><span id="zoomTtl"></span><button type="button" id="zoomOut" aria-label="Мельче">−</button><span id="zoomK">100%</span><button type="button" id="zoomIn" aria-label="Крупнее">+</button><button type="button" id="zoomFit">Весь лист</button><button type="button" id="zoomX" aria-label="Закрыть">✕</button></div><div class="zoombox" id="zoomBox"></div></div>
-<script src="../vendor/three/three.min.js?v=2026-12-13a"></script>
-<script src="../vendor/three/OrbitControls.js?v=2026-12-13a"></script>
-<script src="../vendor/three/CSS2DRenderer.js?v=2026-12-13a"></script>
-<script src="../editor/common/calc.js?v=2026-12-13a"></script>
-<script src="js/mesh.js?v=2026-12-13a"></script>
-<script src="js/models-poly.js?v=2026-12-13a"></script>
-<script src="js/figures.js?v=2026-12-13a"></script>
-<script src="js/plates-doberman11.js?v=2026-12-13a"></script>
-<script src="js/edit.js?v=2026-12-13a"></script>
-<script src="js/trace.js?v=2026-12-13a"></script>
-<script src="js/view3d.js?v=2026-12-13a"></script>
-<script src="js/prod.js?v=2026-12-13a"></script>
-<script src="js/bend.js?v=2026-12-13a"></script>
-<script src="js/bend3d.js?v=2026-12-13a"></script>
-<script src="js/slots.js?v=2026-12-13a"></script>
-<script src="js/sheets.js?v=2026-12-13a"></script>
-<script src="js/ui.js?v=2026-12-13a"></script>
-<script src="js/angles-core.js?v=2026-12-13a"></script>
-<script src="js/angles.js?v=2026-12-13a"></script>
-<script src="js/tips.js?v=2026-12-13a"></script>
+<script src="../vendor/three/three.min.js?v=2026-12-13b"></script>
+<script src="../vendor/three/OrbitControls.js?v=2026-12-13b"></script>
+<script src="../vendor/three/CSS2DRenderer.js?v=2026-12-13b"></script>
+<script src="../editor/common/calc.js?v=2026-12-13b"></script>
+<script src="js/mesh.js?v=2026-12-13b"></script>
+<script src="js/models-poly.js?v=2026-12-13b"></script>
+<script src="js/figures.js?v=2026-12-13b"></script>
+<script src="js/plates-doberman11.js?v=2026-12-13b"></script>
+<script src="js/edit.js?v=2026-12-13b"></script>
+<script src="js/trace.js?v=2026-12-13b"></script>
+<script src="js/view3d.js?v=2026-12-13b"></script>
+<script src="js/prod.js?v=2026-12-13b"></script>
+<script src="js/bend.js?v=2026-12-13b"></script>
+<script src="js/bend3d.js?v=2026-12-13b"></script>
+<script src="js/slots.js?v=2026-12-13b"></script>
+<script src="js/sheets.js?v=2026-12-13b"></script>
+<script src="js/ui.js?v=2026-12-13b"></script>
+<script src="js/angles-core.js?v=2026-12-13b"></script>
+<script src="js/angles.js?v=2026-12-13b"></script>
+<script src="js/tips.js?v=2026-12-13b"></script>
 <div id="printBox"></div>
 </body>
 </html>
