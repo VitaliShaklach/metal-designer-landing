@@ -7,7 +7,7 @@ const run=s=>vm.runInContext(s,c),get=s=>JSON.parse(run(`JSON.stringify(${s})`))
 run(`HE=modelPoly('horse');HR=buildParts(polyBase(HE.V,HE.P,HE.S),1.5,1.5);pairNumbers(HR,HE.V);ids=a=>a.map(n=>HR.parts.find(p=>p.no===n).id);no=pi=>HR.parts[pi].no;
   SH={sheet:[1250,2500]};BO={t:2,gap:.5,useT:true};EYE=ids([47,64,77,78,89,90]);   // #242: ручная группа — цепочка (прежний «глаз» 34…65 — угол коробки, запрещён)
   plan=o=>{const PB=bendPlanBlanks(HR,HE.V,Object.assign({},SH,o),BO);blankNumbers(PB.BL,HR);return PB;};
-  P6=plan({bends:6,corner:false});   // Г5 из 7 деталей — заготовка с углом коробки: после #242 автосборка её не делает, порядок гибки проверяем на ней через corner:false
+  G5I=ids([8,14,20,31,32,35,46]);TWP=partTwins(HR,HE.V);P6=plan({bends:6,corner:false,groups:[G5I,G5I.map(p=>TWP[p])]});   // Г5 из 7 деталей — с углом коробки (31 касается 35 и 46): после #242 не собирается, порядок гибки проверяем на ней ручной группой с зеркальной через corner:false
   G5=P6.BL.find(b=>b.parts.map(no).sort((x,y)=>x-y).join()==='8,14,20,31,32,35,46');
   jid=(a,b)=>G5.bends.find(id=>{const j=P6.P.J[id];return [no(j.p),no(j.q)].sort((x,y)=>x-y).join()===[a,b].sort((x,y)=>x-y).join();});
   CH=[[8,14],[14,20],[20,31],[31,35],[35,46],[46,32]].map(([a,b])=>jid(a,b));

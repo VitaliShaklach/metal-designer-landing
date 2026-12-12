@@ -22,7 +22,7 @@ function nodeTap(R,V,node,pi,busy,o,bo){const no=R.parts[pi].no;
   if(node.length>=NODE_MAX)return {ok:false,why:'в узле не больше '+NODE_MAX+' деталей'};
   if(!node.length)return {ok:true,node:[pi]};
   const A=nodeAdj(R);if(!node.some(q=>A.get(pi).has(q)))return {ok:false,own:true,why:'у детали '+no+' нет общей стороны с выбранными'};
-  const g=node.concat([pi]),r=nodeCheck(R,V,g,o,bo);if(!r.ok)return {ok:false,why:r.why};
+  const g=node.concat([pi]),r=nodeCheck(R,V,g,o,bo);if(!r.ok)return {ok:false,own:new RegExp('(^|[^\\d.])'+String(no).replace('.','\\.')+'(?![\\d.])').test(r.why),why:r.why};
   return {ok:true,node:g};}
 // кого можно добавить прямо сейчас: соседи узла по общей стороне, не занятые, и nodeTap их принимает. Пустой узел — любая свободная деталь
 function nodeCandidates(R,V,node,busy,o,bo){const free=pi=>!(busy&&busy.has(pi))&&!node.includes(pi);

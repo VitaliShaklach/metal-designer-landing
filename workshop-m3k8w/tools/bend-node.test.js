@@ -5,7 +5,7 @@ const c={console,TextDecoder,Math,Map,Set};vm.createContext(c);
 vm.runInContext(['mesh','edit','models-poly','figures','plates-horse','prod','slots','sheets','bend','bendnode'].map(f=>fs.readFileSync(path.join(P,f+'.js'),'utf8')).join('\n;\n'),c);
 const run=s=>vm.runInContext(s,c),get=s=>JSON.parse(run(`JSON.stringify(${s})`));
 run(`HE=modelPoly('horse');HR=buildParts(polyBase(HE.V,HE.P,HE.S),1.5,1.5);pairNumbers(HR,HE.V);ids=a=>a.map(n=>HR.parts.find(p=>p.no===n).id);nos=a=>a.map(pi=>HR.parts[pi].no).sort((x,y)=>x-y);
-  SH={sheet:[1250,2500],bends:4};BO={t:2,gap:.5,useT:true};EYE=ids([47,64,77,78,89,90]);   // #242: цепочка из 6 деталей (прежний «глаз» 34…65 — угол коробки, запрещён)
+  SH={sheet:[1250,2500],bends:4};BO={t:2,gap:.5,useT:true};EYE=ids([47,64,77,78,89,90]);   // #242: цепочка из 6 деталей (прежний «глаз» 34…65 — угол коробки: 51 и 50 касаются)
   tapAll=(nos0,busy)=>{let node=[];const out=[];for(const pi of ids(nos0)){const r=nodeTap(HR,HE.V,node,pi,busy||new Map(),SH,BO);out.push(r);if(r.ok)node=r.node;}return {node,out};};`);
 
 test('потолок и порог предупреждения: 8 и 5 деталей',()=>{
@@ -88,6 +88,8 @@ test('группа #236 больше 8 деталей не теряется — 
 test('own — в причине уже назван номер детали (всплывашка не повторяет «Деталь N:»)',()=>{
   assert.strictEqual(get('nodeTap(HR,HE.V,ids([47]),ids([90])[0],new Map(),SH,BO).own'),true);
   assert.strictEqual(get('nodeTap(HR,HE.V,[0,1,2,3,4,5,6,7],8,new Map(),SH,BO).own||false'),false);
+  assert.strictEqual(get('nodeTap(HR,HE.V,ids([34,36]),ids([50])[0],new Map(),SH,BO).own'),true,'#243: «детали 36 и 50 касаются…» — номер уже назван');
+  assert.strictEqual(get('nodeTap(HR,HE.V,ids([90]),ids([81])[0],new Map(),SH,BO).own'),true,'«не гнётся: 90 и 81 …»');
 });
 
 test('nodeGroups — что отдать в bendPlanBlanks: детали каждого узла',()=>{
@@ -165,7 +167,7 @@ test('#241 bendNodesSave/Load: узлы с галкой «Зеркально» �
   assert.deepStrictEqual(get('nodeLoad(undefined,176)'),[]);assert.deepStrictEqual(get('nodeLoad([[3,4]],176).map(x=>x.mirror)'),[false]);
 });
 
-// #242 запрет «угла коробки»: деталь не тянется в две стороны сразу; цепочки (сосед с каждой стороны) остаются
+// #242/#243 угол коробки: два гнутых соседа детали касаются друг друга — запрещено; линии, которые только сходятся в вершине, и цепочки — гнутся
 test('#242 цепочка 64, 77, 78, 89, 90 и пара 28 + 28.1 принимаются — на клике и в bendGroupCheck',()=>{
   run(`CH5=tapAll([64,77,78,89,90])`);
   assert.deepStrictEqual(get('CH5.out.map(r=>r.ok)'),[true,true,true,true,true],get('CH5.out.map(r=>r.why||"")').join(' | '));
@@ -174,36 +176,40 @@ test('#242 цепочка 64, 77, 78, 89, 90 и пара 28 + 28.1 приним�
   run(`PR=tapAll([28,28.1])`);
   assert.deepStrictEqual(get('PR.out.map(r=>r.ok)'),[true,true],get('PR.out.map(r=>r.why||"")').join(' | '));
 });
-test('#242 угол коробки: детали 30, 18, 28 — отказ, причина словами с номером детали; со старым правилом (corner:false) принимался',()=>{
-  const r=get('bendGroupCheck(HR,HE.V,ids([30,18,28]),SH,BO)');
-  assert.strictEqual(r.ok,false);assert.match(r.why,/линии сгиба сходятся в вершине детали 18/);
-  assert.strictEqual(get('bendGroupCheck(HR,HE.V,ids([30,18,28]),Object.assign({corner:false},SH),BO).ok'),true);
-  // на клике: третья деталь отказывается, узел остаётся из двух
-  run(`CB=tapAll([30,18,28])`);
-  assert.deepStrictEqual(get('CB.out.map(r=>r.ok)'),[true,true,false]);
-  assert.match(get('CB.out[2].why'),/вершине детали 18/);assert.deepStrictEqual(get('nos(CB.node)'),[18,30]);
+test('#243 линии, которые только сходятся в вершине, гнутся: 12 + 13 + 12.1 (13 на середине), 30 + 18 + 28, 29 + 18 + 17',()=>{
+  run(`TOP=ids([12,13,12.1]);jk=(PJ,a,b)=>PJ.find(j=>(j.p===a&&j.q===b)||(j.p===b&&j.q===a));TJ=bendPlan(HR,HE.V,{sheet:[1250,2500],bends:4,groups:[TOP]},BO).J`);
+  assert.strictEqual(get('TW[TOP[1]]===TOP[1]&&TW[TOP[0]]===TOP[2]'),true,'13 на середине, 12 и 12.1 — пара');
+  assert.ok(get('(()=>{const x=jk(TJ,TOP[0],TOP[1]),y=jk(TJ,TOP[2],TOP[1]);return [x.A,x.B].some(v=>v===y.A||v===y.B)})()'),'линии 13–12 и 13–12.1 сходятся в вершине');
+  assert.deepStrictEqual(get('bendGroupCheck(HR,HE.V,TOP,SH,BO)'),{ok:true,bends:2,over:false});
+  run(`TT=tapAll([12,13,12.1])`);assert.deepStrictEqual(get('TT.out.map(r=>r.ok)'),[true,true,true],get('TT.out.map(r=>r.why||"")').join(' | '));
+  for(const g of [[30,18,28],[29,18,17]])assert.strictEqual(get(`bendGroupCheck(HR,HE.V,ids(${JSON.stringify(g)}),SH,BO).ok`),true,g.join(', '));
 });
-test('#242 прежний «глаз» коня 37 (34, 36, 49, 50, 51, 65) — угол коробки: целиком не принимается, клики останавливаются на отказе',()=>{
+test('#243 угол коробки — два гнутых соседа детали касаются друг друга: прежний «глаз» (34, 36, 49, 50, 51, 65) — отказ «детали 51 и 50 касаются друг друга»; corner:false принимает',()=>{
   const r=get('bendGroupCheck(HR,HE.V,ids([34,36,49,50,51,65]),SH,BO)');
-  assert.strictEqual(r.ok,false);assert.match(r.why,/сходятся в вершине детали/);
-  run(`OLD=tapAll([34,36,50,49,51,65])`);
-  assert.ok(get('OLD.out.some(r=>!r.ok&&/сходятся в вершине детали/.test(r.why))'));
+  assert.strictEqual(r.ok,false);assert.match(r.why,/детали 51 и 50 касаются друг друга — после гибки встанут кромка к кромке/);
+  assert.doesNotMatch(r.why,/вершине|с одной стороны/);
+  assert.strictEqual(get('bendGroupCheck(HR,HE.V,ids([34,36,49,50,51,65]),Object.assign({corner:false},SH),BO).ok'),true);
+  run(`OLD=tapAll([34,36,50,49,51,65])`);   // на клике: отказ с той же причиной, узел остаётся без отказанной детали
+  assert.ok(get('OLD.out.some(r=>!r.ok&&/касаются друг друга/.test(r.why))'),get('OLD.out.map(r=>r.why||"ok")').join(' | '));
 });
-test('#242 две линии на детали с одной стороны (не в вершине): 29, 18, 17 — отказ с причиной; «налезает» и «щель» этого не ловят',()=>{
-  const r=get('bendGroupCheck(HR,HE.V,ids([29,18,17]),SH,BO)');
-  assert.strictEqual(r.ok,false);assert.match(r.why,/линии сгиба на детали 18 с одной стороны/);
-  assert.strictEqual(get('bendGroupCheck(HR,HE.V,ids([29,18,17]),Object.assign({corner:false},SH),BO).ok'),true);
-});
-test('#242 автосборка: ни в одной заготовке две линии не сходятся в вершине детали (правило «с одной стороны» — на клике, тест выше)',()=>{
+test('#243 автосборка: ни в одной заготовке два гнутых соседа детали не касаются друг друга',()=>{
+  run(`ADJ=nodeAdj(HR)`);
   for(const n of [2,4,8]){
     run(`AP=bendPlanBlanks(HR,HE.V,{sheet:[1250,2500],bends:${n}},BO)`);
-    const bad=get(`(()=>{const J=AP.P.J,out=[];AP.BL.forEach(b=>{const L=b.bends.map(i=>J[i]);L.forEach((a,i)=>L.forEach((q,m)=>{if(m<=i)return;if([a.p,a.q].some(z=>z===q.p||z===q.q)&&[a.A,a.B].some(v=>v===q.A||v===q.B))out.push([b.parts.map(p=>HR.parts[p].no),a.id,q.id]);}));});return out})()`);
+    const bad=get(`(()=>{const J=AP.P.J,out=[];AP.BL.forEach(b=>{const nb=new Map();b.bends.forEach(i=>{const j=J[i];[[j.p,j.q],[j.q,j.p]].forEach(([x,y])=>{if(!nb.has(x))nb.set(x,[]);nb.get(x).push(y);});});nb.forEach((L,x)=>L.forEach((a,i)=>L.forEach((q,m)=>{if(m>i&&ADJ.get(a).has(q))out.push(nos([x,a,q]));})));});return out})()`);
     assert.deepStrictEqual(bad,[],'до '+(n+1)+' деталей: угол коробки в '+JSON.stringify(bad));
   }
 });
-test('#242 старый узел из файла с углом коробки не пропадает молча: узел отказан с причиной, детали идут по одной',()=>{
+test('#243 автосборка зеркальна: у каждой заготовки есть зеркальная (или она сама симметрична) — пределы до 2…5 и до 9',()=>{
+  for(const n of [1,2,3,4,8]){
+    run(`AP=bendPlanBlanks(HR,HE.V,{sheet:[1250,2500],bends:${n}},BO)`);
+    const bad=get(`(()=>{const key=a=>a.slice().sort((x,y)=>x-y).join(','),pr=b=>b.parts.filter(p=>TW[p]>=0),S=new Set(AP.BL.map(b=>key(pr(b))));return AP.BL.filter(b=>pr(b).length&&!S.has(key(pr(b).map(p=>TW[p])))).map(b=>nos(b.parts))})()`);   // детали без пары не считаются, остальные — те же на другой стороне
+    assert.deepStrictEqual(bad,[],'до '+(n+1)+' деталей: нет зеркальной у '+JSON.stringify(bad));
+  }
+});
+test('#243 старый узел из файла с углом коробки не пропадает молча: узел отказан с причиной, детали идут по одной',()=>{
   run(`OL=[{parts:ids([34,36,49,50,51,65]),mirror:false,twin:null,why:''}];OP=bendPlanBlanks(HR,HE.V,Object.assign({groups:nodeGroups(OL)},SH),BO)`);
-  assert.strictEqual(get('OP.groups[0].ok'),false);assert.match(get('OP.groups[0].why'),/вершине детали/);
+  assert.strictEqual(get('OP.groups[0].ok'),false);assert.match(get('OP.groups[0].why'),/касаются друг друга/);
   assert.ok(get('OP.BL.every(b=>b.grp==null)'),'узел не должен остаться заготовкой');
   assert.ok(get('OP.BL.every(b=>!ids([34,36,49,50,51,65]).every(p=>b.parts.includes(p)))'));
 });
