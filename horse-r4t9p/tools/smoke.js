@@ -78,7 +78,7 @@ ok(run("typeof FINISHES!=='undefined'&&FINISHES.filter(f=>f.metal===1).map(f=>f.
   ok(/id="bFit"[^>]*>[^<]*<\/button><select id="look"/.test(vbar),'список «Вид» (#look) в полосе видов сразу справа от «Всё»');
   const js=[...html.matchAll(/<script src="js\/([a-z0-9-]+)\.js/g)].map(m=>m[1]);ok(js.includes('finish')&&js.indexOf('finish')<js.indexOf('ui'),'js/finish.js подключён до ui.js');
   const v=[...html.matchAll(/<(?:script src|link rel="stylesheet" href)="[^"]*\?v=([^"]+)"/g)].map(m=>m[1]),n=(html.match(/<script src=|<link rel="stylesheet"/g)||[]).length;
-  ok(v.length===n&&v.every(x=>x==='2026-12-13e'),'метка ?v=2026-12-13e у всех скриптов и стилей');
+  ok(v.length===n&&v.every(x=>x==='2026-12-13f'),'метка ?v=2026-12-13f у всех скриптов и стилей');
   const ui=fs.readFileSync(P+'ui.js','utf8');ok(/function setBase\(m,o=\{\}\)\{lookWork\(\);/.test(ui)&&/\$\('cEdit'\)\.addEventListener\('change',e=>\{lookWork\(\);/.test(ui)&&/\$\('cNums'\)\.addEventListener\('change',e=>\{lookWork\(\);/.test(ui)&&/if\(!tb&&!tr\)return;lookWork\(\);/.test(ui)&&/if\(t>=0\)lookWork\(\);/.test(ui)&&/function openFile\(files\)\{lookWork\(\);/.test(ui),
     'вид: рабочие действия возвращают «Рабочий» — смена фигуры и заготовка (setBase), открытие файла (openFile — модель идёт мимо setBase), «Править фигуру», «Номера деталей», строка таблицы, клик по грани');}
 
@@ -88,7 +88,7 @@ ok(run("typeof seamSegs==='function'&&seamSegs(CR,cube.V).length")===12,'швы:
 ok(run("typeof seamSegs==='function'&&seamSegs(CR,cube.V,()=>true).length")===0,'швы: гнутые рёбра — не швы');
 ok(run("typeof seamSegs==='function'&&seamSegs(CR,cube.V,e=>e.p.includes(0)).length")===8,'швы: гнутые только у детали 1 — остальные 8 рёбер остаются швами');
 ok(run("typeof seamSegs==='function'&&seamSegs(CR,cube.V).every(([a,b])=>Math.abs(Math.hypot(b[0]-a[0],b[1]-a[1],b[2]-a[2])-100)<1e-9)"),'швы: отрезок = ребро куба, 100 мм');
-ok(run("typeof seamSegs==='function'&&seamSegs(HR,HE.V).length")===394,'швы: у коня 394 рёбер между деталями (открытых краёв нет) — все швы');
+ok(run("typeof seamSegs==='function'&&seamSegs(HR,HE.V).length")===396,'швы: у коня 396 рёбер между деталями (открытых краёв нет) — все швы');
 ok(run('typeof brushAxis==="function"&&CR.parts.every(p=>{const u=brushAxis(p,cube.V);return Math.abs(Math.hypot(...u)-1)<1e-9&&Math.abs(u[0]*p.n[0]+u[1]*p.n[1]+u[2]*p.n[2])<1e-9;})'),'шлифовка: ось единичная и лежит в плоскости детали');
 run(`bar=parseOBJ("v 0 0 0\\nv 300 0 0\\nv 300 100 0\\nv 0 100 0\\nv 0 0 100\\nv 300 0 100\\nv 300 100 100\\nv 0 100 100\\nf 1 4 3 2\\nf 5 6 7 8\\nf 1 2 6 5\\nf 2 3 7 6\\nf 3 4 8 7\\nf 4 1 5 8");BR=buildParts(bar);`);
 ok(run('typeof brushAxis==="function"&&BR.parts.filter(p=>Math.abs(p.n[0])<.5).every(p=>Math.abs(Math.abs(brushAxis(p,bar.V)[0])-1)<1e-9)'),'шлифовка: брус 300×100×100 — на длинных плитах полосы вдоль 300 мм');

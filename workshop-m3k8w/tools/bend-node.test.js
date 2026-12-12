@@ -67,23 +67,23 @@ test('nodeCandidates — только соседи узла по общей ст
 });
 
 test('старый формат групп (#236, массив массивов) читается как узлы без зеркала; мусор отброшен',()=>{
-  const L=get('nodeLoad([[1,2],[3,4,5],[7],[1,"x"],"y"],176)');
+  const L=get('nodeLoad([[1,2],[3,4,5],[7],[1,"x"],"y"],177)');
   assert.deepStrictEqual(L,[{parts:[1,2],mirror:false,twin:null,why:''},{parts:[3,4,5],mirror:false,twin:null,why:''}]);
-  const L2=get('nodeLoad([{parts:[9,10],mirror:false,twin:null,why:""}],176)');
+  const L2=get('nodeLoad([{parts:[9,10],mirror:false,twin:null,why:""}],177)');
   assert.deepStrictEqual(L2,[{parts:[9,10],mirror:false,twin:null,why:''}]);
-  assert.deepStrictEqual(get('nodeLoad("мусор",176)'),[]);
-  assert.deepStrictEqual(get('nodeLoad(null,176)'),[]);
+  assert.deepStrictEqual(get('nodeLoad("мусор",177)'),[]);
+  assert.deepStrictEqual(get('nodeLoad(null,177)'),[]);
 });
 
 test('другое разбиение — узлы с чужими номерами не применяются, расчёт не падает',()=>{
-  assert.deepStrictEqual(get('nodeLoad([[0,500]],176)'),[]);   // детали 500 в этом разбиении нет
-  run(`PB=bendPlanBlanks(HR,HE.V,Object.assign({groups:nodeGroups(nodeLoad([[0,500],[ids([47])[0],ids([90])[0]]],176))},SH),BO)`);
+  assert.deepStrictEqual(get('nodeLoad([[0,500]],177)'),[]);   // детали 500 в этом разбиении нет
+  run(`PB=bendPlanBlanks(HR,HE.V,Object.assign({groups:nodeGroups(nodeLoad([[0,500],[ids([47])[0],ids([90])[0]]],177))},SH),BO)`);
   assert.deepStrictEqual(get('PB.groups.map(g=>g.ok)'),[false]);
   assert.ok(get('PB.BL.length')>0);
 });
 
 test('группа #236 больше 8 деталей не теряется — у старых групп потолка не было',()=>{
-  assert.deepStrictEqual(get('nodeLoad([[1,2,3,4,5,6,7,8,9]],176).map(x=>x.parts.length)'),[9]);
+  assert.deepStrictEqual(get('nodeLoad([[1,2,3,4,5,6,7,8,9]],177).map(x=>x.parts.length)'),[9]);
 });
 
 test('own — в причине уже назван номер детали (всплывашка не повторяет «Деталь N:»)',()=>{
@@ -146,8 +146,8 @@ test('nodeGroups: основные по порядку, потом зеркал�
   assert.deepStrictEqual(get('nodeGroups([{parts:[1,2],mirror:true,twin:[11,12],why:""},{parts:[5,6],mirror:false,twin:null,why:""},{parts:[7,8],mirror:true,twin:null,why:"нет"}])'),[[1,2],[5,6],[7,8],[11,12]]);
 });
 test('nodeLoad хранит галку «Зеркально» нового формата; старый формат — без зеркала',()=>{
-  assert.strictEqual(get('nodeLoad([{parts:[9,10],mirror:true,twin:[1,2],why:""}],176)[0].mirror'),true);
-  assert.strictEqual(get('nodeLoad([{parts:[9,10],mirror:true,twin:[1,2],why:""}],176)[0].twin'),null);
+  assert.strictEqual(get('nodeLoad([{parts:[9,10],mirror:true,twin:[1,2],why:""}],177)[0].mirror'),true);
+  assert.strictEqual(get('nodeLoad([{parts:[9,10],mirror:true,twin:[1,2],why:""}],177)[0].twin'),null);
 });
 test('«Без гибки» не нужна: расчёт с узлом и зеркалом даёт две группы',()=>{
   run(`LS3=[{parts:EYE.slice(),mirror:true,twin:null,why:''}];nodeRelink(HR,HE.V,LS3,SH,BO);PB3=bendPlanBlanks(HR,HE.V,Object.assign({groups:nodeGroups(LS3)},SH),BO)`);
@@ -164,8 +164,8 @@ test('#241 таблица: строка «Без гибки» считает у�
 });
 test('#241 bendNodesSave/Load: узлы с галкой «Зеркально» в файл и обратно; старый файл без узлов и старый формат групп читаются',()=>{
   assert.deepStrictEqual(get('nodeFile([{parts:[3,4],mirror:true,twin:[8,9],why:"x"}])'),[{parts:[3,4],mirror:true}]);
-  assert.deepStrictEqual(get('nodeLoad(nodeFile([{parts:[3,4],mirror:true,twin:[8,9],why:"x"}]),176).map(x=>[x.parts,x.mirror,x.twin])'),[[[3,4],true,null]]);
-  assert.deepStrictEqual(get('nodeLoad(undefined,176)'),[]);assert.deepStrictEqual(get('nodeLoad([[3,4]],176).map(x=>x.mirror)'),[false]);
+  assert.deepStrictEqual(get('nodeLoad(nodeFile([{parts:[3,4],mirror:true,twin:[8,9],why:"x"}]),177).map(x=>[x.parts,x.mirror,x.twin])'),[[[3,4],true,null]]);
+  assert.deepStrictEqual(get('nodeLoad(undefined,177)'),[]);assert.deepStrictEqual(get('nodeLoad([[3,4]],177).map(x=>x.mirror)'),[false]);
 });
 
 // #242/#243 угол коробки: два гнутых соседа детали касаются друг друга — запрещено; линии, которые только сходятся в вершине, и цепочки — гнутся
