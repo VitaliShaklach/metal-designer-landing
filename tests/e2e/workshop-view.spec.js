@@ -234,6 +234,7 @@ test('3.1 набор с галочкой: два клика — две дета�
   const p = await plateAt(page); await page.mouse.click(p.x, p.y);
   const q = await plateAt(page, p.p); await page.mouse.click(q.x, q.y);
   let s = await xs(page);
+  await expect(page.locator('[data-g="view"]')).toHaveClass(/shut/);   // клик по детали «Вид» не раскрывает
   expect(s.set.sort((a, b) => a - b)).toEqual([p.p, q.p].sort((a, b) => a - b)); expect(s.sel).toBe(q.p);
   await expect(page.locator('#xsetN')).toHaveText('выбрано: 2');
   expect((await xrayState(page)).tr).toBe(false);

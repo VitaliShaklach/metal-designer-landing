@@ -720,7 +720,7 @@ $('traceSel').addEventListener('change',e=>{if(OW.on){OW.calka=e.target.value;re
        клик по месту спрятанной детали (pickGhost) ничего не делает — не выбирает её и не снимает набор */
     if(pi<0&&ST.xray&&ST.xshow&&ST.xset.size&&pickGhost(e))return;
     ST.sel=ST.xray?xsetTap(ST.xset,ST.sel,pi):pi===ST.sel?-1:pi;ST.selB=-1;renderAll();
-    if(pi>=0){$('controls').querySelector('[data-g="view"]').classList.remove('shut');revealRow($('parts').querySelector(`tr[data-p="${pi}"]`));}});
+    if(pi>=0)revealRow($('parts').querySelector(`tr[data-p="${pi}"]`));});   // «Вид» сам не раскрываем (Виталий 13.12): эскиз детали — в «Виде» или по строке таблицы
   cv.addEventListener('dblclick',()=>{if(ST.tool==='line'&&ST.mkCur){mkFinish();renderAll();}});
   controls.addEventListener('change',()=>{if(!MK.drag)mkAimShow(null);if(MK.hover&&!MK.drag)mkHoverSet(null);if(!MK.er)mkErShow(null);});   // камеру повернули — видимые кружки и метка уже не там, появятся при движении мыши
   cv.addEventListener('lostpointercapture',()=>mkErEnd(false));   // после pointerup протяжки уже нет — сюда доходит только прерванная

@@ -41,6 +41,7 @@ async function open(page) {
 test('конь: без галочки клик выбирает одну деталь; с галочкой клик набирает детали (обе оранжевые, фигура не прозрачная, выбрана последняя), повторный убирает, мимо фигуры — набор пуст', async ({page}) => {
   const errs = await open(page);
   const p = await plateAt(page); await page.mouse.click(p.x, p.y);
+  await expect(page.locator('[data-g="view"]')).toHaveClass(/shut/);   // клик по детали «Вид» не раскрывает
   const q = await plateAt(page, p.p); await page.mouse.click(q.x, q.y);
   let s = await xs(page);
   expect(s.set).toEqual([]); expect(s.sel).toBe(q.p); expect(isOrange(await partColor(page, p.p))).toBe(false);
