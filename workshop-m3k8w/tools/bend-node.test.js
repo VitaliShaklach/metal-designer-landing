@@ -5,7 +5,7 @@ const c={console,TextDecoder,Math,Map,Set};vm.createContext(c);
 vm.runInContext(['mesh','edit','models-poly','figures','plates-horse','prod','slots','sheets','bend','bendnode'].map(f=>fs.readFileSync(path.join(P,f+'.js'),'utf8')).join('\n;\n'),c);
 const run=s=>vm.runInContext(s,c),get=s=>JSON.parse(run(`JSON.stringify(${s})`));
 run(`HE=modelPoly('horse');HR=buildParts(polyBase(HE.V,HE.P,HE.S),1.5,1.5);pairNumbers(HR,HE.V);ids=a=>a.map(n=>HR.parts.find(p=>p.no===n).id);nos=a=>a.map(pi=>HR.parts[pi].no).sort((x,y)=>x-y);
-  SH={sheet:[1250,2500],bends:4};BO={t:2,gap:.5,useT:true};EYE=ids([47,64,77,78,89,90]);   // #242: цепочка из 6 деталей (прежний «глаз» 34…65 — угол коробки: 51 и 50 касаются)
+  SH={sheet:[1250,2500],bends:4};BO={t:2,gap:.5,useT:true};EYE=ids([47,64,77,78,89,90]);   // #242: цепочка из 6 деталей (прежний «глаз» 34…65 — угол коробки: 50 и 51 касаются)
   tapAll=(nos0,busy)=>{let node=[];const out=[];for(const pi of ids(nos0)){const r=nodeTap(HR,HE.V,node,pi,busy||new Map(),SH,BO);out.push(r);if(r.ok)node=r.node;}return {node,out};};`);
 
 test('потолок и порог предупреждения: 8 и 5 деталей',()=>{
@@ -184,21 +184,26 @@ test('#243 линии, которые только сходятся в верш�
   run(`TT=tapAll([12,13,12.1])`);assert.deepStrictEqual(get('TT.out.map(r=>r.ok)'),[true,true,true],get('TT.out.map(r=>r.why||"")').join(' | '));
   for(const g of [[30,18,28],[29,18,17]])assert.strictEqual(get(`bendGroupCheck(HR,HE.V,ids(${JSON.stringify(g)}),SH,BO).ok`),true,g.join(', '));
 });
-test('#243 угол коробки — два гнутых соседа детали касаются друг друга: прежний «глаз» (34, 36, 49, 50, 51, 65) — отказ «детали 51 и 50 касаются друг друга»; corner:false принимает',()=>{
+test('#243 угол коробки — два гнутых соседа детали касаются друг друга: прежний «глаз» (34, 36, 49, 50, 51, 65) — отказ «детали 50 и 51 касаются друг друга»; corner:false принимает',()=>{
   const r=get('bendGroupCheck(HR,HE.V,ids([34,36,49,50,51,65]),SH,BO)');
-  assert.strictEqual(r.ok,false);assert.match(r.why,/детали 51 и 50 касаются друг друга — после гибки встанут кромка к кромке/);
+  assert.strictEqual(r.ok,false);assert.match(r.why,/детали 50 и 51 касаются друг друга — после гибки встанут кромка к кромке/);
   assert.doesNotMatch(r.why,/вершине|с одной стороны/);
   assert.strictEqual(get('bendGroupCheck(HR,HE.V,ids([34,36,49,50,51,65]),Object.assign({corner:false},SH),BO).ok'),true);
   run(`OLD=tapAll([34,36,50,49,51,65])`);   // на клике: отказ с той же причиной, узел остаётся без отказанной детали
   assert.ok(get('OLD.out.some(r=>!r.ok&&/касаются друг друга/.test(r.why))'),get('OLD.out.map(r=>r.why||"ok")').join(' | '));
 });
-test('#243 автосборка: ни в одной заготовке два гнутых соседа детали не касаются друг друга',()=>{
+test('#243 автосборка: внутри заготовки нет негнутой стороны — детали куска, которые касаются, гнутся между собой (угол коробки и змейка вокруг вершины)',()=>{
   run(`ADJ=nodeAdj(HR)`);
-  for(const n of [2,4,8]){
+  for(const n of [2,3,4,8]){
     run(`AP=bendPlanBlanks(HR,HE.V,{sheet:[1250,2500],bends:${n}},BO)`);
-    const bad=get(`(()=>{const J=AP.P.J,out=[];AP.BL.forEach(b=>{const nb=new Map();b.bends.forEach(i=>{const j=J[i];[[j.p,j.q],[j.q,j.p]].forEach(([x,y])=>{if(!nb.has(x))nb.set(x,[]);nb.get(x).push(y);});});nb.forEach((L,x)=>L.forEach((a,i)=>L.forEach((q,m)=>{if(m>i&&ADJ.get(a).has(q))out.push(nos([x,a,q]));})));});return out})()`);
-    assert.deepStrictEqual(bad,[],'до '+(n+1)+' деталей: угол коробки в '+JSON.stringify(bad));
+    const bad=get(`(()=>{const J=AP.P.J,out=[];AP.BL.forEach(b=>{const bs=new Set(b.bends.map(i=>bendKey(J[i].p,J[i].q)));b.parts.forEach(a=>b.parts.forEach(q=>{if(q>a&&ADJ.get(a).has(q)&&!bs.has(bendKey(a,q)))out.push([nos(b.parts),nos([a,q])]);}));});return out})()`);
+    assert.deepStrictEqual(bad,[],'до '+(n+1)+' деталей: негнутая сторона в '+JSON.stringify(bad));
   }
+});
+test('#243 змейка вокруг вершины 54, 64, 66, 67, 77 (до #243 — автосборка «до 5»): конец касается начала — отказ «детали 67 и 77 касаются друг друга»',()=>{
+  const r=get('bendGroupCheck(HR,HE.V,ids([54,64,66,67,77]),SH,BO)');
+  assert.strictEqual(r.ok,false);assert.match(r.why,/детали 67 и 77 касаются друг друга/);
+  assert.strictEqual(get('bendGroupCheck(HR,HE.V,ids([54,64,66,67,77]),Object.assign({corner:false},SH),BO).ok'),true);
 });
 test('#243 автосборка зеркальна: у каждой заготовки есть зеркальная (или она сама симметрична) — пределы до 2…5 и до 9',()=>{
   for(const n of [1,2,3,4,8]){

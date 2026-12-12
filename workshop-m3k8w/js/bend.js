@@ -2,7 +2,7 @@
    Стык гнём, если угол между гранями после гибки не меньше BEND.ang, линия сгиба BEND.min…BEND.max мм, грань у сгиба не уже BEND.face,
    на заготовку не больше BEND.bends сгибов, развёртка не налезает сама на себя, без щелей и влезает в лист.
    Гнутые стыки не замыкаются в кольцо (лес) — так вокруг вершины с дефектом угла хотя бы один стык остаётся сварным.
-   «Угол коробки» запрещён (#242, решение Виталия 12–13.12): у детали два гнутых соседа, которые сами касаются друг друга стороной, — их шов режем и варим. Линии сгиба, которые только сходятся в вершине, и цепочки A–B–C — можно; o.corner=false — без проверки (#229).
+   «Угол коробки» запрещён (#242, #243, решение Виталия 12–13.12): в одном куске две детали, которые касаются стороной, гнутся между собой — иначе их шов режем и варим (два гнутых соседа детали касаются; змейка вокруг вершины). Линии сгиба, которые только сходятся в вершине, и цепочки A–B–C — можно; o.corner=false — без проверки (#229).
    V — выпуклый снаружи: смотрим на гравировку (изнутри) — гнуть на себя; m — вогнутый, гнуть от себя. Номера деталей не меняются. */
 const BEND={ang:90,bends:4,face:20,min:20,max:450,slit:3,tries:40,corner:true};   // #229: было 135° / 7 / 300 мм, без перебора; #238: 4 сгиба = «до 5 деталей в узле» (было 6);   // slit — несогнутый стык в развёртке сошёлся ближе — щель
 const bendKey=(a,b)=>a<b?a+'_'+b:b+'_'+a;
@@ -45,8 +45,8 @@ function bendPlan(R,V,o){o=Object.assign({},BEND,o||{});const [SW,SL]=o.sheet||[
   let hit=null;const one=i=>({parts:[i],bends:[],pl:new Map([[i,{c:1,s:0,x:0,y:0}]])});
   const touch=new Set(J.map(j=>bendKey(j.p,j.q)));
   const tryJoin=(T,of,j,lim=o.bends)=>{const a=of[j.p],b=of[j.q];if(a===b)return 'кольцо';const ta=T[a],tb=T[b];if(ta.lock||tb.lock)return 'ручная группа';if(ta.bends.length+tb.bends.length+1>lim)return 'много сгибов';
-    // угол коробки (#242, уточнение Виталия 13.12): у детали два гнутых соседа, и они сами касаются друг друга стороной — после гибки встанут кромка к кромке, их шов мешает гнуть. Линии, которые только сходятся в вершине, — можно
-    if(o.corner===true)for(const [t,c,x] of [[ta,j.p,j.q],[tb,j.q,j.p]])for(const id of t.bends){const k=J[id];if(k.p!==c&&k.q!==c)continue;const a=k.p===c?k.q:k.p;if(touch.has(bendKey(a,x))){hit=[a,x];return 'соседи касаются';}}
+    // угол коробки (#242, #243): детали одного куска, которые касаются стороной, гнутся между собой — иначе после гибки встанут кромка к кромке, их шов мешает гнуть (два гнутых соседа детали касаются; змейка вокруг вершины, конец которой касается начала). Линии, которые только сходятся в вершине, и цепочки — можно; corner:false — без проверки (#229)
+    if(o.corner===true)for(const x of ta.parts)for(const y of tb.parts){if((x===j.p&&y===j.q)||(x===j.q&&y===j.p))continue;if(touch.has(bendKey(x,y))){hit=[x,y];return 'соседи касаются';}}
     const a1=at(ta,j.p,j.A),b1=at(ta,j.p,j.B),a2=at(tb,j.q,j.A),b2=at(tb,j.q,j.B),th=Math.atan2(b1[1]-a1[1],b1[0]-a1[0])-Math.atan2(b2[1]-a2[1],b2[0]-a2[0]),c=Math.cos(th),s=Math.sin(th);
     const pl=new Map(ta.pl);tb.pl.forEach((f,pi)=>{const x0=c*f.x-s*f.y,y0=s*f.x+c*f.y,ax=c*a2[0]-s*a2[1],ay=s*a2[0]+c*a2[1];pl.set(pi,{c:c*f.c-s*f.s,s:s*f.c+c*f.s,x:x0-ax+a1[0],y:y0-ay+a1[1]});});
     const t={parts:ta.parts.concat(tb.parts),bends:ta.bends.concat(tb.bends,[j.id]),pl},inB=new Set(tb.parts);
@@ -66,7 +66,7 @@ function bendPlan(R,V,o){o=Object.assign({},BEND,o||{});const [SW,SL]=o.sheet||[
       for(const j of ord){if(of1[j.p]===of1[j.q])continue;hit=null;const r=tryJoin(T1,of1,j,Infinity);if(typeof r==='string'){fails.push([j,r,hit]);continue;}T1=r.T;of1=r.of;}
       const left=new Set(g.map(p=>of1[p])).size;if(left===1){const t=T1[of1[g[0]]];T1=T1.slice();T1[of1[g[0]]]=Object.assign({},t,{lock:true});return {T:T1,of:of1,bends:t.bends.length};}
       if(!bestF||left<bestF.left)bestF={left,fails:fails.filter(([j])=>of1[j.p]!==of1[j.q])};}
-    const msg=([j,r,h])=>r==='налезает'?'детали '+nm(h[0])+' и '+nm(h[1])+' налезают друг на друга на развёртке':r==='щель'?'на развёртке детали '+nm(h[0])+' и '+nm(h[1])+' сходятся вплотную, без зазора':r==='не влезает в лист'?'развёртка не влезает в лист':r==='соседи касаются'?'детали '+nm(h[0])+' и '+nm(h[1])+' касаются друг друга — после гибки встанут кромка к кромке':r;
+    const msg=([j,r,h])=>r==='налезает'?'детали '+nm(h[0])+' и '+nm(h[1])+' налезают друг на друга на развёртке':r==='щель'?'на развёртке детали '+nm(h[0])+' и '+nm(h[1])+' сходятся вплотную, без зазора':r==='не влезает в лист'?'развёртка не влезает в лист':r==='соседи касаются'?'детали '+[h[0],h[1]].map(nm).sort((x,y)=>x-y).join(' и ')+' касаются друг друга — после гибки встанут кромка к кромке':r;
     return {why:[...new Set(bestF.fails.map(msg))].join('; ')||'развёртка не складывается'};};
   let T0=R.parts.map((_,i)=>one(i)),of0=R.parts.map((_,i)=>i);const grp=(o.groups||[]).map((g,gi)=>{if(!g)return null;const r=joinGroup(T0,of0,g);if(r.why)return {ok:false,why:r.why};T0=r.T;of0=r.of;T0[of0[g[0]]].grp=gi;return {ok:true,bends:r.bends,over:r.bends>o.bends};});
   const pass=order=>{let T=T0.slice(),of=of0.slice();const why=new Map(why0),done=new Set();
@@ -113,14 +113,14 @@ function bendPlan(R,V,o){o=Object.assign({},BEND,o||{});const [SW,SL]=o.sheet||[
    самую короткую из двух сходящихся в вершине линий (нет таких — все её сгибы) и повторяем тот же порядок (pick), до 40 кругов.
    o — для bendPlan, bo — для bendBlank ({t, gap, useT}) → {P, BL, groups}: BL — только хорошие заготовки со сгибами, groups — итог ручных групп (#236).
    #236 «без сирот» (o.orphans:false — выключить) — последним шагом, на том же порядке и запретах: берём, только если контуры все хорошие и кусков не больше */
-function bendPlanBlanks(R,V,o,bo){const ban=new Set(o&&o.ban||[]),G=(o&&o.groups||[]).slice(),drop=new Map();let P,BL=[],pick;
-  for(let k=0;k<40;k++){P=bendPlan(R,V,Object.assign({},o,{ban,groups:G,orphans:false},k?{pick}:{}));pick=P.pick;const B=P.blanks.filter(b=>b.parts.length>1).map(b=>Object.assign(b,bendBlank(b,R,V,P,bo))),bad=B.filter(b=>b.bad);BL=B.filter(b=>!b.bad);if(!bad.length)break;
+function bendPlanBlanks(R,V,o,bo){const ban=new Set(o&&o.ban||[]),G=(o&&o.groups||[]).slice(),drop=new Map(),first=new Map();let P,BL=[],pick;
+  for(let k=0;k<40;k++){P=bendPlan(R,V,Object.assign({},o,{ban,groups:G,orphans:false},k?{pick}:{}));pick=P.pick;P.groups.forEach((r,i)=>{if(r&&!r.ok&&!first.has(i))first.set(i,r);});/* #243: причина отказа узла — с первого круга: потом его стыки могут попасть под запрет плохих контуров и причина станет «не сходится контур» */const B=P.blanks.filter(b=>b.parts.length>1).map(b=>Object.assign(b,bendBlank(b,R,V,P,bo))),bad=B.filter(b=>b.bad);BL=B.filter(b=>!b.bad);if(!bad.length)break;
     // #236 ручная группа с плохим контуром — не режем её стыки, а снимаем группу целиком и говорим почему
     bad.forEach(b=>{if(b.grp!=null){drop.set(b.grp,{ok:false,why:'контур заготовки не сходится — развёртка вокруг общей вершины линий сгиба не замыкается'});G[b.grp]=null;return;}const L=b.bends.map(i=>P.J[i]);let c=null;L.forEach((a,i)=>L.forEach((q,m)=>{if(m<=i||![a.p,a.q].some(z=>z===q.p||z===q.q)||![a.A,a.B].some(v=>v===q.A||v===q.B))return;const s=a.len<q.len?a:q;if(!c||s.len<c.len)c=s;}));
-      const banM=i=>{ban.add(i);const m=P.J[i].mate;if(m>=0)ban.add(m);};if(c)banM(c.id);else b.bends.forEach(banM);/* #242: запрет — вместе с зеркальным стыком */});}
+      const inG=k=>G.some(g=>g&&g.includes(P.J[k].p)&&g.includes(P.J[k].q)),banM=i=>{ban.add(i);const m=P.J[i].mate;if(m>=0&&!inG(m))ban.add(m);};if(c)banM(c.id);else b.bends.forEach(banM);/* #242: запрет — вместе с зеркальным стыком, кроме стыков ручных узлов (#243) */});}
   if(!(o&&o.orphans===false)){const P2=bendPlan(R,V,Object.assign({},o,{ban,groups:G,pick,orphans:true,bo})),B2=P2.blanks.filter(b=>b.parts.length>1).map(b=>Object.assign(b,bendBlank(b,R,V,P2,bo))),pc=(P,B)=>P.blanks.length+B.length-P.blanks.filter(b=>b.parts.length>1).length;
     if(!B2.some(b=>b.bad)&&P2.blanks.length<=pc(P,BL)){P=P2;BL=B2;}}
-  return {P,BL,groups:(o&&o.groups||[]).map((g,i)=>drop.get(i)||P.groups[i]||null)};}
+  return {P,BL,groups:(o&&o.groups||[]).map((g,i)=>drop.get(i)||first.get(i)||P.groups[i]||null)};}
 /* #236 «Гнуть вместе»: проверка набора деталей g (id) одной заготовкой — {ok, bends, over} или {ok:false, why} простыми словами. Один проход, без перебора */
 function bendGroupCheck(R,V,g,o,bo){return bendPlanBlanks(R,V,Object.assign({},o,{groups:[g],tries:0}),bo).groups[0];}
 
