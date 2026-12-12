@@ -56,3 +56,4 @@ function nodeRelink(R,V,list,o,bo){const tw=partTwins(R,V),busy=new Map();list.f
     if(r.parts){x.twin=r.parts;r.parts.forEach(pi=>busy.set(pi,i+1));}else x.why=r.why;});}
 // что отдать в bendPlanBlanks({groups}): детали каждого узла по порядку (индекс группы = индекс узла), потом зеркальные у узлов с галкой «Зеркально»
 const nodeGroups=nodes=>nodes.map(x=>x.parts).concat(nodes.filter(x=>x.mirror&&x.twin).map(x=>x.twin));
+const nodeFile=nodes=>nodes.map(x=>({parts:x.parts.slice(),mirror:!!x.mirror}));   // #241 что писать в файл фигуры (bendNodes): детали и галка «Зеркально»; twin и why считаются заново

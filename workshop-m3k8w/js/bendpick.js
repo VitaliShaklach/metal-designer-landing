@@ -42,7 +42,7 @@ const NODE_COL=['#9fc7e8','#f2c48d','#b9dca0','#e3a9c9','#d8cf8a','#b3aee0'];   
 const NODE_HOT=['#3f8fd1','#e08a1f','#5fa83a','#c9508f','#a99a1f','#6c62c9'];   // тот же узел под наведением строки
 let NODE_HOV=-1,NODE_TOAST_T=0,NODE_FLASH_T=0;   // строка списка под мышью; таймеры: всплывашка гаснет, мигание кончается
 function bendGrpKey(){let h=0;CUR.R.partOf.forEach(x=>{h=(Math.imul(h,31)+x)|0;});return 'bend-groups:'+ST.name+':'+CUR.R.parts.length+':'+h;}
-function bendNodesNow(){if(!CUR)return [];const k=bendGrpKey();if(k!==BGRP.key){BGRP.key=k;let a=[];try{a=JSON.parse(store(k)||'[]');}catch(e){a=[];}BGRP.list=nodeLoad(a,CUR.R.parts.length);nodeRelinkNow();}
+function bendNodesNow(){if(!CUR)return [];const k=bendGrpKey();if(k!==BGRP.key){BGRP.key=k;let a=[],fromFile=!!BGRP.pend&&BGRP.take;if(fromFile){a=BGRP.pend;BGRP.pend=null;BGRP.take=false;}else try{a=JSON.parse(store(k)||"[]");}catch(e){a=[];}BGRP.list=nodeLoad(a,CUR.R.parts.length);nodeRelinkNow();if(fromFile)bendGrpSave();}
   return BGRP.list;}
 const bendGroupsNow=()=>nodeGroups(bendNodesNow());
 function nodeRelinkNow(){const [o,bo]=nodeOpts();nodeRelink(CUR.R,CUR.M3.V,BGRP.list,o,bo);}   // зеркала следуют за основными узлами (#240)
@@ -76,14 +76,14 @@ function nodeBuildOpts(){if(!CUR)return {};const N=ST.node,multi=new Map();if(!N
     return {multi,near,dim:N.parts.length?new Set(CUR.R.parts.map((_,i)=>i).filter(pi=>!multi.has(pi)&&!near.has(pi))):null};}
   const keep=pi=>pi===ST.sel||ST.xray&&ST.xset.has(pi);bendNodesNow().forEach((x,i)=>x.parts.concat(x.twin||[]).forEach(pi=>{if(!keep(pi))multi.set(pi,(i===NODE_HOV?NODE_HOT:NODE_COL)[i%NODE_COL.length]);}));
   return multi.size?{multi}:{};}
-function bendGrpUI(){const on=!!ST.bend,L=CUR?bendNodesNow():[],res=CUR&&CUR.BG||[];
+function bendGrpUI(){const on=!!CUR,L=CUR?bendNodesNow():[],res=CUR&&CUR.BG||[];
   if(ST.node&&(!CUR||bendGrpKey()!==ST.node.key)){nodeEnd();nodeSay('');}   // другая фигура или разбиение во время выбора — режим закрыт, номера старые
   const N=ST.node,k=N?N.parts.length:0;document.body.classList.toggle('nodeon',!!N);
   $('nodeBar').hidden=!N;$('nodeCnt').textContent='выбрано: '+k;$('bNodeOk').disabled=k<2;$('bNodeNew').disabled=!on||!!N||!CUR||!!ST.edit;
   $('nodeWarn').hidden=$('nodeBarWarn').hidden=k<=NODE_WARN;$('nodeWarn').textContent=$('nodeBarWarn').textContent=NODE_WARN_TXT;
-  $('bendGrpHint').textContent=!on?'При «Без гибки» не работает — выберите предел деталей.':N?(N.i>=0?`Правим узел ${N.i+1}. `:'')+'Кликайте детали на фигуре — подходящие подсвечены зелёным. Узел — от 2 до '+NODE_MAX+' деталей.':'';
+  $('bendGrpHint').textContent=N?(N.i>=0?`Правим узел ${N.i+1}. `:'')+'Кликайте детали на фигуре — подходящие подсвечены зелёным. Узел — от 2 до '+NODE_MAX+' деталей.':!ST.bend&&L.length?'Без гибки: гнутся только узлы, остальное варится по одной детали.':'';
   $('bendGrpList').innerHTML=L.map((x,i)=>{const r=res[i],b=on&&r&&r.ok&&CUR.BL?CUR.BL.find(y=>y.grp===i):null,n=x.parts.length;
-    return `<li data-i="${i}"><i class="nsw" style="background:${NODE_COL[i%NODE_COL.length]}"></i><span>Узел ${i+1}: ${nDet(n)} (${bendNos(x.parts)}), ${nBend(n-1)}${b?` — Г${b.no}`:''}${n>NODE_WARN?`<b class="gwarn">${NODE_WARN_TXT}</b>`:''}${b&&r.over?`<b class="gwarn">больше предела «до ${ST.bendN+1} деталей в узле» — гнуть сложнее</b>`:''}${on&&r&&!r.ok?`<b class="gwarn">не вышел: ${esc(r.why)}</b>`:''}${x.twin?`<small class="mirnote">зеркальный узел: ${nDet(x.twin.length)} (${bendNos(x.twin)})</small>`:x.mirror&&x.why?`<b class="gwarn mirwhy">зеркало не строится: ${esc(x.why)}</b>`:''}${on?'':'<small>не действует: без гибки</small>'}</span><label class="mir"><input type="checkbox" data-mir="${i}"${x.mirror?' checked':''}${N?' disabled':''}> Зеркально</label><button type="button" data-edit="${i}"${N||!on?' disabled':''}>Править</button><button type="button" data-del="${i}"${N?' disabled':''}>Убрать</button></li>`;}).join('');}
+    return `<li data-i="${i}"><i class="nsw" style="background:${NODE_COL[i%NODE_COL.length]}"></i><span>Узел ${i+1}: ${nDet(n)} (${bendNos(x.parts)}), ${nBend(n-1)}${b?` — Г${b.no}`:''}${n>NODE_WARN?`<b class="gwarn">${NODE_WARN_TXT}</b>`:''}${b&&r.over&&ST.bend?`<b class="gwarn">больше предела «до ${ST.bendN+1} деталей в узле» — гнуть сложнее</b>`:''}${on&&r&&!r.ok?`<b class="gwarn">не вышел: ${esc(r.why)}</b>`:''}${x.twin?`<small class="mirnote">зеркальный узел: ${nDet(x.twin.length)} (${bendNos(x.twin)})</small>`:x.mirror&&x.why?`<b class="gwarn mirwhy">зеркало не строится: ${esc(x.why)}</b>`:''}</span><label class="mir"><input type="checkbox" data-mir="${i}"${x.mirror?' checked':''}${N?' disabled':''}> Зеркально</label><button type="button" data-edit="${i}"${N||!on?' disabled':''}>Править</button><button type="button" data-del="${i}"${N?' disabled':''}>Убрать</button></li>`;}).join('');}
 $('bNodeNew').addEventListener('click',()=>{if(!ST.node)nodeStart(-1);});
 $('bNodeOk').addEventListener('click',nodeOk);
 $('bNodeCancel').addEventListener('click',nodeCancel);

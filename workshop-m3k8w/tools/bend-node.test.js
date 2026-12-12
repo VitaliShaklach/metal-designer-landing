@@ -150,3 +150,17 @@ test('«Без гибки» не нужна: расчёт с узлом и зе�
   run(`LS3=[{parts:EYE.slice(),mirror:true,twin:null,why:''}];nodeRelink(HR,HE.V,LS3,SH,BO);PB3=bendPlanBlanks(HR,HE.V,Object.assign({groups:nodeGroups(LS3)},SH),BO)`);
   assert.deepStrictEqual(get('PB3.groups.map(g=>g.ok)'),[true,true]);
 });
+test('#241 «Без гибки» (bends:0) с узлом: узел — одна заготовка, остальное по одной детали',()=>{
+  run(`LS4=[{parts:EYE.slice(),mirror:false,twin:null,why:''}];PB4=bendPlanBlanks(HR,HE.V,{sheet:[1250,2500],bends:0,groups:nodeGroups(LS4)},BO)`);
+  assert.strictEqual(get('PB4.BL.length'),1);assert.deepStrictEqual(get('nos(PB4.BL[0].parts)'),[34,36,49,50,51,65]);
+  assert.strictEqual(get('PB4.groups[0].ok'),true);
+});
+test('#241 таблица: строка «Без гибки» считает узлы на месте, остальные детали по одной',()=>{
+  const free=get('bendCompareRow(HR,HE.V,0,{sheet:[1250,2500]},BO)'),withN=get('bendCompareRow(HR,HE.V,0,{sheet:[1250,2500],groups:nodeGroups(LS4)},BO)');
+  assert.strictEqual(free.pieces,HRN=get('HR.parts.length'));assert.strictEqual(withN.pieces,HRN-5);assert.ok(withN.weld<free.weld);assert.strictEqual(withN.ok,true);
+});
+test('#241 bendNodesSave/Load: узлы с галкой «Зеркально» в файл и обратно; старый файл без узлов и старый формат групп читаются',()=>{
+  assert.deepStrictEqual(get('nodeFile([{parts:[3,4],mirror:true,twin:[8,9],why:"x"}])'),[{parts:[3,4],mirror:true}]);
+  assert.deepStrictEqual(get('nodeLoad(nodeFile([{parts:[3,4],mirror:true,twin:[8,9],why:"x"}]),176).map(x=>[x.parts,x.mirror,x.twin])'),[[[3,4],true,null]]);
+  assert.deepStrictEqual(get('nodeLoad(undefined,176)'),[]);assert.deepStrictEqual(get('nodeLoad([[3,4]],176).map(x=>x.mirror)'),[false]);
+});

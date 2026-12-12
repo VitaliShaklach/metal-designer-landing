@@ -6,7 +6,7 @@
 const ANG={on:false,pick:[],key:'',note:'',fold:false};
 const ANG_BLUE='#1f6fe0',GAUGE_R=45,RULER_L=100,RULER_W=12;
 const angR=()=>CUR.R,angNo=i=>CUR.R.parts[i].no,angCol=pi=>angColor(Math.max(0,ANG.pick.indexOf(pi)));
-const angInfoC=(a,b)=>angInfo(CUR.R,a,b,CUR.TPL,ST.bend?CUR.bentKey:null);
+const angInfoC=(a,b)=>angInfo(CUR.R,a,b,CUR.TPL,CUR.BL&&CUR.BL.length?CUR.bentKey:null);
 /* шкала транспортира на канвасе (кеш по углу и стороне): центр — шарнир, верхняя половина — головка; внешняя шкала 0 справа → 180 слева,
    внутренняя навстречу. Деление deg по внешней шкале — синее, жирное. back — для обратной стороны пластины: цифры зеркальные, чтобы читались */
 const GAUGE_TEX=new Map();

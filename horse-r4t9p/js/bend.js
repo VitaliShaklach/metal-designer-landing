@@ -118,7 +118,7 @@ function bendGroupCheck(R,V,g,o,bo){return bendPlanBlanks(R,V,Object.assign({},o
 
 /* #236 строка таблицы «Гибка»: предел n сгибов на заготовку (0 — без гибки). o — {sheet}, bo — для bendBlank.
    → {n, pieces — кусков варить, big — крупных (5 деталей, 4 сгиба), weld — длина швов, мм, ok — предел достижим: хоть одна заготовка набирает n сгибов} */
-function bendCompareRow(R,V,n,o,bo){const PB=n?bendPlanBlanks(R,V,Object.assign({},o,{bends:n}),bo):{P:{J:bendJoints(R,V)},BL:[]},bent=new Set(PB.BL.flatMap(b=>b.bends));
+function bendCompareRow(R,V,n,o,bo){const PB=n||o&&o.groups&&o.groups.length?bendPlanBlanks(R,V,Object.assign({},o,{bends:n}),bo):{P:{J:bendJoints(R,V)},BL:[]},bent=new Set(PB.BL.flatMap(b=>b.bends));
   return {n,pieces:R.parts.length-PB.BL.reduce((s,b)=>s+b.parts.length-1,0),big:PB.BL.filter(b=>b.bends.length>=4).length,weld:PB.P.J.reduce((s,j)=>bent.has(j.id)?s:s+j.len,0),ok:!n||PB.BL.some(b=>b.bends.length>=n)};}
 // «советуем»: самый лёгкий в гибке (меньше сгибов) вариант, который по числу кусков хуже лучшего не больше чем на 10 %; гнуть нечего — 0
 function bendAdvice(rows){const L=rows.filter(r=>r.n&&r.ok).sort((a,b)=>a.n-b.n),best=Math.min(...L.map(r=>r.pieces)),a=L.find(r=>r.pieces*10<=best*11);return a?a.n:0;}

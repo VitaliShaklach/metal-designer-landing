@@ -315,8 +315,7 @@ for (const [name, url, fig] of PAGES) {
     await clickPart(page, 36);
     expect(await page.evaluate('[...ST.xset].map(pi=>CUR.R.parts[pi].no).sort((a,b)=>a-b)')).toEqual([34, 36]);
     await page.selectOption('#sBend', '0');
-    await expect(page.locator('#bNodeNew')).toBeDisabled();
-    await expect(page.locator('#bendGrp')).toContainText('Без гибки');
+    await expect(page.locator('#bNodeNew')).toBeEnabled();   // #241: узлы работают и при «Без гибки»
     expect(errs).toEqual([]);
   });
 }
@@ -511,3 +510,50 @@ for (const [name, url, fig] of PAGES) {
     expect(errs).toEqual([]);
   });
 }
+
+// #241 узлы при «Без гибки», в таблице «Рассчитать» и в файле фигуры
+const EYE241 = [34, 36, 49, 50, 51, 65];
+for (const [name, url, fig] of PAGES) {
+  test(`${name}: «Без гибки» с узлом — узел одна заготовка (с зеркалом), остальное по одной детали; таблица считает узлы на месте`, async ({page}) => {
+    test.slow();
+    const errs = await open(page, url, fig); await bendSec(page);
+    await page.selectOption('#sBend', '0');
+    await expect(page.locator('#bNodeNew')).toBeEnabled();
+    await makeNode(page, EYE241);
+    await expect(page.locator('#bendGrpList li')).toHaveCount(1);
+    await expect.poll(() => page.evaluate('CUR.BL.length')).toBe(2);   // узел и его зеркало
+    expect(await page.evaluate('CUR.BL.map(b=>b.parts.length)')).toEqual([6, 6]);
+    expect(await pieces(page)).toBe(166);   // 176 - 2 x 5 слитых
+    await expect(page.locator('#bendGrpList li')).not.toContainText('не действует');
+    await calc(page);
+    await expect(row(page, 0).locator('td').nth(1)).toHaveText('166');   // «Без гибки» в таблице: узлы стоят как есть
+    expect(errs).toEqual([]);
+  });
+}
+test('мастерская: узел и галка «Зеркально» — в файл фигуры и обратно в чистом браузере; старый файл без узлов открывается', async ({page, browser}) => {
+  test.slow();
+  const errs = await open(page, '/workshop-m3k8w/#f=horsep37', 'horsep37'); await bendSec(page);
+  await page.route('**/api/save', r => r.fulfill({status: 404, body: ''}));
+  await makeNode(page, EYE241);
+  await page.locator('#bendGrpList input[data-mir]').uncheck();
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#bSave')]);
+  const fs = require('fs'), path = require('path'), os = require('os'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'n241-')), file = path.join(dir, 'fig.json');
+  await dl.saveAs(file);
+  const j = JSON.parse(fs.readFileSync(file, 'utf8'));
+  expect(j.bendNodes).toHaveLength(1); expect(j.bendNodes[0].mirror).toBe(false); expect(j.bendNodes[0].parts).toHaveLength(6);
+  const ctx = await browser.newContext({viewport: {width: 1440, height: 900}}), p2 = await ctx.newPage(), errs2 = await open(p2, '/workshop-m3k8w/#f=horsep37', 'horsep37');
+  await expect(p2.locator('#bendGrpList li')).toHaveCount(0);   // чистый браузер: узлов нет
+  await p2.setInputFiles('#fileIn', file);
+  await p2.waitForFunction('CUR&&BGRP.list.length===1&&$("loading").hidden', null, {timeout: 120000});
+  expect(await p2.evaluate('BGRP.list[0].mirror')).toBe(false); expect(await p2.evaluate('BGRP.list[0].parts.length')).toBe(6);
+  await p2.click('.grp[data-g="bend"] .gt');
+  await expect(p2.locator('#bendGrpList li')).toHaveCount(1);
+  await expect(p2.locator('#bendGrpList input[data-mir]')).not.toBeChecked();
+  delete j.bendNodes; fs.writeFileSync(file, JSON.stringify(j));   // старый файл: поля bendNodes нет
+  const ctx3 = await browser.newContext({viewport: {width: 1440, height: 900}}), p3 = await ctx3.newPage(), errs3 = await open(p3, '/workshop-m3k8w/#f=horsep37', 'horsep37');
+  await p3.setInputFiles('#fileIn', file);
+  await p3.waitForFunction('CUR&&$("loading").hidden&&BGRP.key!==""', null, {timeout: 120000});
+  expect(await p3.evaluate('BGRP.list.length')).toBe(0);
+  expect(errs.filter(e => !/404/.test(e))).toEqual([]); expect(errs2).toEqual([]); expect(errs3).toEqual([]);   // 404 — наш «сервер не отвечает» на /api/save
+  await ctx.close(); await ctx3.close();
+});

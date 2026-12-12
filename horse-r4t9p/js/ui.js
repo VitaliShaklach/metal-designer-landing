@@ -32,7 +32,7 @@ function later(fn,t){loading(true,t||'Считаю…');setTimeout(()=>{try{fn()
 // производство: контуры реза под толщину и шов, раскладка на лист
 function prodCalc(){const R=CUR.R,[W,H]=sheetWL();CUR.C=R.parts.map(p=>cutContour(p,ST.t,ST.gap,ST.useT));
   // гибка (галочка): заготовки со сгибами; если контур заготовки не вышел — её стыки варим и считаем заново
-  CUR.BL=[];CUR.BP=null;CUR.BG=[];if(ST.bend){const PB=bendPlanBlanks(R,CUR.M3.V,{sheet:[H,W],bends:ST.bendN,groups:typeof bendGroupsNow==='function'?bendGroupsNow():[]},{t:ST.t,gap:ST.gap,useT:ST.useT});CUR.BP=PB.P;CUR.BL=PB.BL;CUR.BG=PB.groups;
+  CUR.BL=[];CUR.BP=null;CUR.BG=[];const GN=typeof bendGroupsNow==="function"?bendGroupsNow():[];if(ST.bend||GN.length){const PB=bendPlanBlanks(R,CUR.M3.V,{sheet:[H,W],bends:ST.bend?ST.bendN:0,groups:GN},{t:ST.t,gap:ST.gap,useT:ST.useT});CUR.BP=PB.P;CUR.BL=PB.BL;CUR.BG=PB.groups;
     blankNumbers(CUR.BL,R);if(typeof bendSeqApply==='function')bendSeqApply(CUR.BL,R,CUR.M3.V,CUR.BP.J);blankTwins(CUR.BL,R,CUR.BP.J);}   // #234 порядок гибки на столе без помех — номера линий по нему   // зеркальные — парой: Г3 и Г3.1, числа у Г3.1 — как у Г3
   const BJ=CUR.BP?CUR.BL.flatMap(b=>b.bends.map(id=>CUR.BP.J[id])):[];CUR.bentKey=new Set(BJ.map(j=>bendKey(j.p,j.q)));CUR.blankOf=new Int32Array(R.parts.length).fill(-1);CUR.BL.forEach((b,i)=>b.parts.forEach(pi=>CUR.blankOf[pi]=i));
   CUR.bendSt={V:BJ.filter(j=>j.kind==='V').length,m:BJ.filter(j=>j.kind==='m').length,len:BJ.reduce((a,j)=>a+j.len,0)};
@@ -43,9 +43,9 @@ function prodCalc(){const R=CUR.R,[W,H]=sheetWL();CUR.C=R.parts.map(p=>cutContou
   // раскладка тяжёлая (секунды) — считаем только когда нужна (Итого, Раскрой, Чертежи, DXF) и в фоне; одинаковые контуры — из кэша
   NEST.items=CUR.PC.filter(o=>!o.bad).map(o=>({id:o.id,no:o.no,pts:o.pts}));
   // уголки-шаблоны (галочка) — в раскрой вместе с деталями: под углы швов и сгибов (гнутые стыки — не швы)
-  CUR.TPL=ST.tpl?weldTemplates(R,ST.t,ST.minW,ST.bend?(p,q)=>CUR.bentKey.has(bendKey(p,q)):null,CUR.BL.flatMap(b=>b.lines.map(l=>l.ang))):null;if(CUR.TPL)NEST.items.push(...CUR.TPL.map(o=>({id:'t'+o.a,no:tplNo(o.a),pts:o.pts})));
+  CUR.TPL=ST.tpl?weldTemplates(R,ST.t,ST.minW,CUR.BL.length?(p,q)=>CUR.bentKey.has(bendKey(p,q)):null,CUR.BL.flatMap(b=>b.lines.map(l=>l.ang))):null;if(CUR.TPL)NEST.items.push(...CUR.TPL.map(o=>({id:'t'+o.a,no:tplNo(o.a),pts:o.pts})));
   // с гибкой — тоже внутренней стороной вверх: V и m на гравировке — «на себя» и «от себя»
-  NEST.args=[W,H,ST.ngap,10,2.5,2,ST.engrave||ST.bend];
+  NEST.args=[W,H,ST.ngap,10,2.5,2,ST.engrave||CUR.BL.length>0];
   NEST.want=JSON.stringify([NEST.args,NEST.items.map(o=>[o.no,o.pts.map(q=>q.map(v=>Math.round(v*10)))])]);CUR.N=NEST.key===NEST.want?NEST.N:null;
   CUR.cutLen=CUR.PC.reduce((a,o)=>a+(o.B?blankCut(o.B):perim(o.pts)),0);CUR.degen=CUR.PC.filter(o=>o.bad).length;CALC_KEY=calcKeyOf();}
 // ключ задания для «Рассчитать» (editor/common/calc.js): всё, от чего раскрой, чертежи и карты были бы другими — фигура и точки, толщина, шов, резка, лист, галочки. Выбор детали, вид 3D, вкладка в него не входят
@@ -194,12 +194,13 @@ function loadFigure(id,after){FIG_WANT=id;if(FIGURES[id].view){loadOrig(id);retu
   later(()=>{const f=FIGURES[id];figShow(id);ST.fig=id;ST.verBase=id;ST.ver=0;ST.refId=f.ref||'';const htr=/trace=([a-z0-9_]+)/.exec(location.hash);ST.tref=htr?htr[1]:'';ST.frame=f.frame?{min:f.frame[0],max:f.frame[1]}:null;setBase(figureMesh(id,12),{name:f.name,faces:f.faces,H:f.H});const hn=/faces=(\d+)/.exec(location.hash),hd=/diss=(\d+)/.exec(location.hash);if(hn)ST.faces=+hn[1];if(hd)ST.diss=+hd[1];if(/edit/.test(location.hash)){ST.edit=true;$('cEdit').checked=true;}if(/trace/.test(location.hash)&&ST.refId)ST.traceUrl=true;if(ST.refId&&trOn())traceLoadFor(traceId());compute();renderAll('instant');store('shepherd-fig',id);figDog(id);msg('');const hv=/v=([a-z]+)/.exec(location.hash);if(hv)viewDir(hv[1],meshBox(CUR.M3.V),/og/.test(location.hash));if(after)after();},'Строю фигуру…');}
 // файл фигуры .json (и версия из браузера — тот же JSON) → сетка и настройки
 function figFromJSON(j,name){if(j.type!=='md-art')throw new Error('это не файл фигуры');ST.weld='mig';/* старые файлы без weld — полуавтомат, зазор из файла */const m=j.P?polyBase(j.V,j.P,j.S,Array.isArray(j.H)?j.H:[]):{V:j.V,F:j.F},o={name:j.name||name,dims:j.dims,faces:j.F.length,ref:j.ref,frame:j.frame};
+  BGRP.pend=Array.isArray(j.bendNodes)?j.bendNodes:null;BGRP.take=false;/* #241 узлы из файла: finishOpen после setBase положит их в браузер под ключом новой фигуры (раньше нельзя — ключ ещё старый); файл без поля — узлы браузера не трогаем */
   ST.bendN=BEND.bends;/* старые файлы без bendN — до 5 деталей */['t','mat','sheet','sw','sl','cut','minW','weld','gap','useT','ngap','engrave','tpl','bend','bendN','perf','diss'].forEach(k=>{if(j[k]!==undefined)ST[k]=j[k];});{const c=bendClampN(ST.bendN);ST.bendN=c.n;if(c.was!==null&&ST.bend)bendClampMsg=`В файле было до ${c.was+1} деталей — сейчас максимум 5`;}
   // прорези: старый файл (perfL, perfStep, perfEdge) — размеры по умолчанию
   Object.entries(SLOT_KEYS).forEach(([k,d])=>{if(k in ST)ST[k]=j[k]!==undefined?j[k]:SLOT_DEF[d];});ST.ngapOwn=ST.ngap!==nestGap(ST.cut);metalUI();return {m,o};}
 // показать открытое: калька берётся, только если файл фигуры-эталона уже загружен; ver — версия из браузера {base,n}, edit — вернуть режим правки
 function finishOpen(m,o,ver,edit){if(!m.F.length)throw new Error('в файле нет граней');FIG_WANT='';ST.tref='';ST.refId=o.ref&&typeof MODELS_POLY!=='undefined'&&MODELS_POLY[o.ref]?o.ref:'';ST.frame=o.frame?{min:o.frame[0],max:o.frame[1]}:null;ST.fig='';ST.verBase=ver?ver.base:'';ST.ver=ver?ver.n:0;
-  figShow(ver?'ver:'+ver.base+':'+ver.n:'');setBase(m,o);if(edit){ST.edit=true;$('cEdit').checked=true;if(ST.refId&&trOn())traceLoadFor(traceId());}compute();renderAll('instant');}
+  figShow(ver?'ver:'+ver.base+':'+ver.n:'');setBase(m,o);if(BGRP.pend){BGRP.take=true;BGRP.key='';}if(edit){ST.edit=true;$('cEdit').checked=true;if(ST.refId&&trOn())traceLoadFor(traceId());}compute();renderAll('instant');}
 // «Открыть модель» (#179): OBJ / GLB / STL — всегда оригинал для обводки (owFile, owork.js: гипс, перо, без расчёта), к OBJ — картинка текстуры вторым файлом; сохранённая фигура .json — как раньше
 function openFile(files){lookWork();files=[...files];const ext=f=>f.name.split('.').pop().toLowerCase(),mf=files.find(f=>OW_EXT.includes(ext(f))),pic=files.find(f=>OW_PIC.includes(ext(f)));
   if(mf)FIG_WANT='';   // #200: открыли свою модель — докачивающийся конь поверх неё не ляжет
@@ -211,7 +212,7 @@ function openFile(files){lookWork();files=[...files];const ext=f=>f.name.split('
     finishOpen(m,o);
     msg(`Открыто: ${m.F.length} ${plural(m.F.length,'треугольник','треугольника','треугольников')}${isDense()?' — упрощаю до '+ST.faces:''}`);bendClampSay();},'Читаю модель…'));}
 function figJSON(){if(OW.on)return owJSON();   // оригинал для обводки (#176): только разметка, без сетки
-  const j={type:'md-art',v:1,name:ST.name,dims:ST.dims,t:ST.t,mat:ST.mat,sheet:ST.sheet,sw:ST.sw,sl:ST.sl,cut:ST.cut,minW:ST.minW,weld:ST.weld,gap:ST.gap,useT:ST.useT,ngap:ST.ngap,engrave:ST.engrave,tpl:ST.tpl,bend:ST.bend,bendN:ST.bendN,perf:ST.perf,...Object.fromEntries(Object.keys(SLOT_KEYS).filter(k=>k in ST).map(k=>[k,ST[k]])),diss:0,
+  const j={type:'md-art',v:1,name:ST.name,dims:ST.dims,t:ST.t,mat:ST.mat,sheet:ST.sheet,sw:ST.sw,sl:ST.sl,cut:ST.cut,minW:ST.minW,weld:ST.weld,gap:ST.gap,useT:ST.useT,ngap:ST.ngap,engrave:ST.engrave,tpl:ST.tpl,bend:ST.bend,bendN:ST.bendN,bendNodes:typeof nodeFile==="function"&&CUR?nodeFile(bendNodesNow()):[],perf:ST.perf,...Object.fromEntries(Object.keys(SLOT_KEYS).filter(k=>k in ST).map(k=>[k,ST[k]])),diss:0,
     V:CUR.M3.V.map(p=>p.map(x=>Math.round(x*100)/100)),F:CUR.M3.F};if(isPoly()){j.P=ST.base.P;j.S=ST.base.S||[];if(ST.base.H&&ST.base.H.length)j.H=ST.base.H;}   // H — отверстия (#154)
   if(ST.refId){j.ref=ST.refId;const fb=traceFrame();j.frame=[fb.min,fb.max].map(p=>p.map(x=>Math.round(x*100)/100));}
   if(typeof ST.mk!=='undefined')j.mk=ST.mk;   // разметка (если есть) — вместе с версией
