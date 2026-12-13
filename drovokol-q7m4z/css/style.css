@@ -69,9 +69,14 @@ h1{font-family:var(--f-display);font-weight:600;text-transform:uppercase;letter-
 .hlist{display:flex;flex-direction:column;gap:6px}
 .hhead{font-size:13px;color:var(--muted)}
 .hhead small{font-size:12px;opacity:.8}
-.hrow{display:grid;grid-template-columns:52px 52px minmax(0,1fr) 12px 64px 36px;gap:6px;align-items:center}
+.hrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding-bottom:8px;border-bottom:1px solid var(--line)}
 .hrow select,.hrow .inp{padding:6px 4px}
-.hx{color:var(--muted);text-align:center}
+.hrow .hType,.hrow .hProf{flex:0 0 56px}
+.hrow .hLen{flex:1 1 90px}
+.hrow .hForm{flex:1 1 150px}
+.hrow .hN{flex:0 0 64px}
+.hrow .hDel{flex:0 0 36px}
+.hx{flex:0 0 12px;color:var(--muted);text-align:center}
 .hDel,.addbtn{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;min-height:34px}
 .hDel:hover,.addbtn:hover{border-color:var(--ink)}
 .addbtn{align-self:flex-start;padding:6px 14px}
@@ -81,6 +86,7 @@ svg .wtxt{font:13px var(--f-body);fill:#6a8a46}
 svg .ftxt{font:12px var(--f-body);fill:#888}
 svg .hdl{fill:#7d8790}
 svg .tube{stroke:#222;stroke-linecap:round;opacity:.85}
+svg .pad{stroke:#8a5a30;stroke-linecap:butt;opacity:.7}
 svg .blade{stroke:#e00;stroke-width:4;stroke-linecap:round;vector-effect:non-scaling-stroke}
 svg .atxt{font:600 15px var(--f-mono);fill:#c00}
 svg .ttl{font:700 22px var(--f-display);fill:#1B2124}

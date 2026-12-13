@@ -25,23 +25,25 @@ function sheetSVG(s,W,H){const X=x=>x,Y=y=>H-y,fs=Math.max(18,Math.min(40,H/40))
 
 /* ---------- картинка сборки: пластина у стены, ручка прижата (как draw_assembly в plate.py) ----------
    Ручка — всегда длины 60 (картинки длину не показывают, решение грилинга 5); участок с лезвием на ASM_OPEN° ниже горизонта.
-   Подписи: имя профиля (A3), угол, где стена и низ пластины; красная линия — кромка под заточку, тёмная полоса — труба рукояти */
-const ASM_OPEN=40,TUBE_D=28;
+   Подписи: имя профиля (A3), угол, где стена и низ пластины; красная линия — кромка под заточку, на ручке — гравировка.
+   form 't' — тёмная полоса: труба рукояти; 's' — накладка шириной с полосу. Нарисована правая пластина: при side 'L' лого на ней нет */
+const ASM_OPEN=40,TUBE_D=28,PAD_W=HANDLE.W;
 const rotPt=(p,ang,ox,oy)=>{const c=Math.cos(deg(ang)),s=Math.sin(deg(ang));return [ox+p[0]*c-p[1]*s,oy+p[0]*s+p[1]*c];};
-function asmSVG(type,prof){const pl=platePart('R','none'),h=handlePart(type,prof,60),ang=180+ASM_OPEN,[px,py]=PLATE_PIVOT,R=p=>rotPt(p,ang,px,py);
+function asmSVG(type,prof,{form='t',logo='all',side='both'}={}){const pl=platePart('R',side==='L'?'none':logo),h=handlePart(type,prof,60,form),ang=180+ASM_OPEN,[px,py]=PLATE_PIVOT,R=p=>rotPt(p,ang,px,py);
   const hp=h.pts.map(R),xs=[...hp,...pl.pts].map(q=>q[0]),ys=[...hp,...pl.pts].map(q=>q[1]);
   const x0=Math.min(...xs)-30,x1=PLATE.W+62,y0=Math.min(...ys,0)-40,y1=PLATE.H+40,X=x=>x-x0,Y=y=>y1-y,w=x1-x0,hh=y1-y0;
   const line=(a,b,cls,extra='')=>`<line x1="${f1(X(a[0]))}" y1="${f1(Y(a[1]))}" x2="${f1(X(b[0]))}" y2="${f1(Y(b[1]))}" class="${cls}"${extra}/>`;
   const tube=[h.axis[1],h.axis[2]].map(R),knee=R(h.axis[1]),blade=h.bladeEdge.map(R);
-  // тюбик рукояти — от плеча (переход позади) до конца хвостовика
+  // труба или накладка — от плеча (переход позади) до конца хвостовика
   const d=[tube[1][0]-tube[0][0],tube[1][1]-tube[0][1]],L=Math.hypot(...d),stub=HANDLE_PROFILES[prof].stub,t0=[tube[0][0]+d[0]/L*stub,tube[0][1]+d[1]/L*stub];
   const name=`${type}${prof}`,label=`${name} · угол ${HANDLE_PROFILES[prof].angle}°`;
-  return `<svg class="asm" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${f1(w)} ${f1(hh)}" role="img" aria-label="Сборка с ручкой ${name}" data-name="${name}">`
+  return `<svg class="asm" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${f1(w)} ${f1(hh)}" role="img" aria-label="Сборка с ручкой ${name}${form==='s'?' без сужения':''}" data-name="${name}" data-form="${form}">`
     +line([PLATE.W+5,y0],[PLATE.W+5,y1],'wall')+`<text x="${f1(X(PLATE.W)+10)}" y="${f1(Y(PLATE.H)+4)}" class="wtxt">стена</text>`
     +line([x0,0],[PLATE.W,0],'floor')+`<text x="6" y="${f1(Y(0)-6)}" class="ftxt">низ пластины</text>`
     +`<polygon points="${svgPts(pl.pts,X,Y)}" class="metal"/>`+pl.holes.map(q=>`<circle cx="${f1(X(q[0]))}" cy="${f1(Y(q[1]))}" r="${f1(q[2]/2)}" class="hole"/>`).join('')+cutsSVG(pl.cuts,X,Y)
     +`<polygon points="${svgPts(hp,X,Y)}" class="metal hdl"/>`+h.holes.map(q=>{const c=R(q);return `<circle cx="${f1(X(c[0]))}" cy="${f1(Y(c[1]))}" r="${f1(q[2]/2)}" class="hole"/>`;}).join('')
-    +line(t0,tube[1],'tube',` stroke-width="${TUBE_D}"`)+line(blade[0],blade[1],'blade')
+    +line(t0,tube[1],form==='s'?'pad':'tube',` stroke-width="${form==='s'?PAD_W:TUBE_D}"`)+line(blade[0],blade[1],'blade')
+    +h.engr.map(z=>line(R([z[0],z[1]]),R([z[2],z[3]]),'engr')).join('')
     +`<text x="${f1(X(knee[0]))}" y="${f1(Y(knee[1])-26)}" class="atxt" text-anchor="middle">${f1(HANDLE_PROFILES[prof].angle)}°</text>`
     +`<text x="12" y="28" class="ttl">${escH(label)}</text>`
     +`</svg>`;}

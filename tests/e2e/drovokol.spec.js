@@ -52,6 +52,22 @@ test('drovokol: смена профиля в строке ручки меняе�
   await expect(page.locator('#asmA svg')).toHaveAttribute('data-name', 'A1');
 });
 
+test('drovokol: ручка без сужения — накладка на сборке, «A1-60п» в раскладке', async ({page}) => {
+  test.slow();
+  const r = await openEditor(page, URL);
+  await expect(page.locator('#asmA svg')).toHaveAttribute('data-form', 't');
+  await page.locator('#hrows .hrow').first().locator('.hForm').selectOption('s');
+  await expect(page.locator('#asmA svg')).toHaveAttribute('data-form', 's');
+  await expect(page.locator('#asmA .pad')).toHaveCount(1);
+  await expect(page.locator('#asmB svg')).toHaveAttribute('data-form', 't');
+  await page.click('[data-thumb="A3"]');   // миниатюра меняет профиль, сужение остаётся
+  await expect(page.locator('#asmA svg')).toHaveAttribute('data-form', 's');
+  await calc(page);
+  await expect(page.locator('#nestBox .stats')).toContainText('A1-60п × 1');
+  await expect(page.locator('#nestBox .stats')).toContainText('B1-60 × 1');
+  expect(r.errors).toEqual([]);
+});
+
 test('drovokol: «Рассчитать» по умолчанию — лист, DXF с CUT и ENGRAVE', async ({page}) => {
   test.slow();
   const r = await openEditor(page, URL);

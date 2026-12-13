@@ -26,8 +26,8 @@ $('panel').addEventListener('input',onOrderChange);
 $('panel').addEventListener('change',()=>{onOrderChange();writeOrder();});
 
 /* ---------- ручки: картинки сборки, миниатюры A1–B5, строки заказа ---------- */
-const SEL={A:1,B:1};   // профиль на картинке сборки своего типа; по умолчанию A1 и B1 — как ручки заказа по умолчанию
-function showAsm(type,prof){SEL[type]=prof;$('asm'+type).innerHTML=asmSVG(type,prof);
+const SEL={A:1,B:1},FORM={A:'t',B:'t'};   // профиль и сужение на картинке сборки своего типа; по умолчанию — как ручки заказа по умолчанию
+function showAsm(type,prof,form=FORM[type]){SEL[type]=prof;FORM[type]=form;$('asm'+type).innerHTML=asmSVG(type,prof,{form});
   document.querySelectorAll(`#thumbs [data-thumb^="${type}"]`).forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.thumb===type+prof)));}
 $('thumbs').innerHTML=['A','B'].map(t=>`<div class="trow"><span class="tlab">${t}</span>${[1,2,3,4,5].map(p=>
   `<button type="button" class="thumbbtn" data-thumb="${t}${p}" aria-pressed="false" title="${t}${p}: угол ${HANDLE_PROFILES[p].angle}°, переход ${HANDLE_PROFILES[p].stub}">${thumbSVG(t,p)}<span>${t}${p} · ${HANDLE_PROFILES[p].angle}°</span></button>`).join('')}</div>`).join('');
@@ -36,17 +36,18 @@ const opts=(L,v,f=x=>x)=>L.map(x=>`<option value="${x}"${String(x)===String(v)?'
 function hrowHtml(h){return `<div class="hrow"><select class="hType" aria-label="Тип ручки">${opts(['A','B'],h.type)}</select>`
   +`<select class="hProf" aria-label="Профиль">${opts([1,2,3,4,5],h.prof)}</select>`
   +`<select class="hLen" aria-label="Длина, см">${opts(HANDLE_LENS,h.len,x=>x+' см')}</select>`
+  +`<select class="hForm" aria-label="Сужение">${opts(['t','s'],h.form,x=>x==='s'?'без сужения':'с сужением')}</select>`
   +`<span class="hx">×</span><input class="inp hN" type="number" min="0" step="1" value="${h.n}" aria-label="Штук">`
   +`<button type="button" class="hDel" aria-label="Удалить строку">✕</button></div>`;}
 // строки ручек как в панели (одинаковые складывает normOrder)
-const readHandles=()=>[...document.querySelectorAll('#hrows .hrow')].map(r=>({type:r.querySelector('.hType').value,prof:+r.querySelector('.hProf').value,len:+r.querySelector('.hLen').value,n:r.querySelector('.hN').value}));
-const rowAsm=r=>showAsm(r.querySelector('.hType').value,+r.querySelector('.hProf').value);
+const readHandles=()=>[...document.querySelectorAll('#hrows .hrow')].map(r=>({type:r.querySelector('.hType').value,prof:+r.querySelector('.hProf').value,len:+r.querySelector('.hLen').value,form:r.querySelector('.hForm').value,n:r.querySelector('.hN').value}));
+const rowAsm=r=>showAsm(r.querySelector('.hType').value,+r.querySelector('.hProf').value,r.querySelector('.hForm').value);
 $('hrows').innerHTML=ORDER.handles.map(hrowHtml).join('');
-// клик и фокус по строке, смена типа или профиля — картинка своего типа показывает эту ручку
+// клик и фокус по строке, смена типа, профиля или сужения — картинка своего типа показывает эту ручку
 $('hrows').addEventListener('focusin',e=>{const r=e.target.closest('.hrow');if(r)rowAsm(r);});
 $('hrows').addEventListener('click',e=>{const r=e.target.closest('.hrow');if(!r)return;if(e.target.closest('.hDel')){r.remove();onOrderChange();return;}rowAsm(r);});
-$('hrows').addEventListener('change',e=>{const r=e.target.closest('.hrow');if(r&&e.target.matches('.hType,.hProf'))rowAsm(r);if(e.target.matches('.hN')){const n=cnt(e.target.value);if(e.target.value!==String(n))e.target.value=n;}});
-$('hAdd').addEventListener('click',()=>{$('hrows').insertAdjacentHTML('beforeend',hrowHtml({type:'A',prof:SEL.A,len:60,n:1}));onOrderChange();});
+$('hrows').addEventListener('change',e=>{const r=e.target.closest('.hrow');if(r&&e.target.matches('.hType,.hProf,.hForm'))rowAsm(r);if(e.target.matches('.hN')){const n=cnt(e.target.value);if(e.target.value!==String(n))e.target.value=n;}});
+$('hAdd').addEventListener('click',()=>{$('hrows').insertAdjacentHTML('beforeend',hrowHtml({type:'A',prof:SEL.A,len:60,form:FORM.A,n:1}));onOrderChange();});
 
 /* ---------- «Лазер · DXF»: «Рассчитать» — общий makeCalc (editor/common/calc.js) ---------- */
 let RESULT=null;   // {res, o} — показанный результат

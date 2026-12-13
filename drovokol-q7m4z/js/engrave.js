@@ -21,10 +21,11 @@ function glyphSegs(t,ox,oy,u){const seg=[];
     G.forEach(L=>{for(let k=0;k+1<L.length;k++)seg.push([ox+(i*1.5+L[k][0])*u,oy+L[k][1]*u,ox+(i*1.5+L[k+1][0])*u,oy+L[k+1][1]*u]);});});
   return seg;}
 // «ЛЕЗВИЕ» и стрелка к кромке под заточку — в координатах ручки h (ось в (0, 0), участок с лезвием вдоль +X, кромка лезвия h.bladeEdge — со стороны +Y).
-// Надпись высотой BLADE_TXT посередине участка с лезвием, ниже оси ручки; справа от неё стрелка вверх, остриё за BLADE_GAP до кромки
+// Надпись высотой BLADE_TXT посередине участка с лезвием, ниже оси ручки; справа от неё стрелка вверх, остриё за BLADE_GAP до кромки.
+// Само слово развёрнуто на 180° вокруг своего центра — на собранном изделии читается нормально; стрелка не разворачивается
 const BLADE_WORD='ЛЕЗВИЕ',BLADE_TXT=8,BLADE_GAP=5;
 function bladeMark(h){const [a,b]=h.bladeEdge,ey=a[1],u=BLADE_TXT/2,w=(BLADE_WORD.length*1.5-.5)*u,ar=4,
     cx=(a[0]+b[0])/2,y0=-ey/2-u,x0=cx-(w+2*ar+3)/2,
-    seg=glyphSegs(BLADE_WORD,x0,y0,u),ax=x0+w+3+ar,top=ey-BLADE_GAP;
+    mx=2*x0+w,my=2*y0+2*u,seg=glyphSegs(BLADE_WORD,x0,y0,u).map(([x1,y1,x2,y2])=>[mx-x1,my-y1,mx-x2,my-y2]),ax=x0+w+3+ar,top=ey-BLADE_GAP;
   seg.push([ax,y0,ax,top],[ax-ar,top-ar,ax,top],[ax+ar,top-ar,ax,top]);   // стрелка: древко от низа надписи к кромке, остриё
   return seg;}
