@@ -35,7 +35,8 @@ function drawPlate(o){const p=platePart('R','none',o.t),P=p.pts,S=dwgSheet(-40,-
   S.dim([C,0],[wx,0],-16);S.line([C,0],a,'x','stroke-dasharray="2 2"');S.line([C,0],b,'x','stroke-dasharray="2 2"');
   S.lead([h[0]+4.6,h[1]-4.6],[h[0]+16,h[1]-14],'Ø'+n1(h[2]));
   S.lead([x1-2,TENON.y[1]+6],[92,262],`${TENON.y.length} шипа ${n1(x1-wx)} × ${n1(ty[1]-ty[0])}`,'end');
-  S.lead([1.5,391],[-8,378],'R'+PLATE.HEAD_H/2,'end');S.lead([55.5,337],[40,322],'R'+PLATE.BRACE_R,'end');S.lead([37.5,8.5],[16,-6],'R'+PLATE.TOE_R,'end');
+  let toePt;{const [ty0,tt]=PLATE.TEETH[PLATE.TEETH.length-1],sl=Math.atan2(ty0,plateX(tt)-plateX(PLATE.BOTTOM)),R=PLATE.TOE_R,cx=plateX(PLATE.BOTTOM)+R/Math.tan(sl/2),a=Math.PI*1.2;toePt=[cx+R*Math.cos(a),R+R*Math.sin(a)];}   /* точка на дуге низа: считается из TOE_R */
+  S.lead([1.5,391],[-8,378],'R'+PLATE.HEAD_H/2,'end');S.lead([55.5,337],[40,322],'R'+PLATE.BRACE_R,'end');S.lead(toePt,[16,-6],'R'+PLATE.TOE_R,'end');
   return S.svg();}
 
 /* ---------- лого на пластине: места и размеры выбранного в заказе ---------- */
@@ -75,13 +76,13 @@ function drawStrut(o){const P=strutPart(o.t,o.play).pts,[x0,y0,x1,y1]=bounds(P),
 
 /* ---------- сборка: вид спереди и вид сверху ---------- */
 // ручка вида сборки и выбора во вкладке — первая строка заказа, где не 0 штук; нет таких — A1-60
-const firstHandle=o=>o.handles.find(h=>h.n>0)||{type:'A',prof:1,len:60,form:'t'};
+const firstHandle=o=>o.handles.find(h=>h.n>0)||{type:'A',prof:1,len:60,form:'s'};
 // ось M12 на высоте y при металле t и полущели g: шайбы между ножом и пластинами и снаружи, головка и гайка
 function drawAxle(S,y,t,g){const w=g+t;[[-w-2.5,-w],[w,w+2.5],[-g,-t/2],[t/2,g]].forEach(([a,b])=>S.poly(rectPts(a,y-12,b,y+12),'b'));S.poly(rectPts(-w-10,y-9.5,-w-2.5,y+9.5),'b');S.poly(rectPts(w+2.5,y-9.5,w+13,y+9.5),'b');}
 function drawFront(o){const t=o.t,g=gapOf(t,o.play)/2,w=g+t,[px,py]=PLATE_PIVOT,H=PLATE.H,ear=earPart(t,o.play),[ex0,,ex1]=bounds(ear.pts),cx=(ex0+ex1)/2,half=(ex1-ex0)/2,
     ears=TENON.y.map(y=>y-EAR.W/2),hd=firstHandle(o),kn=handlePart(hd.type,hd.prof,hd.len,hd.form).pts.map(p=>rotPt(p,180+ASM_OPEN,px,py)),[,lo,,hi]=bounds(kn);
   const S=dwgSheet(-128,Math.min(lo,0)-45,128,Math.max(hi,H)+50,2.6,'Вид спереди');
-  ears.forEach(y=>{S.poly(ear.pts.map(p=>[p[0]-cx,p[1]+y]));ear.holes.forEach(h=>S.hole([h[0]-cx,h[1]+y,h[2]]));});STRUT.y.forEach(([a,b])=>S.poly(rectPts(-g,a,g,b),'r'));
+  ears.forEach(y=>{S.poly(ear.pts.map(p=>[p[0]-cx,p[1]+y]));ear.holes.forEach(h=>S.hole([h[0]-cx,h[1]+y,h[2]]));});if(o.struts>0)STRUT.y.forEach(([a,b])=>S.poly(rectPts(-g,a,g,b),'r'));
   // спереди пластина — полоса по толщине; поперечные линии — полки зубьев
   [[-w,-g],[g,w]].forEach(([a,b])=>{S.poly(rectPts(a,0,b,H),'p');PLATE.TEETH.forEach(([y])=>S.line([a,y],[b,y],'x'));});
   drawAxle(S,py,t,g);S.poly(rectPts(w+13,py-6,w+17,py+6),'b');
@@ -89,11 +90,11 @@ function drawFront(o){const t=o.t,g=gapOf(t,o.play)/2,w=g+t,[px,py]=PLATE_PIVOT,
   S.dim([-half,H],[half,H],28);S.dim([-w,H],[w,H],10);
   S.dim([half,0],[half,H],-38);const ys=uniq([0,H,...ears.flatMap(y=>[y,y+EAR.W])]);for(let i=0;i+1<ys.length;i++)S.dim([half,ys[i]],[half,ys[i+1]],-16);
   S.lead([-g-2,300],[-40,312],`пластина левая, ${t}`,'end');S.lead([g+2,300],[18,312],`пластина правая, ${t}`);S.lead([0,262],[-40,262],`нож, ${t}`,'end');
-  S.lead([-50,EAR.W/2+ears[1]+10],[-70,245],`ухо × ${ears.length}`,'end');S.lead([-w-9,py],[-66,py+41],'ось M12','end');S.lead([0,lo+25],[14,lo+5],'ручка');S.lead([-g+.8,120],[-40,132],`распорка × ${STRUT.y.length}`,'end');
+  S.lead([-50,EAR.W/2+ears[1]+10],[-70,245],`ухо × ${ears.length}`,'end');S.lead([-w-9,py],[-66,py+41],'ось M12','end');S.lead([0,lo+25],[14,lo+5],'ручка');if(o.struts>0)S.lead([-g+.8,120],[-40,132],`распорка × ${STRUT.y.length}`,'end');
   return S.svg();}
 function drawTop(o){const t=o.t,gap=gapOf(t,o.play),g=gap/2,w=g+t,W=PLATE.W,e=earPart(t,o.play),[ex0,,ex1]=bounds(e.pts),half=(ex1-ex0)/2,y=t+W-PLATE_PIVOT[0],S=dwgSheet(-95,-32,110,135,3.6,'Вид сверху');
   S.poly(rectPts(-half-15,-8,half+15,0),'w');S.poly(rectPts(-half,0,half,t));
-  [[-w,-g],[g,w]].forEach(([a,b])=>S.poly(rectPts(a,t,b,t+W),'p'));S.poly(rectPts(-g,t,g,2*t),'r');S.poly(rectPts(-t/2,y-HANDLE.CAP,t/2,t+W+25),'k');
+  [[-w,-g],[g,w]].forEach(([a,b])=>S.poly(rectPts(a,t,b,t+W),'p'));if(o.struts>0)S.poly(rectPts(-g,t,g,2*t),'r');S.poly(rectPts(-t/2,y-HANDLE.CAP,t/2,t+W+25),'k');
   // шип в пазу и шов за ним
   [[-w,-g],[g,w]].forEach(([a,b])=>{S.poly(rectPts(a,TENON.weld,b,t),'p');S.poly(rectPts(a-.5,0,b+.5,TENON.weld),'s');});
   drawAxle(S,y,t,g);
@@ -101,7 +102,7 @@ function drawTop(o){const t=o.t,gap=gapOf(t,o.play),g=gap/2,w=g+t,W=PLATE.W,e=ea
   // толщина — щель — толщина: подписи в стороне, чтобы не слиплись
   S.dim([-w,40],[-g,40],0,'');S.text([-w-5,39],n1(t));S.dim([-g,40],[g,40],0,'');S.text([0,43],n1(gap));S.dim([g,40],[w,40],0,'');S.text([w+5,39],n1(t));
   S.dim([half,t],[half,t+W],-14);S.dim([half,0],[half,t],-14,'');S.text([half+22,1],n1(t));S.dim([-half,0],[half,0],-18);
-  S.lead([w-2,.5],[30,-14],'шов сзади, зачистить');S.lead([w-2,3],[26,20],'шип в пазу');S.lead([-w-9,y],[-34,y+14],'ось M12','end');S.lead([-1,2*t-2],[-24,20],'распорка','end');S.lead([1,t+W+17],[16,t+W+21],`нож, ${t}`);S.text([-half-2,-6],'стена');
+  S.lead([w-2,.5],[30,-14],'шов сзади, зачистить');S.lead([w-2,3],[26,20],'шип в пазу');S.lead([-w-9,y],[-34,y+14],'ось M12','end');if(o.struts>0)S.lead([-1,2*t-2],[-24,20],'распорка','end');S.lead([1,t+W+17],[16,t+W+21],`нож, ${t}`);S.text([-half-2,-6],'стена');
   return S.svg();}
 
 /* ---------- ручка на выбор и таблица профилей ---------- */

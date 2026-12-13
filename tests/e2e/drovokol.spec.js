@@ -36,12 +36,12 @@ test('drovokol: открывается без ошибок и без сторо�
   await expect(page.locator('#asmA svg')).toHaveAttribute('data-name', 'A1');
   await expect(page.locator('#asmB svg')).toHaveAttribute('data-name', 'B1');
   await expect(page.locator('#thumbs [data-thumb]')).toHaveCount(10);
-  // при открытии — один комплект: 1 левая, 1 правая, 3 уха, 2 распорки, ручка A1-60
+  // при открытии — один комплект: 1 левая, 1 правая, 3 уха, ручка A1-60 без сужения, распорок нет
   await expect(page.locator('#hrows .hrow')).toHaveCount(1);
   const first = page.locator('#hrows .hrow').first();
-  for (const [sel, v] of [['.hType', 'A'], ['.hProf', '1'], ['.hLen', '60'], ['.hForm', 't'], ['.hN', '1']]) await expect(first.locator(sel)).toHaveValue(v);
+  for (const [sel, v] of [['.hType', 'A'], ['.hProf', '1'], ['.hLen', '60'], ['.hForm', 's'], ['.hN', '1']]) await expect(first.locator(sel)).toHaveValue(v);
   for (const [id, v] of [['#oT', '5'], ['#oSheet', '1250x2500'], ['#oGap', '5'], ['#oMargin', '10'], ['#oPlatesL', '1'], ['#oPlatesR', '1'],
-    ['#oLogo', 'all'], ['#oSide', 'both'], ['#oEars', '3'], ['#oStruts', '2'], ['#oPlay', '3']]) await expect(page.locator(id)).toHaveValue(v);
+    ['#oLogo', 'all'], ['#oSide', 'both'], ['#oEars', '3'], ['#oStruts', '0'], ['#oPlay', '3']]) await expect(page.locator(id)).toHaveValue(v);
   await expect(page.locator('#gapNow')).toHaveText('щель 8 мм');
   await expect(page.locator('#plateL polygon.hole')).toHaveCount(await logoN(page, 'L', 'all'));
   await expect(page.locator('#plateR polygon.hole')).toHaveCount(await logoN(page, 'R', 'all'));
@@ -74,11 +74,13 @@ test('drovokol: смена профиля в строке ручки меняе�
 test('drovokol: ручка без сужения — накладка на сборке, «A1-60п» в раскладке', async ({page}) => {
   test.slow();
   const r = await openEditor(page, URL);
+  await expect(page.locator('#asmA svg')).toHaveAttribute('data-form', 's');
+  await page.locator('#hrows .hrow').first().locator('.hForm').selectOption('t');
   await expect(page.locator('#asmA svg')).toHaveAttribute('data-form', 't');
   await page.locator('#hrows .hrow').first().locator('.hForm').selectOption('s');
   await expect(page.locator('#asmA svg')).toHaveAttribute('data-form', 's');
   await expect(page.locator('#asmA .pad')).toHaveCount(1);
-  await expect(page.locator('#asmB svg')).toHaveAttribute('data-form', 't');
+  await expect(page.locator('#asmB svg')).toHaveAttribute('data-form', 's');
   await page.click('[data-thumb="A3"]');   // миниатюра меняет профиль, сужение остаётся
   await expect(page.locator('#asmA svg')).toHaveAttribute('data-form', 's');
   await calc(page);
@@ -92,7 +94,7 @@ test('drovokol: «Рассчитать» по умолчанию — лист, D
   const r = await openEditor(page, URL);
   await calc(page);
   await expect(page.locator('#nestBox figure.sheet')).toHaveCount(1);
-  for (const part of ['Пл × 1', 'Пп × 1', 'A1-60 × 1', 'У × 3', 'Р × 2']) await expect(page.locator('#nestBox .stats')).toContainText(part);
+  for (const part of ['Пл × 1', 'Пп × 1', 'A1-60п × 1', 'У × 3']) await expect(page.locator('#nestBox .stats')).toContainText(part);
   await expect(page.locator('#bDxf')).toBeEnabled();
   const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#bDxf')]);
   expect(dl.suggestedFilename()).toMatch(/^drovokol-5mm-\d{4}-\d{2}-\d{2}\.dxf$/);
@@ -100,8 +102,8 @@ test('drovokol: «Рассчитать» по умолчанию — лист, D
   expect(txt.startsWith('0\r\nSECTION')).toBe(true);
   for (const lay of ['SHEET', 'CUT', 'ENGRAVE']) expect(txt).toContain('\r\n8\r\n' + lay + '\r\n');
   expect(txt).not.toMatch(/NaN|\r\nTEXT\r\n/);
-  // 8 деталей и 6 пазов в ушах + прорези лого обеих пластин
-  expect(cutPolys(txt)).toBe(14 + await logoN(page, 'L', 'all') + await logoN(page, 'R', 'all'));
+  // 6 деталей и 6 пазов в ушах + прорези лого обеих пластин
+  expect(cutPolys(txt)).toBe(12 + await logoN(page, 'L', 'all') + await logoN(page, 'R', 'all'));
   expect(r.errors).toEqual([]);
 });
 
@@ -177,7 +179,7 @@ test('drovokol: 200 пластин + 100 ручек — считается с и
   await page.click('#nestRun');
   await expect(page.locator('#nestWait')).toBeVisible();
   await expect(page.locator('#nestRun')).toHaveText('Считаю…');
-  await expect(page.locator('#nestCnt')).toContainText('из 305', {timeout: 30000});
+  await expect(page.locator('#nestCnt')).toContainText('из 303', {timeout: 30000});
   // страница не висит: вкладки переключаются, поле правится — расчёт бросается
   await page.click('#t-order');
   await page.fill('#oPlatesL', '99');
@@ -200,7 +202,7 @@ test('drovokol: лого — состав и сторона видны на пл
   await expect(cuts('#plateR')).toHaveCount(0);
   await expect(cuts('#asmA')).toHaveCount(0);   // на картинке сборки — правая пластина, она чистая
   await calc(page);
-  expect(cutPolys(await dxf(page))).toBe(14 + n);
+  expect(cutPolys(await dxf(page))).toBe(12 + n);
   await page.click('#t-order');
   await page.selectOption('#oLogo', 'none');
   await expect(page.locator('#oSide')).toBeDisabled();
@@ -260,15 +262,15 @@ test('drovokol: «Что купить» — новый комплект; нак�
   await page.click('#t-buy');
   await expect(buy.locator('tbody tr')).toHaveCount(8);
   for (const [name, size, n] of [['Болт M12', 'M12 × 40', '1'], ['Гайка M12', 'M12', '1'], ['Шайба M12 наружная', 'M12', '2'], ['Шайба M12 тонкая', 'до 1,5 мм', '2'],
-    ['Труба', '200 мм', '1'], ['Болт M6', 'M6 / Ø6', '3'], ['Анкер M8', 'под Ø10', '6'], ['Саморез', 'до 5,5 мм, под Ø6', '6']])
+    ['Накладка', '200 мм', '2'], ['Болт M6', 'M6 / Ø6', '3'], ['Анкер M8', 'под Ø10', '6'], ['Саморез', 'до 5,5 мм, под Ø6', '6']])
     await expect(row(name).locator('td')).toHaveText([new RegExp(name), size, n]);
   await expect(buy).not.toContainText('M10');
-  await expect(buy).not.toContainText('Накладка');
-  await page.click('#t-order');
-  await page.locator('#hrows .hrow').first().locator('.hForm').selectOption('s');
-  await page.click('#t-buy');
-  await expect(row('Накладка').locator('td').last()).toHaveText('2');
   await expect(buy).not.toContainText('Труба');
+  await page.click('#t-order');
+  await page.locator('#hrows .hrow').first().locator('.hForm').selectOption('t');
+  await page.click('#t-buy');
+  await expect(row('Труба').locator('td').last()).toHaveText('1');
+  await expect(buy).not.toContainText('Накладка');
 });
 
 // четырёхугольники CUT из DXF: стороны (короткая, длинная) и середина — по ним видно пазы и распорки, как бы их ни повернула раскладка
@@ -283,13 +285,13 @@ function cutQuads(txt) {
 const slotSteps = quads => { const S = quads.filter(q => q.size === '5.4 × 24.4'); return S.map(a => Math.round(Math.min(...S.filter(b => b !== a).map(b => Math.hypot(a.c[0] - b.c[0], a.c[1] - b.c[1]))) * 10) / 10); };
 
 /* ---------- приёмка (#256) ---------- */
-test('drovokol: «без лого» — в DXF ровно 14 контуров на CUT, подписей нет (#256)', async ({page}) => {
+test('drovokol: «без лого» — в DXF ровно 12 контуров на CUT, подписей нет (#256)', async ({page}) => {
   test.slow();
   const r = await openEditor(page, URL);
   await page.selectOption('#oLogo', 'none');
   await calc(page);
   const txt = await dxf(page);
-  expect(cutPolys(txt)).toBe(14);
+  expect(cutPolys(txt)).toBe(12);
   expect(txt).toContain('\r\n8\r\nENGRAVE\r\n');   // «ЛЕЗВИЕ» на ручке без лого не пропадает
   expect(txt).not.toMatch(/NaN|\r\nM?TEXT\r\n/);
   expect(r.errors).toEqual([]);
@@ -298,6 +300,7 @@ test('drovokol: «без лого» — в DXF ровно 14 контуров н
 test('drovokol: ход ножа 3 → 2 — щель 7, расчёт устарел, в DXF пазы ближе на 1 мм и распорки шириной 7 (#256)', async ({page}) => {
   test.slow();
   const r = await openEditor(page, URL);
+  await page.fill('#oStruts', '2');
   await calc(page);
   const at3 = cutQuads(await dxf(page));
   expect(slotSteps(at3)).toEqual(Array(6).fill(13));
@@ -315,6 +318,23 @@ test('drovokol: ход ножа 3 → 2 — щель 7, расчёт устар�
   expect(r.errors).toEqual([]);
 });
 
+// распорок в заказе нет — их нет на видах и чертёж распорки скрыт; поставили — всё вернулось (#257)
+test('drovokol: «Чертежи» — распорки только если они есть в заказе (#257)', async ({page}) => {
+  const r = await openEditor(page, URL);
+  await page.click('#t-draw');
+  await expect(page.locator('#dStrutFig')).toBeHidden();
+  for (const id of ['#dFront', '#dTop']) expect((await page.locator(id + ' svg text').allTextContents()).join('|')).not.toContain('распорка');
+  await expect(page.locator('#dFront svg polygon.r')).toHaveCount(0);
+  await expect(page.locator('#dTop svg polygon.r')).toHaveCount(0);
+  await page.click('#t-order');
+  await page.fill('#oStruts', '2');
+  await page.click('#t-draw');
+  await expect(page.locator('#dStrutFig')).toBeVisible();
+  for (const id of ['#dFront', '#dTop']) expect((await page.locator(id + ' svg text').allTextContents()).join('|')).toContain('распорка');
+  expect(await page.locator('#dFront svg polygon.r').count()).toBeGreaterThan(0);
+  expect(r.errors).toEqual([]);
+});
+
 // все подписи чертежа в коробке
 const labels = (page, sel) => page.locator(sel + ' svg text').allTextContents();
 
@@ -323,7 +343,7 @@ test('drovokol: «Чертежи» — размеры по заказу, руч�
   await oneHandle(page, 'B', 2, 70);
   await page.click('#t-draw');
   // по умолчанию — первая ручка заказа
-  for (const [id, v] of [['#dType', 'B'], ['#dProf', '2'], ['#dLen', '70'], ['#dForm', 't']]) await expect(page.locator(id)).toHaveValue(v);
+  for (const [id, v] of [['#dType', 'B'], ['#dProf', '2'], ['#dLen', '70'], ['#dForm', 's']]) await expect(page.locator(id)).toHaveValue(v);
   expect(await labels(page, '#dHandle')).toContain('165°');
   await page.selectOption('#dProf', '3');
   expect(await labels(page, '#dHandle')).toContain('170°');
@@ -333,6 +353,7 @@ test('drovokol: «Чертежи» — размеры по заказу, руч�
   await page.click('#t-order');
   await page.selectOption('#oT', '6');
   await page.fill('#oPlay', '2');
+  await page.fill('#oStruts', '2');
   await page.selectOption('#oLogo', 'none');
   await page.click('#t-draw');
   expect(await labels(page, '#dPlate')).toContain('3 шипа 5 × 24');
@@ -364,7 +385,7 @@ test('drovokol: «Варианты сборки» — 3D и рисунки гр�
   await page.click('#t-joint');
   await expect(page.locator('#jBox canvas')).toBeVisible();
   await expect(page.locator('#jVar')).toHaveValue('D');
-  await expect(page.locator('#jVar option')).toHaveText([/^Г\. .*этот режем/, /^А\. /, /^Б\. /, /^В\. /]);
+  await expect(page.locator('#jVar option')).toHaveText([/^Г\. /, /^А\. /, /^Б\. /, /^В\. /]);
   await expect(page.locator('#jNote')).toContainText('распорки');
   expect(await shots(page)).toEqual(names('D'));
   await expect.poll(() => page.locator('#jPics img').evaluateAll(L => L.filter(e => e.naturalWidth === 1200).length)).toBe(8);

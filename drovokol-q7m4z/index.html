@@ -6,8 +6,8 @@
 <meta name="robots" content="noindex,nofollow">
 <title>Дровокол настенный · раскладка под лазер</title>
 <link rel="icon" href="../editor/mangal/img/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../fonts/fonts.css?v=2026-12-13f">
-<link rel="stylesheet" href="css/style.css?v=2026-12-13f">
+<link rel="stylesheet" href="../fonts/fonts.css?v=2026-12-14a">
+<link rel="stylesheet" href="css/style.css?v=2026-12-14a">
 </head>
 <body>
 <div class="wrap">
@@ -63,7 +63,7 @@
           </div>
           <div class="row2">
             <label>Уши к стене, шт<input class="inp" id="oEars" type="number" min="0" step="1" value="3"></label>
-            <label>Распорки, шт<input class="inp" id="oStruts" type="number" min="0" step="1" value="2"></label>
+            <label>Распорки, шт<input class="inp" id="oStruts" type="number" min="0" step="1" value="0"></label>
           </div>
           <div class="row2 playrow">
             <label>Ход ножа, мм<input class="inp" id="oPlay" type="number" min="1" max="6" step="0.5" value="3"></label>
@@ -74,7 +74,7 @@
             <div id="hrows"></div>
             <button type="button" id="hAdd" class="addbtn">+ ручка</button>
           </div>
-          <p class="note">Комплект на стену: 2 пластины, 1 ручка, 3 уха, 2 распорки. Металл один на весь заказ: нужны детали разной толщины — два расчёта, два DXF.</p>
+          <p class="note">Комплект на стену: 2 пластины, 1 ручка без сужения, 3 уха; распорки — по желанию (вариант сборки Г — с двумя). Металл один на весь заказ: нужны детали разной толщины — два расчёта, два DXF.</p>
         </form>
       </div>
     </div>
@@ -96,7 +96,7 @@
         <figure class="dfig"><figcaption><b>Пластина</b> · контур правой (стена справа), левая — зеркало</figcaption><div class="frame" id="dPlate"></div></figure>
         <figure class="dfig" id="dLogoFig"><figcaption><b>Лого на пластине</b> · места по выбору в заказе, вид снаружи</figcaption><div class="frame" id="dLogo"></div></figure>
         <figure class="dfig"><figcaption><b>Ухо к стене</b></figcaption><div class="frame" id="dEar"></div></figure>
-        <figure class="dfig"><figcaption><b>Распорка</b> · ширина = щель под нож, из того же листа</figcaption><div class="frame" id="dStrut"></div></figure>
+        <figure class="dfig" id="dStrutFig"><figcaption><b>Распорка</b> · ширина = щель под нож, из того же листа</figcaption><div class="frame" id="dStrut"></div></figure>
       </div>
       <div class="dpick">
         <label>Ручка: тип<select id="dType"><option value="A">A — излом к лезвию</option><option value="B">B — излом от лезвия</option></select></label>
@@ -132,18 +132,18 @@
     </div>
   </section>
 </div>
-<script src="../editor/common/calc.js?v=2026-12-13f"></script>
-<script src="js/geom.js?v=2026-12-13f"></script>
-<script src="js/logo.js?v=2026-12-13f"></script>
-<script src="js/engrave.js?v=2026-12-13f"></script>
-<script src="js/nest.js?v=2026-12-13f"></script>
-<script src="js/columns.js?v=2026-12-13f"></script>
-<script src="js/dxf.js?v=2026-12-13f"></script>
-<script src="js/order.js?v=2026-12-13f"></script>
-<script src="js/calc-run.js?v=2026-12-13f"></script>
-<script src="js/view.js?v=2026-12-13f"></script>
-<script src="js/drawing.js?v=2026-12-13f"></script>
-<script src="js/joint.js?v=2026-12-13f"></script>
-<script src="js/ui.js?v=2026-12-13f"></script>
+<script src="../editor/common/calc.js?v=2026-12-14a"></script>
+<script src="js/geom.js?v=2026-12-14a"></script>
+<script src="js/logo.js?v=2026-12-14a"></script>
+<script src="js/engrave.js?v=2026-12-14a"></script>
+<script src="js/nest.js?v=2026-12-14a"></script>
+<script src="js/columns.js?v=2026-12-14a"></script>
+<script src="js/dxf.js?v=2026-12-14a"></script>
+<script src="js/order.js?v=2026-12-14a"></script>
+<script src="js/calc-run.js?v=2026-12-14a"></script>
+<script src="js/view.js?v=2026-12-14a"></script>
+<script src="js/drawing.js?v=2026-12-14a"></script>
+<script src="js/joint.js?v=2026-12-14a"></script>
+<script src="js/ui.js?v=2026-12-14a"></script>
 </body>
 </html>

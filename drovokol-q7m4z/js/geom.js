@@ -10,15 +10,15 @@ function arcPts(cx,cy,r,a0,a1){const n=Math.max(1,Math.round(Math.abs(a1-a0)/ARC
 
 /* ---------- пластина: 2 на комплект, левая и правая (спека 2026-12-13-drovokol-v2-design.md) ----------
    Плоская, стеновой край прямой, на нём 3 шипа. Правая (R): стена при X = 100, левая (L) — зеркало правой, стена при X = 0.
-   Координаты — вид снаружи, Y — от низа. Контур под ухом — по черновику plateOutline: косынка к шейке с R10, нижний передний угол R30 */
-const PLATE={H:420,W:100,HEAD_H:42,NECK:42,PIVOT_D:13,NOTCH:20,BOTTOM:70,BRACE_Y:344,BRACE_R:10,TOE_R:30,
+   Координаты — вид снаружи, Y — от низа. Контур под ухом — по черновику plateOutline: косынка к шейке с R10, нижний передний угол R40 */
+const PLATE={H:420,W:100,HEAD_H:42,NECK:42,PIVOT_D:13,NOTCH:20,BOTTOM:70,BRACE_Y:344,BRACE_R:10,TOE_R:40,
   TEETH:[[285,62],[225,65],[175,68],[125,71],[75,74]]};   // [высота полки от низа, кончик от стены]
 const plateX=r=>PLATE.W-r;   // «от стены» → X правой пластины
 const PLATE_PIVOT=[plateX(PLATE.W-PLATE.HEAD_H/2),PLATE.H-PLATE.HEAD_H/2];   // ось ручки: центр скругления головы
 // шипы стенового края: высота h, середины на y от низа, длина t − weld (недостающий мм занимает шов); паз в ухе шире шипа на clear
 const TENON={h:24,y:[20,210,400],clear:0.4,weld:1};
 const gapOf=(t=5,play=3)=>t+play;   // щель под нож: металл + ход ножа
-// контур правой пластины при металле t: стеновой край с шипами вверх, голова R21 (точка на 180° — край габарита), косынка, зубья, низ R30
+// контур правой пластины при металле t: стеновой край с шипами вверх, голова R21 (точка на 180° — край габарита), косынка, зубья, низ R40
 function plateOutline(t=5){const P=PLATE,R=P.HEAD_H/2,[cx,cy]=PLATE_PIVOT,nx=plateX(P.NECK),wx=plateX(0),tx=wx+t-TENON.weld,dx=nx-cx,dy=P.BRACE_Y-cy;
   const wall=[[wx,0]];TENON.y.forEach(y=>{const a=y-TENON.h/2,b=y+TENON.h/2;wall.push([wx,a],[tx,a],[tx,b],[wx,b]);});wall.push([wx,P.H]);
   const a=Math.atan2(dy,dx)-Math.acos(R/Math.hypot(dx,dy)),T=[cx+R*Math.cos(a),cy+R*Math.sin(a)],s=Math.atan2(P.BRACE_Y-T[1],nx-T[0]),bt=P.BRACE_R*Math.tan((s+Math.PI/2)/2);

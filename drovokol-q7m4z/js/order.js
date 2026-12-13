@@ -4,9 +4,9 @@ const METALS=[3,4,5,6];
 // листы — как у коня: длинная сторона по X раскладки
 const SHEETS={'1000x2000':[1000,2000],'1250x2500':[1250,2500],'1500x3000':[1500,3000],'1500x6000':[1500,6000]};
 // зазор и отступ — как у коня (лазер: 5 мм между деталями, 10 мм от края листа)
-// при открытии — один комплект: 2 пластины, 3 уха, 2 распорки, ручка A1-60; лого одно на весь заказ: logo — что резать, side — на каких пластинах
-const ORDER_DEFAULT={t:5,sheet:'1250x2500',sw:1250,sl:2500,gap:5,margin:10,platesL:1,platesR:1,play:3,logo:'all',side:'both',ears:3,struts:2,
-  handles:[{type:'A',prof:1,len:60,form:'t',n:1}]};
+// при открытии — один комплект: 2 пластины, 3 уха, ручка A1-60 без сужения, распорок нет; лого одно на весь заказ: logo — что резать, side — на каких пластинах
+const ORDER_DEFAULT={t:5,sheet:'1250x2500',sw:1250,sl:2500,gap:5,margin:10,platesL:1,platesR:1,play:3,logo:'all',side:'both',ears:3,struts:0,
+  handles:[{type:'A',prof:1,len:60,form:'s',n:1}]};
 const LOGOS=['all','text','icon','none'],LOGO_SIDES=['both','L','R'];
 const cnt=v=>{const n=Math.floor(+v);return Number.isFinite(n)&&n>0?n:0;};   // количество: целое ≥ 0, пустое и отрицательное — 0
 const num=(v,prev,min)=>{if(v===''||v==null)return prev;const n=+v;return Number.isFinite(n)&&n>=min?n:prev;};   // размер: пустое или ниже min — прошлое значение

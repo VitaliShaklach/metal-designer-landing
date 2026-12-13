@@ -32,7 +32,7 @@ $('panel').addEventListener('input',onOrderChange);
 $('panel').addEventListener('change',()=>{onOrderChange();writeOrder();});
 
 /* ---------- ручки: картинки сборки, миниатюры A1–B5, строки заказа ---------- */
-const SEL={A:1,B:1},FORM={A:'t',B:'t'};   // профиль и сужение на картинке сборки своего типа; по умолчанию — как ручки заказа по умолчанию
+const SEL={A:1,B:1},FORM={A:'s',B:'s'};   // профиль и сужение на картинке сборки своего типа; по умолчанию — как ручки заказа по умолчанию
 function showAsm(type,prof,form=FORM[type]){SEL[type]=prof;FORM[type]=form;$('asm'+type).innerHTML=asmSVG(type,prof,{form,logo:ORDER.logo,side:ORDER.side});
   document.querySelectorAll(`#thumbs [data-thumb^="${type}"]`).forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.thumb===type+prof)));}
 $('thumbs').innerHTML=['A','B'].map(t=>`<div class="trow"><span class="tlab">${t}</span>${[1,2,3,4,5].map(p=>
@@ -86,7 +86,7 @@ function drawViews(){const o=ORDER;
   if(!dPicked){const h=firstHandle(o);$('dType').value=h.type;$('dProf').value=h.prof;$('dLen').value=h.len;$('dForm').value=h.form;}
   $('dFront').innerHTML=drawFront(o);$('dTop').innerHTML=drawTop(o);$('dGap').textContent=`щель ${mmText(gapOf(o.t,o.play))} = нож ${o.t} + ход ${mmText(o.play)}`;
   $('dPlate').innerHTML=drawPlate(o);const logo=drawLogo(o);$('dLogo').innerHTML=logo;$('dLogoFig').hidden=!logo;
-  $('dEar').innerHTML=drawEar(o);$('dStrut').innerHTML=drawStrut(o);drawHandleView();$('dTable').innerHTML=handleTable();}
+  $('dEar').innerHTML=drawEar(o);$('dStrut').innerHTML=drawStrut(o);$('dStrutFig').hidden=!(o.struts>0);drawHandleView();$('dTable').innerHTML=handleTable();}
 ['dType','dProf','dLen','dForm'].forEach(id=>$(id).addEventListener('change',()=>{dPicked=true;drawHandleView();}));
 
 /* ---------- старт ---------- */
