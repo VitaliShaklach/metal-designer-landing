@@ -59,6 +59,10 @@ HP.forEach(n=>{const id='horsep'+n,file='plates-'+id;FIGURES[id]={name:'Конь
 FIGURES.shepherdplus_orig={name:'Овчарка плюс — оригинал',model:'shepherdplus',file:{url:'models/shepherdplus/shepherd-plus.glb',name:'Овчарка плюс.glb',tex:true,fallback:'shepherdplusp1'}};
 // та же модель без цвета: гипс гранями с тёмными рёбрами (facets) — видно, что есть в самой форме (глаза), а что только в краске
 FIGURES.shepherdplus_gray={name:'Овчарка плюс — оригинал (без цвета)',model:'shepherdplus',file:{url:'models/shepherdplus/shepherd-plus.glb',name:'Овчарка плюс.glb',facets:true,fallback:'shepherdplusp1'}};
+/* #248 «Овчарка плюс 2» (план docs/superpowers/plans/2026-12-13-shepherd-plus-2-stat.md): та же собака со статью под фото живых овчарок, два хвоста. Форма сделана в Blender, файлы — без текстуры, по 28 КБ, в git есть.
+   fallback нет нарочно: он открыл бы плиты старой модели. Не загрузилась — на экране остаётся прежняя фигура. Сравнение с фото — stat/ */
+FIGURES.shepherdplus2_zara={name:'Овчарка плюс 2 — хвост вытянут',model:'shepherdplus',file:{url:'models/shepherdplus/shepherd-plus-2-zara.glb',name:'Овчарка плюс 2 — хвост вытянут.glb',facets:true}};
+FIGURES.shepherdplus2_sabre={name:'Овчарка плюс 2 — хвост саблей',model:'shepherdplus',file:{url:'models/shepherdplus/shepherd-plus-2-sabre.glb',name:'Овчарка плюс 2 — хвост саблей.glb',facets:true}};
 const SPP=[1,2,3,4];
 SPP.forEach(n=>{const id='shepherdplusp'+n,file='plates-'+id;FIGURES[id]={name:'Овчарка плюс — плиты '+n,model:'shepherdplus',H:810,poly:true,plaster:true,need:file,build:()=>modelPoly(id)};
   LAZY[file]={ok:()=>typeof MODELS_POLY!=='undefined'&&!!MODELS_POLY[id],wait:null};});

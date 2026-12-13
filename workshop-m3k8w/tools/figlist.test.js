@@ -22,9 +22,9 @@ test('horsep: пункты выпадашки — сразу за «Конь н�
   assert.deepStrictEqual(L.map(o=>o.value),['shepherd7_orig',...S7,'horse_orig',...HP,'x']);
   HP.forEach(id=>assert.strictEqual(L.find(o=>o.value===id).textContent,'Плиты '+id.slice(6)));});   // #213: «Конь — » убрано (модель уже выбрана), подпись «Из разметки N» добавляет markup-store.js
 // #211 состав списка: только конь (оригинал и все круги из HP) и Овчарка 7 (оригинал, плиты из S7P); ни одной ссылки на отсутствующее
-test('состав FIGURES: horse_orig, все horsepN из HP, shepherd7_orig, shepherd7pN из S7P, «Овчарка плюс» (оригинал и круги SPP) — и больше ничего',()=>{
+test('состав FIGURES: horse_orig, все horsepN из HP, shepherd7_orig, shepherd7pN из S7P, «Овчарка плюс» (оригинал, круги SPP и две «Овчарка плюс 2») — и больше ничего',()=>{
   const HP=J(run('HP')),S7=J(run('S7P')),SPP=J(run('SPP'));assert.ok(HP.length>=9&&S7.length>=1&&SPP.length>=1);
-  const want=['horse_orig',...HP.map(n=>'horsep'+n),'shepherd7_orig',...S7.map(n=>'shepherd7p'+n),'shepherdplus_orig','shepherdplus_gray',...SPP.map(n=>'shepherdplusp'+n)].sort();
+  const want=['horse_orig',...HP.map(n=>'horsep'+n),'shepherd7_orig',...S7.map(n=>'shepherd7p'+n),'shepherdplus_orig','shepherdplus_gray',...SPP.map(n=>'shepherdplusp'+n),'shepherdplus2_zara','shepherdplus2_sabre'].sort();
   assert.deepStrictEqual(J(run('Object.keys(FIGURES)')).sort(),want);
   want.forEach(id=>assert.ok(['horse','shepherd','shepherdplus'].includes(run(`figModel('${id}')`)),id));});
 // #232 «Овчарка плюс»: оригинал из файла модели (без линий — файла линий нет) и круги плит в размере модели, 810 мм
@@ -36,6 +36,17 @@ test('shepherdplus: «оригинал (без цвета)» — тот же ф�
   assert.deepStrictEqual(J(run('FIGURES.shepherdplus_gray')),{name:'Овчарка плюс — оригинал (без цвета)',model:'shepherdplus',file:{url:'models/shepherdplus/shepherd-plus.glb',name:'Овчарка плюс.glb',facets:true,fallback:'shepherdplusp1'}});
   const h=fs.readFileSync(__dirname+'/../index.html','utf8');
   assert.match(h,/<option value="shepherdplus_orig">[^<]*<\/option><option value="shepherdplus_gray">Овчарка плюс — оригинал \(без цвета\)<\/option>/);});
+// #248 «Овчарка плюс 2»: модель под фото, два хвоста; без цвета; запасной фигуры нет — fallback открыл бы плиты старой модели
+test('shepherdplus2: две модели «Овчарка плюс 2» — из своих файлов, гранями, без запасной фигуры; файлы цельные; пункты — в списке «Овчарки плюс»',()=>{
+  const h=fs.readFileSync(__dirname+'/../index.html','utf8');
+  [['shepherdplus2_zara','Овчарка плюс 2 — хвост вытянут','zara'],['shepherdplus2_sabre','Овчарка плюс 2 — хвост саблей','sabre']].forEach(([id,name,f])=>{
+    const url='models/shepherdplus/shepherd-plus-2-'+f+'.glb';
+    assert.deepStrictEqual(J(run(`FIGURES.${id}||null`)),{name,model:'shepherdplus',file:{url,name:name+'.glb',facets:true}});assert.strictEqual(run(`figModel('${id}')`),'shepherdplus');
+    assert.ok(h.includes(`<option value="${id}">${name}</option>`),'index.html: '+id);
+    const b=fs.readFileSync(__dirname+'/../'+url),m=(c.GLB=b.buffer.slice(b.byteOffset,b.byteOffset+b.length),c.TextDecoder=TextDecoder,J(run('(()=>{const m=parseGLB(GLB);return {V:m.V,F:m.F,why:m.why};})()')));
+    assert.strictEqual(m.why,'none');const e=new Map();m.F.forEach(t=>t.forEach((v,i)=>{const w=t[(i+1)%3],k=v<w?v+'_'+w:w+'_'+v;e.set(k,(e.get(k)||0)+1);}));
+    assert.ok([...e.values()].every(n=>n===2),id+': оболочка не цельная');assert.strictEqual(m.V.length-e.size+m.F.length,2,id+': не один замкнутый кусок');});
+  assert.ok(h.indexOf('shepherdplus_gray">')<h.indexOf('shepherdplus2_zara">')&&h.indexOf('shepherdplus2_zara">')<h.indexOf('shepherdplus2_sabre">'));});
 test('shepherdplus: пункты выпадашки — за «Овчарка плюс — оригинал», подпись «Плиты N»',()=>{
   const L=[],mk=(v,t)=>({value:v,textContent:t,after(o){L.splice(L.indexOf(this)+1,0,o);}});L.push(mk('shepherdplus_orig',''),mk('shepherdplus_gray',''),mk('x',''));
   const sel={querySelector:q=>L.find(o=>q.includes('"'+o.value+'"'))||null},dc={console,Math,document:{getElementById:id=>id==='figSel'?sel:null,createElement:()=>mk('',''),currentScript:null}};vm.createContext(dc);

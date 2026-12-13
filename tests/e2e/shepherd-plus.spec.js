@@ -1,4 +1,5 @@
 // Мастерская, «Овчарка плюс» (#232): оригинал Meshy и плиты из его граней. Только desktop: npx playwright test tests/e2e/shepherd-plus.spec.js --project=desktop
+// #248: «Овчарка плюс 2» — две модели без цвета (хвост вытянут, хвост саблей).
 // Нужна модель workshop-m3k8w/models/shepherdplus/shepherd-plus.glb (в git не входит). Нет файла — тесты ПАДАЮТ, не пропускаются.
 const {test, expect} = require('@playwright/test');
 const fs = require('fs'), path = require('path');
@@ -20,7 +21,8 @@ const platesReady = (page, id) => page.waitForFunction(id => typeof CUR !== 'und
 const dog7Ready = page => page.waitForFunction(() => typeof OW !== 'undefined' && OW.on && OW.id === 'shepherd7_orig' && OW.o3 && $('loading').hidden, null, {timeout: 120000});
 const options = page => page.locator('#figSel option').allTextContents();
 const DOG = '/workshop-m3k8w/#f=shepherd7_orig';
-const ITEMS = ['Овчарка плюс — оригинал', 'Овчарка плюс — оригинал (без цвета)', 'Плиты 1', 'Плиты 2', 'Плиты 3', 'Плиты 4'];
+const ITEMS = ['Овчарка плюс — оригинал', 'Овчарка плюс — оригинал (без цвета)', 'Плиты 1', 'Плиты 2', 'Плиты 3', 'Плиты 4',
+  'Овчарка плюс 2 — хвост вытянут', 'Овчарка плюс 2 — хвост саблей'];
 
 test('выбор «Овчарка плюс»: в списке оригинал и плиты, открыт оригинал с текстурой, про линии не жалуется', async ({page}) => {
   test.slow();
@@ -64,6 +66,44 @@ test('«оригинал (без цвета)»: гипс гранями с рё�
   await page.selectOption('#figSel', 'shepherdplusp1');
   await platesReady(page, 'shepherdplusp1');
   expect(errs).toEqual([]);
+});
+
+// треугольников в файле GLB — по его же описанию (accessors)
+const trisIn = f => { const b = fs.readFileSync(f), j = JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)).toString('utf8'));
+  return j.meshes.flatMap(m => m.primitives).reduce((n, p) => n + j.accessors[p.indices].count / 3, 0); };
+const PLUS2 = [['shepherdplus2_zara', 'Овчарка плюс 2 — хвост вытянут', 'shepherd-plus-2-zara.glb'], ['shepherdplus2_sabre', 'Овчарка плюс 2 — хвост саблей', 'shepherd-plus-2-sabre.glb']];
+const fileReady = (page, id) => page.waitForFunction(id => typeof OW !== 'undefined' && OW.on && OW.fig === id && OW.o3 && $('loading').hidden, id, {timeout: 120000});
+
+for (const [id, name, file] of PLUS2) test(`«${name}» (#248): открывается из списка гранями без цвета, треугольников столько же, сколько в файле`, async ({page}) => {
+  test.slow();
+  needModel();
+  const errs = watch(page), n = trisIn(path.join(WS, 'models/shepherdplus', file));
+  await page.goto('/workshop-m3k8w/#f=shepherdplus_gray');
+  await fileReady(page, 'shepherdplus_gray');
+  await page.selectOption('#figSel', {label: name});
+  await fileReady(page, id);
+  await expect(page.locator('#modelSel')).toHaveValue('shepherdplus');
+  await expect(page.locator('#figSel')).toHaveValue(id);
+  await expect(page.locator('#ttl')).toHaveText(name);
+  expect(n).toBeGreaterThan(2000);
+  // гранями, с рёбрами, в гипсе; ни одного треугольника не потеряно
+  expect(await page.evaluate(() => [OW.F.length / 3, !!OW.o3.geo.index, OW.o3.geo.attributes.position.count, OW.o3.edges.visible, OW.mesh.material === OW.o3.plaster])).toEqual([n, false, n * 3, true, true]);
+  // прежняя модель после новой — как была
+  await page.selectOption('#figSel', 'shepherdplus_gray');
+  await fileReady(page, 'shepherdplus_gray');
+  expect(await page.evaluate(() => OW.F.length / 3)).toBe(2628);
+  expect(errs).toEqual([]);
+});
+
+test('файла «Овчарки плюс 2» нет: сообщение, на экране остаётся прежняя фигура, а не плиты старой модели (#248)', async ({page}) => {
+  test.slow();
+  await page.route('**/shepherd-plus-2-*.glb', r => r.fulfill({status: 404, body: ''}));
+  await page.goto('/workshop-m3k8w/#f=shepherdplusp2');
+  await platesReady(page, 'shepherdplusp2');
+  await page.selectOption('#figSel', 'shepherdplus2_sabre');
+  await expect(page.locator('#msg')).toContainText('«Овчарка плюс 2 — хвост саблей» не загрузился');
+  await platesReady(page, 'shepherdplusp2');
+  await expect(page.locator('#figSel')).toHaveValue('shepherdplusp2');
 });
 
 test('«Плиты 1»: фигура целиком, высота в размерах 810', async ({page}) => {
