@@ -53,6 +53,16 @@ h1{font-family:var(--f-display);font-weight:600;text-transform:uppercase;letter-
 .inp,.panel select{font:15px var(--f-body);color:var(--ink);background:var(--bg);border:1px solid var(--line);padding:6px 8px;width:100%;min-width:0;border-radius:0}
 .inp:focus,.panel select:focus{outline:2px solid var(--accent);outline-offset:-1px}
 .note{margin:0;font-size:12px;color:var(--muted)}
+.panel select:disabled{opacity:.5}
+/* лого: обе пластины под выбором, вид снаружи; ход ножа и щель рядом */
+.plates{display:grid;grid-template-columns:1fr 1fr;gap:8px;min-width:0}
+.plates figure{margin:0;display:flex;flex-direction:column;gap:4px;min-width:0}
+.plates figcaption{font:12px var(--f-mono);color:var(--muted);text-align:center}
+.platebox{background:#fff;border:1px solid var(--line)}
+.platebox svg{display:block;width:100%;height:360px}
+.playrow{align-items:end}
+.gapline{margin:0;display:flex;flex-direction:column;font:13px var(--f-mono);padding-bottom:2px}
+.gapline small{font-size:12px;color:var(--muted)}
 
 /* ручки: две картинки сборки, миниатюры A1–B5, строки заказа */
 .asms{display:grid;grid-template-columns:1fr 1fr;gap:14px;min-width:0}

@@ -12,22 +12,26 @@ TABS.forEach((b,i)=>{b.addEventListener('click',()=>showTab(b.dataset.tab));
 /* ---------- панель заказа ---------- */
 const val=id=>$(id)?$(id).value:undefined;
 function readOrder(){return normOrder({t:val('oT'),sheet:val('oSheet'),sw:val('oSW'),sl:val('oSL'),gap:val('oGap'),margin:val('oMargin'),
-  plates:val('oPlates'),ears:val('oEars')??ORDER.ears,handles:readHandles()},ORDER);}
+  platesL:val('oPlatesL'),platesR:val('oPlatesR'),play:val('oPlay'),logo:val('oLogo'),side:val('oSide'),
+  ears:val('oEars'),struts:val('oStruts'),handles:readHandles()},ORDER);}
 // поля — по заказу: пустое и отрицательное после ввода показывается тем, чем считается (0 или прошлое значение)
 function writeOrder(){const o=ORDER,set=(id,v)=>{const e=$(id);if(e&&e.value!==String(v))e.value=v;};
-  set('oT',o.t);set('oSheet',o.sheet);set('oSW',o.sw);set('oSL',o.sl);set('oGap',o.gap);set('oMargin',o.margin);set('oPlates',o.plates);set('oEars',o.ears);
-  $('ownSheet').hidden=o.sheet!=='own';}
-// любое изменение заказа: результат «Рассчитать» сверяется с новым ключом (устарел — убирается), «Что купить» пересчитывается сразу
-function onOrderChange(){ORDER=readOrder();$('ownSheet').hidden=ORDER.sheet!=='own';CALC.check();orderViews();}
-// «Что купить» — лёгкий расчёт, сразу, без кнопки
-function orderViews(){const L=buyList(ORDER);
+  set('oT',o.t);set('oSheet',o.sheet);set('oSW',o.sw);set('oSL',o.sl);set('oGap',o.gap);set('oMargin',o.margin);set('oPlatesL',o.platesL);set('oPlatesR',o.platesR);
+  set('oLogo',o.logo);set('oSide',o.side);set('oEars',o.ears);set('oStruts',o.struts);set('oPlay',o.play);}
+// любое изменение заказа: результат «Рассчитать» сверяется с новым ключом (устарел — убирается), картинки и «Что купить» — сразу
+function onOrderChange(){ORDER=readOrder();CALC.check();orderViews();}
+// всё, что видно по заказу без кнопки: щель, пластины с лого, картинки сборки, ухо, «Что купить»
+function orderViews(){const o=ORDER,L=buyList(o);
+  $('ownSheet').hidden=o.sheet!=='own';$('oSide').disabled=o.logo==='none';$('gapNow').textContent=`щель ${mmText(gapOf(o.t,o.play))} мм`;
+  for(const s of ['L','R'])$('plate'+s).innerHTML=partSVG(platePart(s,plateLogo(o,s),o.t),{m:8,title:s==='L'?'Левая пластина, стена слева':'Правая пластина, стена справа'});
+  showAsm('A',SEL.A);showAsm('B',SEL.B);$('earSvg').innerHTML=partSVG(earPart(o.t,o.play),{dims:true,m:24,title:'Ухо к стене 120 × 40'});
   $('buyBox').innerHTML=L.length?`<table class="buy"><thead><tr><th>Что</th><th>Размер</th><th>Штук</th></tr></thead><tbody>${L.map(r=>`<tr><td>${escH(r.name)}</td><td>${escH(r.size)}</td><td>${r.n}</td></tr>`).join('')}</tbody></table>`:'<p class="empty">Покупать нечего: в заказе нет деталей</p>';}
 $('panel').addEventListener('input',onOrderChange);
 $('panel').addEventListener('change',()=>{onOrderChange();writeOrder();});
 
 /* ---------- ручки: картинки сборки, миниатюры A1–B5, строки заказа ---------- */
 const SEL={A:1,B:1},FORM={A:'t',B:'t'};   // профиль и сужение на картинке сборки своего типа; по умолчанию — как ручки заказа по умолчанию
-function showAsm(type,prof,form=FORM[type]){SEL[type]=prof;FORM[type]=form;$('asm'+type).innerHTML=asmSVG(type,prof,{form});
+function showAsm(type,prof,form=FORM[type]){SEL[type]=prof;FORM[type]=form;$('asm'+type).innerHTML=asmSVG(type,prof,{form,logo:ORDER.logo,side:ORDER.side});
   document.querySelectorAll(`#thumbs [data-thumb^="${type}"]`).forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.thumb===type+prof)));}
 $('thumbs').innerHTML=['A','B'].map(t=>`<div class="trow"><span class="tlab">${t}</span>${[1,2,3,4,5].map(p=>
   `<button type="button" class="thumbbtn" data-thumb="${t}${p}" aria-pressed="false" title="${t}${p}: угол ${HANDLE_PROFILES[p].angle}°, переход ${HANDLE_PROFILES[p].stub}">${thumbSVG(t,p)}<span>${t}${p} · ${HANDLE_PROFILES[p].angle}°</span></button>`).join('')}</div>`).join('');
@@ -72,5 +76,4 @@ function saveText(name,text,type){const a=document.createElement('a');a.href=URL
 $('bDxf').addEventListener('click',()=>{CALC.check();if(!CALC.ready()||!RESULT||!RESULT.res.sheets.length)return;saveText(dxfName(RESULT.o),orderDxf(RESULT.res,RESULT.o),'application/dxf');});
 
 /* ---------- старт ---------- */
-showAsm('A',SEL.A);showAsm('B',SEL.B);$('earSvg').innerHTML=partSVG(earPart(),{dims:true,m:24,title:'Ухо к стене 120 × 40'});
 writeOrder();orderViews();

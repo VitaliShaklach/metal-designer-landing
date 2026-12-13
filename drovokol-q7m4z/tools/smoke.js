@@ -130,48 +130,70 @@ for(const s of ['L','R']){const all=run(`platePart('${s}','all')`),n=x=>run(`log
       h.holes.forEach(q=>{if(c.ptSegD([q[0],q[1]],a,b)-q[2]/2<2)eg.push(h.name+': ближе 2 мм к отверстию');});});
     const top=Math.max(...h.engr.map(z=>Math.max(z[1],z[3])));if(!(top>h.bladeEdge[0][1]-8))eg.push(h.name+': стрелка не у кромки лезвия');});
   ok(!eg.length,'гравировка: на всех 60 ручках целиком внутри металла (≥ 2 мм от кромки), не ближе 2 мм к отверстиям, стрелка доходит к кромке лезвия'+(eg.length?' — '+[...new Set(eg)].slice(0,5).join('; '):''));
-  const big=run("runOrder({...ORDER_DEFAULT,plates:0,handles:['A','B'].flatMap(t=>[1,2,3,4,5].flatMap(p=>[60,70,80].map(l=>({type:t,prof:p,len:l,n:1}))))})");
+  const big=run("runOrder({...ORDER_DEFAULT,platesL:0,platesR:0,ears:0,struts:0,handles:['A','B'].flatMap(t=>[1,2,3,4,5].flatMap(p=>[60,70,80].map(l=>({type:t,prof:p,len:l,n:1}))))})");
   const its=big.sheets.flatMap(s=>s.items);
   ok(its.length===30&&!big.too.length&&layoutOK(big,run('ORDER_DEFAULT')),`раскладка 30 вариантов ручек: все на ${big.sheets.length} лист., не внахлёст, не за краем`);
   ok(its.every(it=>!it.tr.f&&run(`areaS(${JSON.stringify(it.pts)})`)>0),'раскладка: ручки только поворачиваются, не зеркалятся (A осталась A: обход контура тот же)');
   ok(its.every(it=>it.engr.length&&it.engr.every(z=>c.inPoly([z[0],z[1]],it.pts)&&c.inPoly([z[2],z[3]],it.pts))),'раскладка: гравировка едет вместе с ручкой, внутри контура на листе');
-  const bs=run("runOrder({...ORDER_DEFAULT,plates:0,handles:['A','B'].flatMap(t=>[1,2,3,4,5].flatMap(p=>[60,70,80].map(l=>({type:t,prof:p,len:l,form:'s',n:1}))))})"),si=bs.sheets.flatMap(s=>s.items);
+  const bs=run("runOrder({...ORDER_DEFAULT,platesL:0,platesR:0,ears:0,struts:0,handles:['A','B'].flatMap(t=>[1,2,3,4,5].flatMap(p=>[60,70,80].map(l=>({type:t,prof:p,len:l,form:'s',n:1}))))})"),si=bs.sheets.flatMap(s=>s.items);
   ok(si.length===30&&!bs.too.length&&layoutOK(bs,run('ORDER_DEFAULT'))&&si.every(it=>it.name.endsWith('п')&&!it.tr.f),`раскладка 30 ручек без сужения: все на ${bs.sheets.length} лист., с «п», не зеркальны`);}
 
 /* ---------- заказ ---------- */
-ok(run("(o=>o.plates===0&&o.ears===0)(normOrder({...ORDER_DEFAULT,plates:-3,ears:''}))"),'заказ: отрицательное и пустое количество → 0');
+const NONE='platesL:0,platesR:0,ears:0,struts:0,handles:[]';   // пустой заказ — основа для «только это»
+const names=o=>run(`orderParts(${o}).map(p=>p.part.name+'×'+p.n).join()`);
+ok(names('ORDER_DEFAULT')==='Пл×1,Пп×1,A1-60×1,У×3,Р×2','заказ по умолчанию: один комплект');
+ok(run("(o=>[o.t,o.sheet,o.gap,o.margin,o.platesL,o.platesR,o.play,o.logo,o.side,o.ears,o.struts].join())(normOrder(ORDER_DEFAULT))")==='5,1250x2500,5,10,1,1,3,all,both,3,2'&&run('JSON.stringify(ORDER_DEFAULT.handles)')==='[{"type":"A","prof":1,"len":60,"form":"t","n":1}]','заказ по умолчанию: все настройки по таблице');
+ok(run("(P=>P.every(x=>x.flip===(x.part.kind!=='handle')))(orderParts(ORDER_DEFAULT))"),'заказ: пластины, уши и распорки можно зеркалить, ручку нельзя');
+ok(run("(o=>o.platesL===0&&o.platesR===0&&o.ears===0&&o.struts===0)(normOrder({...ORDER_DEFAULT,platesL:-3,platesR:'',ears:'',struts:'x'}))"),'заказ: отрицательное и пустое количество → 0');
 ok(run("(o=>o.sw===1250&&o.sl===2500)(normOrder({...ORDER_DEFAULT,sheet:'own',sw:'',sl:'abc'}))"),'заказ: свой лист с пустой шириной → прошлое значение, не NaN');
 ok(run("(o=>o.handles.length===1&&o.handles[0].n===5)(normOrder({...ORDER_DEFAULT,handles:[{type:'A',prof:3,len:70,n:2},{type:'A',prof:3,len:70,n:3}]}))"),'заказ: две строки A3-70 × 2 и × 3 → одна × 5');
-ok(run("(P=>P.length===3&&P[0].part.name==='Пп'&&P[0].part.side==='R'&&!P[0].part.cuts.length&&P[0].n===4&&P[1].part.name==='A1-60'&&P[2].part.name==='B1-60'&&!P[1].flip&&!P[2].flip&&P[0].flip)(orderParts(ORDER_DEFAULT))"),'заказ по умолчанию: Пп (правая, без лого) × 4, A1-60 × 1, B1-60 × 1; ручки flip:false');
 ok(run("(o=>o.handles.map(h=>h.form+h.n).join()==='t3,s3')(normOrder({...ORDER_DEFAULT,handles:[{type:'A',prof:1,len:60,n:1},{type:'A',prof:1,len:60,form:'s',n:3},{type:'A',prof:1,len:60,form:'t',n:2}]}))"),'заказ: A1-60 и A1-60п не складываются; строка без form — с сужением');
-ok(run("(P=>P.filter(x=>x.part.kind!=='plate').map(x=>x.part.name+'×'+x.n).join()==='A1-60п×2')(orderParts({...ORDER_DEFAULT,handles:[{type:'A',prof:1,len:60,form:'s',n:2}]}))"),'заказ: ручка без сужения идёт в детали как A1-60п');
-ok(run("orderKey(ORDER_DEFAULT)!==orderKey({...ORDER_DEFAULT,handles:ORDER_DEFAULT.handles.map(h=>({...h,form:'s'}))})"),'заказ: ключ меняется от сужения');
-ok(run("orderKey(ORDER_DEFAULT)!==orderKey({...ORDER_DEFAULT,handles:[{type:'A',prof:1,len:60,n:2},{type:'B',prof:1,len:60,n:1}]})"),'заказ: ключ меняется от числа ручек');
-ok(run("orderKey(ORDER_DEFAULT)!==orderKey({...ORDER_DEFAULT,plates:5})&&orderKey(ORDER_DEFAULT)!==orderKey({...ORDER_DEFAULT,t:4})&&orderKey(ORDER_DEFAULT)!==orderKey({...ORDER_DEFAULT,gap:6})&&orderKey(ORDER_DEFAULT)!==orderKey({...ORDER_DEFAULT,margin:12})&&orderKey(ORDER_DEFAULT)!==orderKey({...ORDER_DEFAULT,sheet:'1500x3000'})"),'заказ: ключ меняется от количества, металла, зазора, отступа, листа');
+ok(names(`{...ORDER_DEFAULT,${NONE},handles:[{type:'A',prof:1,len:60,form:'s',n:2}]}`)==='A1-60п×2','заказ: ручка без сужения идёт в детали как A1-60п');
+ok(run("plateLogo({logo:'text',side:'L'},'L')")==='text'&&run("plateLogo({logo:'text',side:'L'},'R')")==='none'&&run("plateLogo({logo:'icon',side:'R'},'R')")==='icon'&&run("plateLogo({logo:'all',side:'both'},'L')")==='all','лого: сторона «где» учтена');
+for(const [logo,side] of [['all','both'],['text','L'],['icon','R'],['none','L']]){
+  const got=run(`orderParts({...ORDER_DEFAULT,logo:'${logo}',side:'${side}',platesL:2,platesR:3}).filter(x=>x.part.kind==='plate').map(x=>x.part.side+x.n+':'+x.part.cuts.length).join()`);
+  const want=['L','R'].map(s=>s+(s==='L'?2:3)+':'+run(`logoCuts('${s}','${side==='both'||side===s?logo:'none'}').length`)).join();
+  ok(got===want,`лого одно на весь заказ: ${logo} / ${side} → на каждой пластине своей стороны (${got})`);}
+ok(run("normOrder({...ORDER_DEFAULT,logo:'xx',side:'zz'}).logo")==='all'&&run("normOrder({...ORDER_DEFAULT,side:'zz'},{...ORDER_DEFAULT,side:'R'}).side")==='R','незнакомый выбор → прошлое значение');
+ok(run("normOrder({...ORDER_DEFAULT,logo:'none',side:'L'}).side")==='L','«без лого» не сбрасывает сторону');
+ok(run("normOrder({...ORDER_DEFAULT,play:''}).play")===3&&run("normOrder({...ORDER_DEFAULT,play:'abc'}).play")===3&&run("normOrder({...ORDER_DEFAULT,play:0}).play")===1&&run("normOrder({...ORDER_DEFAULT,play:-2}).play")===1&&run("normOrder({...ORDER_DEFAULT,play:9}).play")===6,'ход ножа: пусто → прошлый, границы 1…6');
+ok(run("normOrder({...ORDER_DEFAULT,play:'2.5'}).play")===2.5&&run("normOrder({...ORDER_DEFAULT,play:2.3}).play")===2.5,'ход ножа: шаг 0,5');
+{const P=run("orderParts({...ORDER_DEFAULT,t:4,play:2}).map(x=>x.part)"),u=P.find(p=>p.kind==='ear'),r=P.find(p=>p.kind==='strut'),b=u.cuts.map(bbox),q=bbox(r.pts);
+  ok(near((b[1][0]+b[1][2]-b[0][0]-b[0][2])/2,10)&&near(q[3]-q[1],6),'заказ: металл и ход ножа доходят до пазов в ушах и ширины распорок');}
+ok(new Set(run("['all','text','icon','none'].map(logo=>orderKey({...ORDER_DEFAULT,logo}))")).size===4,'ключ меняется от состава лого');
+ok(new Set(run("['both','L','R'].map(side=>orderKey({...ORDER_DEFAULT,side}))")).size===3,'ключ меняется от стороны');
+{const same=['platesL:2','platesR:2','ears:4','struts:3','play:2','t:4','gap:6','margin:12',"sheet:'1500x3000'","handles:[{type:'A',prof:1,len:60,form:'s',n:1}]","handles:[{type:'A',prof:1,len:60,form:'t',n:2}]"].filter(d=>run(`orderKey(ORDER_DEFAULT)===orderKey({...ORDER_DEFAULT,${d}})`));
+  ok(!same.length,'ключ меняется от каждой настройки заказа'+(same.length?' — не меняется от '+same.join('; '):''));}
 
 /* ---------- раскладка ---------- */
+const cutsN=(s,l='all')=>run(`logoCuts('${s}','${l}').length`);
 {const o=run('ORDER_DEFAULT'),res=run('R0=runOrder(ORDER_DEFAULT)');
-  ok(res.sheets.length===1&&res.sheets[0].items.length===6&&!res.too.length,'раскладка по умолчанию: 4 пластины + A1-60 + B1-60 на одном листе');
+  ok(res.sheets.length===1&&res.sheets[0].items.length===8&&!res.too.length,'раскладка по умолчанию: комплект из 8 деталей на одном листе');
   ok(layoutOK(res,o),'раскладка по умолчанию: детали не внахлёст и не за краем с отступом');
-  ok(res.stats.byKind['Пп']===4&&res.stats.byKind['A1-60']===1&&res.stats.byKind['B1-60']===1&&res.stats.pierces===4*2+2*5&&res.stats.mass>0&&res.stats.cutLen>0,`цифры: Пп × 4, A1-60 × 1, B1-60 × 1, врезок 18 (у пластины одно отверстие), масса ${res.stats.mass.toFixed(2)} кг, рез ${(res.stats.cutLen/1000).toFixed(2)} м`);
-  const m1=run("(4*partArea(platePart('R','none'))+partArea(handlePart('A',1,60))+partArea(handlePart('B',1,60)))*5*1e-9*7850");ok(near(res.stats.mass,m1,1e-9),'цифры: масса = площадь металла × 5 мм × 7850');}
-{const o=run("O40={...ORDER_DEFAULT,plates:40,handles:[]}"),res=run('runOrder(O40)');
+  const k=res.stats.byKind,pierces=2*2+cutsN('L')+cutsN('R')+5+3*7+2;
+  ok(k['Пл']===1&&k['Пп']===1&&k['A1-60']===1&&k['У']===3&&k['Р']===2&&res.stats.pierces===pierces&&res.stats.mass>0&&res.stats.cutLen>0,`цифры: комплект, врезок ${pierces}, масса ${res.stats.mass.toFixed(2)} кг, рез ${(res.stats.cutLen/1000).toFixed(2)} м`);
+  const m1=run("(partArea(platePart('L','all'))+partArea(platePart('R','all'))+partArea(handlePart('A',1,60))+3*partArea(earPart())+2*partArea(strutPart()))*5*1e-9*7850");ok(near(res.stats.mass,m1,1e-9),'цифры: масса = площадь металла × 5 мм × 7850');}
+{const o=run(`O40={...ORDER_DEFAULT,${NONE},platesL:20,platesR:20}`),res=run('runOrder(O40)');
   ok(res.sheets.reduce((a,s)=>a+s.items.length,0)===40&&!res.too.length&&layoutOK(res,o),`раскладка 40 пластин: все на ${res.sheets.length} лист., не внахлёст, не за краем`);
   ok(res.sheets.some(s=>s.items.some(it=>it.tr.f)),'раскладка: пластину можно зеркалить (хотя бы одна зеркальная)');}
-ok(run("(r=>r.empty&&r.sheets.length===0)(runOrder({...ORDER_DEFAULT,plates:0,handles:[]}))"),'пустой заказ: листов 0, «Нечего резать»');
-ok(run("(r=>r.too.length===1&&r.too[0]==='Пп'&&r.sheets.length===0)(runOrder({...ORDER_DEFAULT,sheet:'own',sw:300,sl:300,plates:1,handles:[]}))"),'деталь больше листа: в too, остальное не падает');
+ok(run(`(r=>r.empty&&r.sheets.length===0)(runOrder({...ORDER_DEFAULT,${NONE}}))`),'пустой заказ: листов 0, «Нечего резать»');
+ok(run(`(r=>r.too.length===1&&r.too[0]==='Пп'&&r.sheets.length===0)(runOrder({...ORDER_DEFAULT,${NONE},sheet:'own',sw:300,sl:300,platesR:1}))`),'деталь больше листа: в too, остальное не падает');
 
 /* ---------- DXF ---------- */
+const cutCount=d=>{const e=d.split('ENTITIES')[1];return {poly:(e.match(/POLYLINE\r\n8\r\nCUT/g)||[]).length,circ:(e.match(/CIRCLE\r\n8\r\nCUT/g)||[]).length,sheet:(e.match(/POLYLINE\r\n8\r\nSHEET/g)||[]).length};};
 {const d=run('D0=orderDxf(R0,ORDER_DEFAULT)');
   ok(d.startsWith('0\r\nSECTION'),'DXF: начинается с 0 / SECTION');
   ok(/\r\n2\r\nSHEET\r\n/.test(d)&&/\r\n2\r\nCUT\r\n/.test(d)&&/\r\n2\r\nENGRAVE\r\n/.test(d),'DXF: слои SHEET, CUT и ENGRAVE объявлены');
   ok(!/\r\n0\r\nTEXT\r\n/.test(d)&&!/MARK/.test(d),'DXF: подписей деталей нет (ни TEXT, ни слоя MARK)');
-  ok((d.split('ENTITIES')[1].match(/LINE\r\n8\r\nENGRAVE/g)||[]).length===2*run("handlePart('A',1,60).engr.length"),'DXF: гравировка обеих ручек — LINE на слое ENGRAVE');
+  ok((d.split('ENTITIES')[1].match(/LINE\r\n8\r\nENGRAVE/g)||[]).length===run("handlePart('A',1,60).engr.length"),'DXF: гравировка ручки — LINE на слое ENGRAVE');
   ok(!/NaN|undefined|Infinity/.test(d),'DXF: без NaN');
-  const ents=d.split('ENTITIES')[1],cutPoly=(ents.match(/POLYLINE\r\n8\r\nCUT/g)||[]).length,circ=(ents.match(/CIRCLE\r\n8\r\nCUT/g)||[]).length,sheet=(ents.match(/POLYLINE\r\n8\r\nSHEET/g)||[]).length;
-  ok(cutPoly===6&&circ===12&&sheet===1,`DXF: контуров CUT = деталям (${cutPoly}), CIRCLE = отверстиям (${circ}), лист 1`);
+  const n=cutCount(d),want=8+6+cutsN('L')+cutsN('R');
+  ok(n.poly===want&&n.circ===18&&n.sheet===1,`DXF: контуров CUT = 8 деталей + 6 пазов + прорези лого (${n.poly}), CIRCLE = отверстиям (${n.circ}), лист 1`);
   ok(d.trim().endsWith('EOF'),'DXF: кончается EOF');
   ok(run("dxfName({t:5},new Date(2026,10,25))")==='drovokol-5mm-2026-11-25.dxf','DXF: имя drovokol-5mm-<дата>.dxf');}
+for(const [logo,side] of [['none','both'],['text','L'],['icon','R']]){
+  const n=cutCount(run(`(o=>orderDxf(runOrder(o),o))({...ORDER_DEFAULT,logo:'${logo}',side:'${side}'})`)),extra=(side==='both'?['L','R']:[side]).reduce((a,s)=>a+cutsN(s,logo),0);
+  ok(n.poly===14+extra,`DXF: лого ${logo} / ${side} — контуров CUT ${n.poly} = 14 + ${extra} прорезей`);}
 
 /* ---------- прорези насквозь: раскладка, цифры, DXF, картинка листа ---------- */
 {const res=run("(f=>{orderParts=()=>[{part:platePart('R','all'),n:1,flip:true}];try{return RL=runOrder(ORDER_DEFAULT);}finally{orderParts=f;}})(orderParts)"),p=run("platePart('R','all')"),n=p.cuts.length,it=res.sheets[0].items[0];
@@ -189,21 +211,28 @@ ok(run("(r=>r.too.length===1&&r.too[0]==='Пп'&&r.sheets.length===0)(runOrder({
   const arcL=e.pts.filter(q=>q[0]<20-1e-6),arcR=e.pts.filter(q=>q[0]>100+1e-6);
   ok(arcL.length>=30&&arcR.length>=30&&arcL.every(q=>near(Math.hypot(q[0]-20,q[1]-20),20,1e-9))&&arcR.every(q=>near(Math.hypot(q[0]-100,q[1]-20),20,1e-9)),'ухо: концы — полукруги R20');
   ok(simple(e.pts)&&run('areaS(earPart().pts)')>0&&holesIn(e,3),'ухо: контур замкнут, без самопересечений, отверстия внутри ≥ 3 мм (плоское, без гиба — одна деталь)');
-  ok(run("(P=>P.length===4&&P[3].part.name==='У'&&P[3].n===4&&P[3].flip===true)(orderParts({...ORDER_DEFAULT,ears:4}))"),'заказ: уши в деталях, раскладка может их зеркалить (flip:true), пластины тоже');
-  const o=run("OE={...ORDER_DEFAULT,ears:20}"),res=run('RE=runOrder(OE)');
+  const o=run("OE={...ORDER_DEFAULT,ears:20,logo:'none'}"),res=run('RE=runOrder(OE)');
   ok(res.stats.byKind['У']===20&&!res.too.length&&layoutOK(res,o),`раскладка с 20 ушами: все на листах (${res.sheets.length} л.), не внахлёст, не за краем`);
   const d=run('orderDxf(RE,OE)'),ents=d.split('ENTITIES')[1];
-  ok((ents.match(/POLYLINE\r\n8\r\nCUT/g)||[]).length===26+40&&(ents.match(/CIRCLE\r\n8\r\nCUT/g)||[]).length===12+80&&res.stats.pierces===18+20*7,'DXF с ушами: контуров 66 (6 деталей + 20 ушей + 40 пазов), отверстий 92, врезок 158');}
+  ok((ents.match(/POLYLINE\r\n8\r\nCUT/g)||[]).length===25+40&&(ents.match(/CIRCLE\r\n8\r\nCUT/g)||[]).length===6+80&&res.stats.pierces===11+20*7,'DXF с ушами: контуров 65 (25 деталей + 40 пазов), отверстий 86, врезок 151');}
 
 /* ---------- «Что купить» ---------- */
-{const L=run('buyList(ORDER_DEFAULT)'),f=re=>L.filter(r=>re.test(r.name)),n=re=>f(re).reduce((a,r)=>a+r.n,0);
-  ok(f(/Труба/).length===1&&f(/Труба/)[0].size==='200 мм'&&f(/Труба/)[0].n===2,'«Что купить» по умолчанию: труба 200 × 2');
-  ok(n(/M12/)===2&&n(/M6/)===6&&n(/Болт M10/)===4&&n(/Анкер/)===0,'«Что купить» по умолчанию: M12 × 2, M6 × 6, M10 × 4, анкеров 0');
-  const B=run("buyList({...ORDER_DEFAULT,plates:5,ears:3,handles:[{type:'A',prof:3,len:70,n:2},{type:'B',prof:4,len:70,n:1},{type:'B',prof:1,len:80,n:1}]})"),g=re=>B.filter(r=>re.test(r.name));
-  ok(g(/Труба/).map(r=>r.size+'×'+r.n).join()==='320 мм×2,330 мм×1,400 мм×1','«Что купить»: трубы по длинам хвостовиков (A3-70 ×2 → 320, B4-70 → 330, B1-80 → 400)');
-  ok(g(/Болт M10/)[0].n===8&&g(/M12/)[0].n===4&&g(/M6/)[0].n===12&&g(/Анкер/)[0].n===6,'«Что купить»: 5 пластин → M10 × 8 (вверх до 4), 4 ручки → M12 × 4, M6 × 12, 3 уха → анкеров 6');
-  ok(run("buyList({...ORDER_DEFAULT,handles:[{type:'A',prof:1,len:60,form:'s',n:2},{type:'B',prof:1,len:60,form:'t',n:1}]}).filter(r=>/Труба/.test(r.name)).map(r=>r.size+'×'+r.n).join()")==='200 мм×1','«Что купить»: труба только на ручки с сужением');
-  ok(run("buyList({...ORDER_DEFAULT,plates:0,ears:0,handles:[]}).length")===0,'«Что купить»: пустой заказ — пусто');
+{const buy=d=>run(`buyList({...ORDER_DEFAULT,${d}})`),row=L=>L.map(r=>r.name+' | '+r.size+' | '+r.n);
+  const L=run('buyList(ORDER_DEFAULT)'),want=['Болт M12 — ось ручки | M12 × 40 | 1','Гайка M12 самоконтрящаяся | M12 | 1','Шайба M12 наружная | M12 | 2',
+    'Шайба M12 тонкая — между ножом и пластинами | до 1,5 мм | 2','Труба рукояти Ø28 × 2 | 200 мм | 1','Болт M6 с гайкой или заклёпка | M6 / Ø6 | 3',
+    'Анкер M8 — ухо к стене | под Ø10 | 6','Саморез — ухо к стене | до 5,5 мм, под Ø6 | 6'];
+  ok(JSON.stringify(row(L))===JSON.stringify(want),'«Что купить» по умолчанию — по таблице спеки, накладок нет: '+row(L).join('; '));
+  const M=(d)=>buy(d).find(r=>/Болт M12/.test(r.name)).size;
+  ok([3,4,5,6].map(t=>M('t:'+t)).join()==='M12 × 30,M12 × 35,M12 × 40,M12 × 40'&&M('t:5,play:6')==='M12 × 40','«Что купить»: болт M12 = 3 × металл + ход + 18, вверх до 5 мм');
+  const w=p=>buy('play:'+p).find(r=>/тонкая/.test(r.name)).size;
+  ok(w(3)==='до 1,5 мм'&&w(2)==='до 1 мм','«Что купить»: тонкая шайба не толще половины хода');
+  const S=buy("handles:[{type:'A',prof:1,len:60,form:'s',n:2}]");
+  ok(S.filter(r=>/Накладка/.test(r.name)).reduce((a,r)=>a+r.n,0)===4&&!S.some(r=>/Труба/.test(r.name))&&S.find(r=>/M6/.test(r.name)).n===6,'«Что купить»: без сужения × 2 — накладок 4, трубы нет, M6 × 6');
+  const B=buy("ears:3,handles:[{type:'A',prof:3,len:70,n:2},{type:'B',prof:4,len:70,n:1},{type:'B',prof:1,len:80,n:1},{type:'A',prof:1,len:60,form:'s',n:1}]"),g=re=>B.filter(r=>re.test(r.name));
+  ok(g(/Труба/).map(r=>r.size+'×'+r.n).join()==='320 мм×2,330 мм×1,400 мм×1'&&g(/Накладка/).map(r=>r.size+'×'+r.n).join()==='200 мм×2','«Что купить»: трубы по длинам хвостовиков только с сужением, накладки — только без');
+  ok(g(/Болт M12/)[0].n===5&&g(/Гайка/)[0].n===5&&g(/наружная/)[0].n===10&&g(/тонкая/)[0].n===10&&g(/M6/)[0].n===15,'«Что купить»: крепёж ручек по числу ручек');
+  ok(![L,S,B].some(P=>P.some(r=>/M10/.test(r.name+r.size))),'«Что купить»: M10 нет');
+  ok(buy(NONE).length===0,'«Что купить»: пустой заказ — пусто');
   ok(!/Труба|Болт|Анкер/.test(run('orderDxf(R0,ORDER_DEFAULT)')),'DXF: покупного нет');}
 
 console.log(bad?`\n${bad} FAIL`:'\nвсё ok');process.exit(bad?1:0);

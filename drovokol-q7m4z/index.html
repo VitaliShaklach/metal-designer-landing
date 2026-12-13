@@ -6,8 +6,8 @@
 <meta name="robots" content="noindex,nofollow">
 <title>Дровокол настенный · раскладка под лазер</title>
 <link rel="icon" href="../editor/mangal/img/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../fonts/fonts.css?v=2026-12-13b">
-<link rel="stylesheet" href="css/style.css?v=2026-12-13b">
+<link rel="stylesheet" href="../fonts/fonts.css?v=2026-12-13c">
+<link rel="stylesheet" href="css/style.css?v=2026-12-13c">
 </head>
 <body>
 <div class="wrap">
@@ -21,7 +21,7 @@
     <div class="tabbar" role="tablist">
       <button role="tab" id="t-order" data-tab="order" aria-selected="true" aria-controls="tab-order"><b>Заказ</b><small>детали и количества</small></button>
       <button role="tab" id="t-nest" data-tab="nest" aria-selected="false" aria-controls="tab-nest" tabindex="-1"><b>Лазер · DXF</b><small>раскладка на листы и DXF</small></button>
-      <button role="tab" id="t-buy" data-tab="buy" aria-selected="false" aria-controls="tab-buy" tabindex="-1"><b>Что купить</b><small>трубы, болты, анкеры</small></button>
+      <button role="tab" id="t-buy" data-tab="buy" aria-selected="false" aria-controls="tab-buy" tabindex="-1"><b>Что купить</b><small>болты, трубы, анкеры</small></button>
     </div>
 
     <div class="tabpane" id="tab-order" role="tabpanel" aria-labelledby="t-order">
@@ -32,7 +32,7 @@
             <figure class="pic"><figcaption>Сборка с ручкой B — излом от лезвия</figcaption><div id="asmB" class="asmbox"></div></figure>
           </div>
           <div class="thumbs" id="thumbs" aria-label="Профили ручек"></div>
-          <figure class="pic earpic"><figcaption>Ухо к стене · 120 × 40, без гиба, 2 отв. под анкер M10</figcaption><div id="earSvg"></div></figure>
+          <figure class="pic earpic"><figcaption>Ухо к стене · 120 × 40, без гиба: 2 отв. Ø10 под анкер, 2 отв. Ø6 под саморез, 2 паза под шипы</figcaption><div id="earSvg"></div></figure>
           <p class="note">Красная кромка — под заточку, на ручке там гравировка «ЛЕЗВИЕ» со стрелкой. Картинки показывают профиль (угол), длину 60 / 70 / 80 — нет: прибавка уходит в рукоять.</p>
         </div>
         <form class="panel" id="panel" autocomplete="off" onsubmit="return false">
@@ -49,22 +49,36 @@
             <label>От края листа, мм<input class="inp" id="oMargin" type="number" min="0" step="1" value="10"></label>
           </div>
           <hr>
-          <div class="row2" id="cntRow">
-            <label>Пластины, шт<input class="inp" id="oPlates" type="number" min="0" step="1" value="4"></label>
-            <label>Уши к стене, шт<input class="inp" id="oEars" type="number" min="0" step="1" value="0"></label>
+          <div class="row2">
+            <label>Пластин левых, шт<input class="inp" id="oPlatesL" type="number" min="0" step="1" value="1"></label>
+            <label>правых, шт<input class="inp" id="oPlatesR" type="number" min="0" step="1" value="1"></label>
+          </div>
+          <label>Лого, что резать<select id="oLogo"><option value="all" selected>текст + значок</option><option value="text">только текст</option><option value="icon">только значок</option><option value="none">без лого</option></select></label>
+          <label>Лого, где<select id="oSide"><option value="both" selected>на всех</option><option value="L">только на левых</option><option value="R">только на правых</option></select></label>
+          <div class="plates">
+            <figure><div id="plateL" class="platebox"></div><figcaption>Левая · стена слева</figcaption></figure>
+            <figure><div id="plateR" class="platebox"></div><figcaption>Правая · стена справа</figcaption></figure>
+          </div>
+          <div class="row2">
+            <label>Уши к стене, шт<input class="inp" id="oEars" type="number" min="0" step="1" value="3"></label>
+            <label>Распорки, шт<input class="inp" id="oStruts" type="number" min="0" step="1" value="2"></label>
+          </div>
+          <div class="row2 playrow">
+            <label>Ход ножа, мм<input class="inp" id="oPlay" type="number" min="1" max="6" step="0.5" value="3"></label>
+            <p class="gapline"><b id="gapNow">щель 8 мм</b><small>ход обычно 2–3</small></p>
           </div>
           <div class="hlist">
             <div class="hhead">Ручки <small>тип · профиль · длина · сужение · штук</small></div>
             <div id="hrows"></div>
             <button type="button" id="hAdd" class="addbtn">+ ручка</button>
           </div>
-          <p class="note">Комплект на стену: 4 пластины, 1 ручка, 2 уха. Металл один на весь заказ: нужны детали разной толщины — два расчёта, два DXF.</p>
+          <p class="note">Комплект на стену: 2 пластины, 1 ручка, 3 уха, 2 распорки. Металл один на весь заказ: нужны детали разной толщины — два расчёта, два DXF.</p>
         </form>
       </div>
     </div>
 
     <div class="tabpane" id="tab-nest" role="tabpanel" aria-labelledby="t-nest" hidden>
-      <p class="tabnote">Детали заказа разложены по листам с зазором между деталями и отступом от края (поля во вкладке «Заказ»). В DXF: SHEET — контур листа, CUT — контуры и отверстия, ENGRAVE — «ЛЕЗВИЕ» и стрелка на ручках. Подписи деталей — только на картинках листов.</p>
+      <p class="tabnote">Детали заказа разложены по листам с зазором между деталями и отступом от края (поля во вкладке «Заказ»). В DXF: SHEET — контур листа, CUT — контуры, отверстия и прорези, ENGRAVE — «ЛЕЗВИЕ» и стрелка на ручках. Подписи деталей — только на картинках листов.</p>
       <div class="dimbar"><button id="nestRun" class="calcbtn" type="button">Рассчитать</button><button id="bDxf" type="button" disabled>Скачать DXF</button></div>
       <div class="nestwait" id="nestWait" hidden><span class="nestStar" aria-hidden="true"><b><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></b></span><span>Раскладываю детали</span><span class="nestCnt" id="nestCnt"></span></div>
       <div id="nestBox"></div>
@@ -76,15 +90,15 @@
     </div>
   </section>
 </div>
-<script src="../editor/common/calc.js?v=2026-12-13b"></script>
-<script src="js/geom.js?v=2026-12-13b"></script>
-<script src="js/logo.js?v=2026-12-13b"></script>
-<script src="js/engrave.js?v=2026-12-13b"></script>
-<script src="js/nest.js?v=2026-12-13b"></script>
-<script src="js/dxf.js?v=2026-12-13b"></script>
-<script src="js/order.js?v=2026-12-13b"></script>
-<script src="js/calc-run.js?v=2026-12-13b"></script>
-<script src="js/view.js?v=2026-12-13b"></script>
-<script src="js/ui.js?v=2026-12-13b"></script>
+<script src="../editor/common/calc.js?v=2026-12-13c"></script>
+<script src="js/geom.js?v=2026-12-13c"></script>
+<script src="js/logo.js?v=2026-12-13c"></script>
+<script src="js/engrave.js?v=2026-12-13c"></script>
+<script src="js/nest.js?v=2026-12-13c"></script>
+<script src="js/dxf.js?v=2026-12-13c"></script>
+<script src="js/order.js?v=2026-12-13c"></script>
+<script src="js/calc-run.js?v=2026-12-13c"></script>
+<script src="js/view.js?v=2026-12-13c"></script>
+<script src="js/ui.js?v=2026-12-13c"></script>
 </body>
 </html>
