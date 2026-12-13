@@ -6,8 +6,8 @@
 <meta name="robots" content="noindex,nofollow">
 <title>Дровокол настенный · раскладка под лазер</title>
 <link rel="icon" href="../editor/mangal/img/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../fonts/fonts.css?v=2026-12-13d">
-<link rel="stylesheet" href="css/style.css?v=2026-12-13d">
+<link rel="stylesheet" href="../fonts/fonts.css?v=2026-12-13e">
+<link rel="stylesheet" href="css/style.css?v=2026-12-13e">
 </head>
 <body>
 <div class="wrap">
@@ -21,6 +21,7 @@
     <div class="tabbar" role="tablist">
       <button role="tab" id="t-order" data-tab="order" aria-selected="true" aria-controls="tab-order"><b>Заказ</b><small>детали и количества</small></button>
       <button role="tab" id="t-nest" data-tab="nest" aria-selected="false" aria-controls="tab-nest" tabindex="-1"><b>Лазер · DXF</b><small>раскладка на листы и DXF</small></button>
+      <button role="tab" id="t-draw" data-tab="draw" aria-selected="false" aria-controls="tab-draw" tabindex="-1"><b>Чертежи</b><small>виды деталей с размерами</small></button>
       <button role="tab" id="t-buy" data-tab="buy" aria-selected="false" aria-controls="tab-buy" tabindex="-1"><b>Что купить</b><small>болты, трубы, анкеры</small></button>
     </div>
 
@@ -84,22 +85,45 @@
       <div id="nestBox"></div>
     </div>
 
+    <div class="tabpane" id="tab-draw" role="tabpanel" aria-labelledby="t-draw" hidden>
+      <p class="tabnote">Размеры в мм, посчитаны по тем же деталям, что идут в DXF: металл и ход ножа — из вкладки «Заказ». Размеры букв и значка — по кромке реза. Широкий чертёж прокручивается в своей рамке.</p>
+      <div class="drows">
+        <figure class="dfig"><figcaption><b>Вид спереди</b> · смотрим на стену, нож опущен</figcaption><div class="frame" id="dFront"></div></figure>
+        <figure class="dfig"><figcaption><b>Вид сверху</b> · шипы пластин в пазах уха, шов сзади; <span id="dGap"></span></figcaption><div class="frame" id="dTop"></div></figure>
+      </div>
+      <div class="drows">
+        <figure class="dfig"><figcaption><b>Пластина</b> · контур правой (стена справа), левая — зеркало</figcaption><div class="frame" id="dPlate"></div></figure>
+        <figure class="dfig" id="dLogoFig"><figcaption><b>Лого на пластине</b> · места по выбору в заказе, вид снаружи</figcaption><div class="frame" id="dLogo"></div></figure>
+        <figure class="dfig"><figcaption><b>Ухо к стене</b></figcaption><div class="frame" id="dEar"></div></figure>
+        <figure class="dfig"><figcaption><b>Распорка</b> · ширина = щель под нож, из того же листа</figcaption><div class="frame" id="dStrut"></div></figure>
+      </div>
+      <div class="dpick">
+        <label>Ручка: тип<select id="dType"><option value="A">A — излом к лезвию</option><option value="B">B — излом от лезвия</option></select></label>
+        <label>Профиль<select id="dProf"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option></select></label>
+        <label>Длина<select id="dLen"><option value="60">60 см</option><option value="70">70 см</option><option value="80">80 см</option></select></label>
+        <label>Сужение<select id="dForm"><option value="t">с сужением</option><option value="s">без сужения</option></select></label>
+      </div>
+      <figure class="dfig"><figcaption id="dHandleCap"></figcaption><div class="frame" id="dHandle"></div></figure>
+      <figure class="dfig"><figcaption><b>Все профили</b> · меняются угол, переход и хвостовик; B — зеркально A, лезвие с той же стороны</figcaption><div class="frame" id="dTable"></div></figure>
+    </div>
+
     <div class="tabpane" id="tab-buy" role="tabpanel" aria-labelledby="t-buy" hidden>
       <p class="tabnote">Покупное по текущему заказу, пересчитывается сразу при изменении. В DXF его нет.</p>
       <div id="buyBox"></div>
     </div>
   </section>
 </div>
-<script src="../editor/common/calc.js?v=2026-12-13d"></script>
-<script src="js/geom.js?v=2026-12-13d"></script>
-<script src="js/logo.js?v=2026-12-13d"></script>
-<script src="js/engrave.js?v=2026-12-13d"></script>
-<script src="js/nest.js?v=2026-12-13d"></script>
-<script src="js/columns.js?v=2026-12-13d"></script>
-<script src="js/dxf.js?v=2026-12-13d"></script>
-<script src="js/order.js?v=2026-12-13d"></script>
-<script src="js/calc-run.js?v=2026-12-13d"></script>
-<script src="js/view.js?v=2026-12-13d"></script>
-<script src="js/ui.js?v=2026-12-13d"></script>
+<script src="../editor/common/calc.js?v=2026-12-13e"></script>
+<script src="js/geom.js?v=2026-12-13e"></script>
+<script src="js/logo.js?v=2026-12-13e"></script>
+<script src="js/engrave.js?v=2026-12-13e"></script>
+<script src="js/nest.js?v=2026-12-13e"></script>
+<script src="js/columns.js?v=2026-12-13e"></script>
+<script src="js/dxf.js?v=2026-12-13e"></script>
+<script src="js/order.js?v=2026-12-13e"></script>
+<script src="js/calc-run.js?v=2026-12-13e"></script>
+<script src="js/view.js?v=2026-12-13e"></script>
+<script src="js/drawing.js?v=2026-12-13e"></script>
+<script src="js/ui.js?v=2026-12-13e"></script>
 </body>
 </html>

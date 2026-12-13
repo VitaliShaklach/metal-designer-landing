@@ -2,7 +2,7 @@
 // Файлы js/ склеиваются и исполняются в области одной функции (не в vm, как у коня: в vm каждое обращение к глобальной функции
 // идёт через перехватчик контекста, раскладка там в ~17 раз медленнее, чем в браузере). run(s) — прямой eval в этой области
 const fs=require('fs'),P=__dirname+'/../js/';
-const FILES=['geom','logo','engrave','nest','columns','dxf','order','calc-run','view'].filter(f=>fs.existsSync(P+f+'.js'));
+const FILES=['geom','logo','engrave','nest','columns','dxf','order','calc-run','view','drawing'].filter(f=>fs.existsSync(P+f+'.js'));
 const run=new Function(FILES.map(f=>fs.readFileSync(P+f+'.js','utf8')).join('\n;\n')+'\n;return s=>eval(s);')();
 const c=new Proxy({},{get:(_,k)=>run(String(k))});let bad=0;
 const ok=(b,t)=>{console.log((b?'ok  ':'FAIL')+' '+t);if(!b)bad++;};
@@ -257,5 +257,28 @@ for(const [logo,side] of [['none','both'],['text','L'],['icon','R']]){
   ok(![L,S,B].some(P=>P.some(r=>/M10/.test(r.name+r.size))),'«Что купить»: M10 нет');
   ok(buy(NONE).length===0,'«Что купить»: пустой заказ — пусто');
   ok(!/Труба|Болт|Анкер/.test(run('orderDxf(R0,ORDER_DEFAULT)')),'DXF: покупного нет');}
+
+/* ---------- чертежи (#254) ---------- */
+{const T=h=>[...String(h).matchAll(/<text[^>]*>([^<]*)<\/text>/g)].map(m=>m[1]);
+  const has=(e,L,t)=>{let h='';try{h=run(e);}catch(x){ok(false,t+': '+x.message);return;}const miss=L.filter(v=>!T(h).some(s=>s===v||(/[а-яё]{4}/.test(v)&&s.includes(v))));ok(!miss.length&&!/NaN|undefined/.test(h),t+(miss.length?' — нет: '+miss.join(', '):''));};
+  const O='ORDER_DEFAULT',o=d=>`{...ORDER_DEFAULT,${d}}`;
+  has(`drawPlate(${O})`,['3 шипа 4 × 24','420','100','79','21','Ø13','R21','R10','R30','62','65','68','71','74','70'],'чертёж пластины: все размеры');
+  has(`drawPlate(${o('t:6')})`,['3 шипа 5 × 24'],'чертёж пластины: шип по металлу');
+  has(`drawEar(${O})`,['120','40','80','44','18','2 отв. Ø10','2 отв. Ø6','2 паза 5,4 × 24,4','13'],'чертёж уха');
+  has(`drawEar(${o('play:2')})`,['12'],'чертёж уха: пазы по ходу ножа');
+  has(`drawStrut(${O})`,['148','8'],'чертёж распорки');has(`drawStrut(${o('play:2')})`,['148','7'],'чертёж распорки: ширина по ходу ножа');
+  has(`drawFront(${O})`,['распорка','18','150','420'],'вид спереди');has(`drawFront(${o('t:6')})`,['21'],'вид спереди: металл 6');
+  has(`drawTop(${O})`,['распорка','8','нож, 5'],'вид сверху');has(`drawTop(${o('t:4,play:2')})`,['4','6','нож, 4'],'вид сверху: металл 4, ход 2');
+  has("drawHandle('A',3,80,'t')",['170°','420','22','340','3 отв. Ø6,5','Ø13'],'чертёж ручки с сужением');
+  has("drawHandle('A',3,80,'s')",['170°','40'],'чертёж ручки без сужения');ok(!T(run("drawHandle('A',3,80,'s')")).includes('22'),'ручка без сужения: размера 22 нет');
+  has("drawHandle('B',1,60,'t')",['160°','200','22'],'чертёж ручки B');
+  ok(run(`drawLogo(${o("logo:'none'")})`)==='','без лого — вида лого нет');
+  const r=run(`drawLogo(${o("side:'R'")})`),l=run(`drawLogo(${o("side:'L'")})`),two=run(`drawLogo(${O})`),n=h=>(h.match(/<svg/g)||[]).length;
+  ok(n(r)===1&&/Правая/.test(r)&&!/Левая/.test(r)&&n(l)===1&&/Левая/.test(l)&&n(two)===2,'лого: по стороне заказа, «на всех» — обе пластины');
+  has(`drawLogo(${O})`,['прорезь 2','прорезь 1,5','420'],'лого: размеры прорезей');
+  has(`drawLogo(${o("logo:'icon'")})`,['прорезь 1,5'],'лого: только значок');ok(!T(run(`drawLogo(${o("logo:'icon'")})`)).includes('прорезь 2'),'лого «только значок»: букв нет');
+  ok(run("logoRows(logoCuts('L','text')).length===2&&logoRows(logoCuts('L','icon')).length===1"),'лого: два слова и значок, а не каждая буква отдельно');
+  ok(run("firstHandle({handles:[{type:'B',prof:2,len:70,form:'t',n:0},{type:'A',prof:3,len:80,form:'s',n:1}]}).prof")===3&&run("firstHandle({handles:[]}).prof")===1,'ручка по умолчанию — первая, что есть в заказе (не с нулём штук), иначе A1-60');
+  const H=run('handleTable()');ok(run('HANDLE_LENS.every(l=>[1,2,3,4,5].every(p=>handleTable().includes(\'<td>\'+tangLen(p,l)+\'</td>\')))')&&/170°/.test(H),'таблица профилей: угол, переход, хвостовики');}
 
 console.log(bad?`\n${bad} FAIL`:'\nвсё ok');process.exit(bad?1:0);

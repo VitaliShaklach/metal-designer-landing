@@ -5,7 +5,8 @@ let ORDER=normOrder(ORDER_DEFAULT);   // заказ при открытии — 
 
 /* ---------- вкладки (как у мангала и коня): клик и стрелки ---------- */
 const TABS=[...document.querySelectorAll('.tabbar [role=tab]')];
-function showTab(k){TABS.forEach(b=>{const on=b.dataset.tab===k;b.setAttribute('aria-selected',String(on));b.tabIndex=on?0:-1;$('tab-'+b.dataset.tab).hidden=!on;});}
+function showTab(k){TABS.forEach(b=>{const on=b.dataset.tab===k;b.setAttribute('aria-selected',String(on));b.tabIndex=on?0:-1;$('tab-'+b.dataset.tab).hidden=!on;});
+  if(k==='draw')drawViews();}
 TABS.forEach((b,i)=>{b.addEventListener('click',()=>showTab(b.dataset.tab));
   b.addEventListener('keydown',e=>{const d=e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0;if(!d)return;const n=TABS[(i+d+TABS.length)%TABS.length];n.focus();showTab(n.dataset.tab);});});
 
@@ -19,7 +20,7 @@ function writeOrder(){const o=ORDER,set=(id,v)=>{const e=$(id);if(e&&e.value!==S
   set('oT',o.t);set('oSheet',o.sheet);set('oSW',o.sw);set('oSL',o.sl);set('oGap',o.gap);set('oMargin',o.margin);set('oPlatesL',o.platesL);set('oPlatesR',o.platesR);
   set('oLogo',o.logo);set('oSide',o.side);set('oEars',o.ears);set('oStruts',o.struts);set('oPlay',o.play);}
 // любое изменение заказа: результат «Рассчитать» сверяется с новым ключом (устарел — убирается), картинки и «Что купить» — сразу
-function onOrderChange(){ORDER=readOrder();CALC.check();orderViews();}
+function onOrderChange(){ORDER=readOrder();CALC.check();orderViews();if(!$('tab-draw').hidden)drawViews();}
 // всё, что видно по заказу без кнопки: щель, пластины с лого, картинки сборки, ухо, «Что купить»
 function orderViews(){const o=ORDER,L=buyList(o);
   $('ownSheet').hidden=o.sheet!=='own';$('oSide').disabled=o.logo==='none';$('gapNow').textContent=`щель ${mmText(gapOf(o.t,o.play))} мм`;
@@ -74,6 +75,18 @@ const CALC=makeCalc({btn:$('nestRun'),box:$('nestBox'),save:$('bDxf'),wait:$('ne
     setTimeout(step,30);}});
 function saveText(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.rel='noopener';a.style.display='none';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);}
 $('bDxf').addEventListener('click',()=>{CALC.check();if(!CALC.ready()||!RESULT||!RESULT.res.sheets.length)return;saveText(dxfName(RESULT.o),orderDxf(RESULT.res,RESULT.o),'application/dxf');});
+
+/* ---------- «Чертежи»: всё по текущему заказу, без «Рассчитать»; рисуется при показе вкладки и смене заказа ---------- */
+let dPicked=false;   // ручку выбрали в самой вкладке — заказ её больше не подменяет
+function drawHandleView(){const [type,prof,len,form]=['dType','dProf','dLen','dForm'].map(val);
+  $('dHandle').innerHTML=drawHandle(type,+prof,+len,form);
+  $('dHandleCap').innerHTML=`<b>Ручка ${handleName(type,+prof,+len,form)}</b> · ${form==='s'?'без сужения, под накладки':`с сужением, хвостовик под трубу Ø${TUBE_D} × 2`}`;}
+function drawViews(){const o=ORDER;
+  if(!dPicked){const h=firstHandle(o);$('dType').value=h.type;$('dProf').value=h.prof;$('dLen').value=h.len;$('dForm').value=h.form;}
+  $('dFront').innerHTML=drawFront(o);$('dTop').innerHTML=drawTop(o);$('dGap').textContent=`щель ${mmText(gapOf(o.t,o.play))} = нож ${o.t} + ход ${mmText(o.play)}`;
+  $('dPlate').innerHTML=drawPlate(o);const logo=drawLogo(o);$('dLogo').innerHTML=logo;$('dLogoFig').hidden=!logo;
+  $('dEar').innerHTML=drawEar(o);$('dStrut').innerHTML=drawStrut(o);drawHandleView();$('dTable').innerHTML=handleTable();}
+['dType','dProf','dLen','dForm'].forEach(id=>$(id).addEventListener('change',()=>{dPicked=true;drawHandleView();}));
 
 /* ---------- старт ---------- */
 writeOrder();orderViews();

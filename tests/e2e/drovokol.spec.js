@@ -32,7 +32,7 @@ const logoN = (page, side, logo) => page.evaluate(([s, l]) => logoCuts(s, l).len
 
 test('drovokol: открывается без ошибок и без сторонних запросов', async ({page}) => {
   const r = await openEditor(page, URL);
-  await expect(page.locator('.tabbar [role=tab]')).toHaveText([/Заказ/, /Лазер · DXF/, /Что купить/]);
+  await expect(page.locator('.tabbar [role=tab]')).toHaveText([/Заказ/, /Лазер · DXF/, /Чертежи/, /Что купить/]);
   await expect(page.locator('#asmA svg')).toHaveAttribute('data-name', 'A1');
   await expect(page.locator('#asmB svg')).toHaveAttribute('data-name', 'B1');
   await expect(page.locator('#thumbs [data-thumb]')).toHaveCount(10);
@@ -269,4 +269,37 @@ test('drovokol: «Что купить» — новый комплект; нак�
   await page.click('#t-buy');
   await expect(row('Накладка').locator('td').last()).toHaveText('2');
   await expect(buy).not.toContainText('Труба');
+});
+
+// все подписи чертежа в коробке
+const labels = (page, sel) => page.locator(sel + ' svg text').allTextContents();
+
+test('drovokol: «Чертежи» — размеры по заказу, ручка на выбор, «без лого» убирает вид лого (#254)', async ({page}) => {
+  const r = await openEditor(page, URL);
+  await oneHandle(page, 'B', 2, 70);
+  await page.click('#t-draw');
+  // по умолчанию — первая ручка заказа
+  for (const [id, v] of [['#dType', 'B'], ['#dProf', '2'], ['#dLen', '70'], ['#dForm', 't']]) await expect(page.locator(id)).toHaveValue(v);
+  expect(await labels(page, '#dHandle')).toContain('165°');
+  await page.selectOption('#dProf', '3');
+  expect(await labels(page, '#dHandle')).toContain('170°');
+  expect(await labels(page, '#dPlate')).toContain('3 шипа 4 × 24');
+  await expect(page.locator('#dLogo svg')).toHaveCount(2);
+  // смена металла и хода ножа меняет чертёж без «Рассчитать»; выбранная во вкладке ручка остаётся
+  await page.click('#t-order');
+  await page.selectOption('#oT', '6');
+  await page.fill('#oPlay', '2');
+  await page.selectOption('#oLogo', 'none');
+  await page.click('#t-draw');
+  expect(await labels(page, '#dPlate')).toContain('3 шипа 5 × 24');
+  expect(await labels(page, '#dStrut')).toContain('8');
+  expect(await labels(page, '#dEar')).toContain('14');
+  expect(await labels(page, '#dHandle')).toContain('170°');
+  await expect(page.locator('#dLogoFig')).toBeHidden();
+  // широкий чертёж прокручивается в своей рамке, страница вбок не едет
+  await page.setViewportSize({width: 390, height: 844});
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  expect(await page.locator('#dHandle').evaluate(e => e.scrollWidth > e.clientWidth)).toBe(true);
+  expect(r.errors).toEqual([]);
+  expect(r.failed).toEqual([]);
 });
