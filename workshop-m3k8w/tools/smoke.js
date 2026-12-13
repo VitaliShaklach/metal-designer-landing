@@ -1,6 +1,6 @@
 // проверка ядра «Искусства» и овчарки: node workshop-m3k8w/tools/smoke.js — копия smoke коня (horse-r4t9p, тикет #134), проверки на Коне (150) заменены теми же на овчарке (тикет #141)
 const fs=require('fs'),vm=require('vm'),P=__dirname+'/../js/';const c={console,TextDecoder,Math};vm.createContext(c);
-vm.runInContext(['mesh','edit','models-poly','figures','prod','slots','sheets','bend','bend3d','angles-core'].map(f=>fs.readFileSync(P+f+'.js','utf8')).join('\n;\n'),c);
+vm.runInContext(['mesh','edit','models-poly','figures','prod','slots','sheets','bend','bendseq','bend3d','angles-core'].map(f=>fs.readFileSync(P+f+'.js','utf8')).join('\n;\n'),c);
 // #211: старая «Овчарка» (544 грани, чистая: без самопересечений и протыканий) удалена из мастерской, но остаётся эталоном для общих проверок движка (гибка, DXF, раскрой, карты, прорези, «Нарезать»): у оставшихся плит Овчарки 7 и коня самопересечения есть (отчёты кругов), на них эти проверки не проходят и nest() зависает; копия файла — tools/fixtures/plates-shepherd.js, в мастерскую не подключена
 vm.runInContext(fs.readFileSync(__dirname+'/fixtures/plates-shepherd.js','utf8'),c);
 vm.runInContext('S7P',c).forEach(n=>vm.runInContext(fs.readFileSync(P+'plates-shepherd7p'+n+'.js','utf8'),c));   // #194 Овчарка 7 — плиты N (круги S7P), на странице тоже ленивые
@@ -289,7 +289,7 @@ ok(run('ST.perf=true;ST.slotNotch=false;ST.slotD=0;CUR.BL.every(B=>{const S=blan
 run(`if(typeof sheetWL==='undefined')sheetWL=()=>[2500,1250];if(!CUR.bendSt)CUR.bendSt={V:0,m:0,len:CUR.BL.reduce((a,b)=>a+b.lines.reduce((x,l)=>x+l.len,0),0)};N1=CUR.N;CUR.N={W:3000*NI.length,H:3000,gap:3,sheets:[{items:NI,len:1000,dense:.5}],too:[]};`);   // лист — из ui.js, в smoke его нет
 ok(run("ST.perf=true;sheetGeneral().body").includes('Проварка сгибов')&&!run("ST.perf=false;sheetGeneral().body").includes('Проварка сгибов'),'общий вид: «Проварка сгибов» есть только с прорезями');
 run('CUR.N=N1');
-ok(run("ST.perf=true;JSON.stringify(techReq(true))").includes('тисках')&&run("JSON.stringify(techReq(true))").includes('проварить по прорезям')&&!run("ST.perf=false;JSON.stringify(techReq(true))").includes('тисках'),'техтребования: гнуть в тисках по прорезям, потом проварить (только с прорезями)');
+ok(run("ST.perf=true;JSON.stringify(techReq(true))").includes('краю стола')&&!run("JSON.stringify(techReq(true))").includes('тиск')&&run("JSON.stringify(techReq(true))").includes('проварить по прорезям')&&!run("ST.perf=false;JSON.stringify(techReq(true))").includes('краю стола'),'техтребования: гнуть по прорезям на краю стола под дощечкой (#234, не в тисках), потом проварить (только с прорезями)');
 run(`ST.perf=true;CD5=buildCards();SV5=CD5.filter(c=>c.svg.includes('Карта заготовки')).map(c=>c.svg);SV5P=SV5.filter(v=>v.includes('class="prf"'));ST.perf=false;CD6=buildCards();`);
 ok(run('SV5P.length')>10&&run('SV5P.every(v=>/class="prf" d="M[^"]*Z/.test(v))')&&!run("CD6.some(c=>c.svg.includes('class=\"prf\"'))"),'карта заготовки: средние прорези нарисованы замкнутыми фигурами (у заготовок, где они есть); без галочки их нет');
 // v0.17.0 сварка: TIG — зазор 0,5; полуавтомат — 1, лист до 1,5 мм — 0,5; свой зазор при смене толщины не сбивается; меньше зазор — деталь больше (кромка у шва ближе на четверть разницы)
@@ -507,6 +507,7 @@ ok(run("HN.every(h=>h.pieces>0&&h.items===h.pieces&&h.too===0&&h.cut>=h.items&&h
     'разметка лентой (#181): на оригинале зелёные 3 px, зеркальные 2 px, красные концы 10 px; превью пера — лента 3 px поверх всего, как была линия');
   ok(V3S.includes('function TL_MAT(){return TL_M||(TL_M=tlMat(0xffffff));}')&&V3S.includes('const t2=new THREE.LineSegments(tg2,TL_MAT())')&&V3S.includes("if(o.plaster)seg(L,...PLASTER_LINE)")&&V3S.includes('new THREE.LineDashedMaterial({color:0x2a6fd0,dashSize:4,gapSize:3,transparent:true,opacity:.9})'),
     'разметка лентой (#181): калька (белые линии #147/#169), линии граней и сгибов — прежние LineSegments');}
+// Круги «Плиты N»: фигура, раскрой и DXF — только у последнего круга серии (решение Виталия 13.12: старые круги не нужны, их удалят); список и подписи — у всех
 // #194 Овчарка 7 — плиты N (S7P в js/figures.js): плиты сборщика по линиям обводки Виталия (tools/line-plates.js N → make-shepherd.js shepherd7pN) — ленивый файл; пункт выпадашки
 // за «Овчарка 7 — оригинал» ставит figures.js; замкнутая, симметричная (lpSym), плиты плоские, грани наружу, вырожденных нет; раскрой и DXF; кальки — набор Овчарки 6 (S6REFS).
 // Самопересечения и протыкания печатаются: их убирают линии Виталия на кривых кусках (отчёт круга); в проверку «у всех поли-фигур ни одна грань не протыкает» круги не входят
@@ -518,7 +519,7 @@ ok(run("HN.every(h=>h.pieces>0&&h.items===h.pieces&&h.too===0&&h.cut>=h.items&&h
     sel.options=L7;dc.$S=sel;vm.runInContext('Object.assign(MKPLATES,'+JSON.stringify(SP)+');markupRelabel($S);',dc);   /* #213: подпись «Из разметки M» — по markup/shepherd/plates.json, как на странице */
     ok(S7.length>=1&&L7.map(o=>o.value).join()===['a0','shepherd7_orig',...S7,'x'].join()&&S7.every((id,i)=>T0[2+i]==='Плиты '+id.slice(10)&&L7[2+i].textContent==='Плиты '+id.slice(10)+src(id))&&L7[2].textContent==='Плиты 1. Из разметки 14',
       'Овчарка 7 — плиты (#194, #213): круги '+S7.join(', ')+' — в выпадашке сразу за «Овчарка 7 — оригинал», подписи «Плиты N», по plates.json — «'+L7[2].textContent+'»');}
-  for(const id of S7){const NM=run(`FIGURES.${id}.name`),UI7=fs.readFileSync(P+'ui.js','utf8');
+  for(const id of S7.slice(-1)){const NM=run(`FIGURES.${id}.name`),UI7=fs.readFileSync(P+'ui.js','utf8');
     ok(run(`FIGURES.${id}.need`)==='plates-'+id&&fs.existsSync(P+'plates-'+id+'.js')&&!HT7.includes('plates-'+id+'.js')&&run(`LAZY[FIGURES.${id}.need].ok()&&figureReady('${id}')`)===true&&run(`FIGURES.${id}.plaster===true&&FIGURES.${id}.H===1000`)
       &&run(`!('ref' in FIGURES.${id})&&!('refs' in FIGURES.${id})`),NM+': файл фигуры есть, на странице не подключён — грузится по выбору; в гипсе; без калек (удалены в #211)');
     const m=run(`modelPoly('${id}')`),R=checkFigure({V:m.V,P:m.P,S:m.S},{sym:true}),B=run(`meshBox(modelPoly('${id}').V).size`),MUST=['open','planar','sym','flipped','degenerate'],hb=MUST.filter(k=>R[k].length);
@@ -533,7 +534,7 @@ ok(run("HN.every(h=>h.pieces>0&&h.items===h.pieces&&h.too===0&&h.cut>=h.items&&h
 // кончик задней стенки срезан плоскостью — сзади ровно одна плита в одной плоскости; calcAll (раскрой) проходит, DXF не пуст. Самопересечения и протыкания — печатаются (отчёт круга)
 {const HP=run('HP').map(n=>'horsep'+n),HTH=fs.readFileSync(__dirname+'/../index.html','utf8'),{checkFigure,broken}=require('./check.js')(run),{lpSym}=require('./lp-core.js');
   ok(HP.length>=1,'Конь — плиты (#203): круги '+HP.join(', '));
-  for(const id of HP){const NM=run(`FIGURES.${id}.name`);
+  for(const id of HP.slice(-1)){const NM=run(`FIGURES.${id}.name`);
     ok(NM==='Конь — плиты '+id.slice(6)&&run(`figModel('${id}')`)==='horse'&&run(`FIGURES.${id}.need`)==='plates-'+id&&fs.existsSync(P+'plates-'+id+'.js')&&!HTH.includes('plates-'+id+'.js')&&run(`LAZY[FIGURES.${id}.need].ok()&&figureReady('${id}')`)===true
       &&run(`FIGURES.${id}.plaster===true&&FIGURES.${id}.H===1000&&!FIGURES.${id}.ref`),NM+': модель «Конь», файл фигуры есть, на странице не подключён — грузится по выбору; в гипсе; без калек');
     const m=run(`modelPoly('${id}')`),R=checkFigure({V:m.V,P:m.P,S:m.S},{sym:true}),B=run(`meshBox(modelPoly('${id}').V).size`),MUST=['open','planar','sym','flipped','degenerate'];
@@ -650,7 +651,7 @@ ok(run("HN.every(h=>h.pieces>0&&h.items===h.pieces&&h.too===0&&h.cut>=h.items&&h
     ok(UI.includes('function renderAll(fit){if(OW.on){owRender();return;}')&&UI.includes('if(FIGURES[id].ow){owLoad(id,after);return;}')&&UI.includes('function setBase(m,o={}){origLeave();owLeave();')&&!/\bcompute\(/.test(OWJ),
       'Овчарка 7 (#175): в режиме renderAll рисует только owRender (без compute, цифр и таблиц), выбор фигуры с ow открывает режим, любая другая фигура выходит из него (setBase → owLeave)');
     ok(at('orig')>0&&at('ow-core')>at('orig')&&at('owork')>at('ow-core')&&at('ui')>at('owork'),'Овчарка 7 (#175): ow-core.js и owork.js подключены после orig.js и до ui.js');
-    ok(['#stats','.angbtn','section.tabs','[data-g="size"]','[data-g="faces"]','[data-g="metal"]','[data-g="perf"]','[data-g="view"]'].every(s=>owRule.includes(s))&&!/body\.owview[^{,]*\[data-g="edit"\]/.test(owRule)&&OWJ.includes('OW_PLASTER=0xb8b0a4')&&OWJ.includes('owRay(OW.G,'),
+    ok(['#stats','.angbtn','section.tabs','[data-g="size"]','[data-g="bend"]','[data-g="metal"]','[data-g="perf"]','[data-g="view"]'].every(s=>owRule.includes(s))&&!/body\.owview[^{,]*\[data-g="edit"\]/.test(owRule)&&OWJ.includes('OW_PLASTER=0xb8b0a4')&&OWJ.includes('owRay(OW.G,'),
       'Овчарка 7 (#175): body.owview прячет цифры, «Углы», вкладки, панели размера, граней, металла, перфорации и вида (не «Редактор»); гипс 0xb8b0a4; точка под курсором — луч по сетке');
     // #176: разметка в режиме — перо, линия, зачёркивание через owPick; зелёные штрихи, красные концы; «Нарезать» скрыта; «Сохранить» — только разметка; файл режима открывается обратно
     ok(UI.includes('const on=ST.edit&&(OW.on||isPoly()&&!ST.orig)')&&/body\.owview #bMkApply/.test(owRule)&&UI.includes('owStrokes(raw,OW.G,owSnapSeg(),ST.magnet,end)')&&UI.includes('a.p=owSurf(a.p)')&&UI.includes("const a=at||ST.tool==='cross'?null:mkAim(h)")

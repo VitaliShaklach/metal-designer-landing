@@ -234,6 +234,7 @@ test('3.1 набор с галочкой: два клика — две дета�
   const p = await plateAt(page); await page.mouse.click(p.x, p.y);
   const q = await plateAt(page, p.p); await page.mouse.click(q.x, q.y);
   let s = await xs(page);
+  await expect(page.locator('[data-g="view"]')).toHaveClass(/shut/);   // клик по детали «Вид» не раскрывает
   expect(s.set.sort((a, b) => a - b)).toEqual([p.p, q.p].sort((a, b) => a - b)); expect(s.sel).toBe(q.p);
   await expect(page.locator('#xsetN')).toHaveText('выбрано: 2');
   expect((await xrayState(page)).tr).toBe(false);
@@ -311,5 +312,24 @@ test('3.4 смена фигуры и перезагрузка — набор п�
   expect((await xs(page)).set).toEqual([q.p]);
   await page.reload(); await horseReady(page);
   expect((await xs(page)).set).toEqual([]);
+  expect(errs).toEqual([]);
+});
+
+// #246: в мастерской «Редактор» на месте и правка включается; «Заготовки» (куб, шар, «Начать с заготовки») нет
+test('4.1 мастерская: «Редактор» на месте, «Править фигуру» включает правку, «Заготовки» нет', async ({page}) => {
+  const errs = []; page.on('pageerror', e => errs.push(e.message)); page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
+  await page.goto(HORSE); await horseReady(page);
+  await expect(page.locator('.grp[data-g="edit"]')).toBeVisible();
+  await page.click('.grp[data-g="edit"] .gt');
+  await expect(page.locator('#blank')).toHaveCount(0);
+  await expect(page.locator('#bBlank')).toHaveCount(0);
+  await expect(page.locator('text=Начать с заготовки')).toHaveCount(0);
+  await page.locator('#cEdit').check();
+  expect(await page.evaluate(() => [ST.edit, $('edBox').hidden])).toEqual([true, false]);
+  await page.locator('#cEdit').uncheck();
+  expect(await page.evaluate(() => ST.edit)).toBe(false);
+  // со ссылкой на фигуру и edit правка включается, как раньше
+  await page.goto(HORSE + '&edit'); await page.reload(); await horseReady(page);
+  expect(await page.evaluate(() => ST.edit)).toBe(true);
   expect(errs).toEqual([]);
 });

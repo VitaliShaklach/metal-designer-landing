@@ -40,6 +40,8 @@
         <div class="loading" id="loading"><i></i><span id="loadTxt">Строю фигуру…</span></div>
         <div class="vbar"><button data-v="iso" type="button" title="Объёмный вид под углом">3D</button><button data-v="front" type="button" title="Вид спереди, на морду">Спереди</button><button data-v="side" type="button" title="Вид сбоку, в профиль">Сбоку</button><button data-v="top" type="button" title="Вид сверху">Сверху</button><button id="bFit" type="button" title="Показать фигуру целиком">Всё</button><button id="bAng" class="angbtn" type="button" aria-pressed="false" title="Углы между деталями: тапайте детали по очереди">∠ Углы</button></div>
         <div class="angcard" id="angCard" hidden></div>
+        <div class="nodebar" id="nodeBar" hidden><span class="nodetip">Кликайте детали, которые гнуть одним куском</span><span id="nodeCnt">выбрано: 0</span><button type="button" id="bNodeOk" class="calcbtn">Готово</button><button type="button" id="bNodeCancel">Отмена</button><span class="nodewhy" id="nodeWhy"></span><span class="nodewhy gwarn" id="nodeBarWarn" hidden></span></div>
+        <div class="nodetoast" id="nodeToast" hidden></div>
         <div class="hovtag" id="hovTag" hidden></div>
         <div class="mkaim" id="mkAim" hidden></div>
         <div class="hint" id="hint">Клик по грани — деталь · колесо — масштаб · правая кнопка — сдвиг</div>
@@ -56,7 +58,7 @@
         <div class="grp shut" data-g="size"><button type="button" class="gt">Размер фигуры</button>
           <div class="xyz3"><label>Высота<input class="inp" id="dH" type="number" min="50" step="10"></label><label>Ширина<input class="inp" id="dW" type="number" min="50" step="10"></label><label>Глубина<input class="inp" id="dD" type="number" min="50" step="10"></label></div>
           <label class="chk"><input type="checkbox" id="cProp" checked><span>Пропорционально<small>Меняете одно — остальные тянутся следом. Снимите галочку, чтобы растянуть только по одной оси</small></span></label>
-          <button id="bReset" type="button" class="wide">Пропорции как в модели</button>
+          <p class="note" id="polyN">Многоугольников: N</p>
         </div>
 
         <div class="grp shut" data-g="edit"><button type="button" class="gt">Редактор</button>
@@ -100,16 +102,7 @@
             <p class="note" id="edTrace" hidden></p>
             <div class="btns" id="edFix"><button id="bFlat" type="button">Выровнять грани</button><button id="bTri" type="button">Разбить на треугольники</button></div>
             <div class="btns"><button id="bUndo" type="button" title="Ctrl+Z">↶ Отменить</button><button id="bRedo" type="button" title="Ctrl+Y">↷ Вернуть</button></div>
-            <div class="row2"><label>Заготовка<select id="blank"><option value="box">Куб</option><option value="sphere">Шар (80 граней)</option></select></label><button id="bBlank" type="button">Начать с заготовки</button></div>
           </div>
-        </div>
-
-        <div class="grp shut" data-g="faces"><button type="button" class="gt">Грани</button>
-          <label class="rng"><span>Граней (треугольников): <b id="fVal"></b></span><input type="range" id="fRng" min="40" max="800" step="10"></label>
-          <p class="note" id="fNote"></p>
-          <label class="rng"><span>Слить почти плоские грани: <b id="dVal"></b></span><input type="range" id="dRng" min="0" max="25" step="1" value="0"></label>
-          <div class="row2"><label>Мин. ширина детали, мм<input class="inp" id="minW" type="number" min="0" step="5"></label><label class="chk lone"><input type="checkbox" id="cSmall" checked><span>Подсветить узкие</span></label></div>
-          <p class="note">Узкие треугольники программа сама стягивает или перекладывает диагональ. Что осталось уже — подсвечено красным</p>
         </div>
 
         <div class="grp shut" data-g="metal"><button type="button" class="gt">Металл</button>
@@ -117,13 +110,28 @@
             <label>Материал<select id="sMat"><option value="steel">Сталь</option><option value="inox">Нержавейка</option><option value="corten">Кортен</option><option value="alu">Алюминий</option></select></label></div>
           <div class="row2"><label>Лист<select id="sSheet"><option value="1000x2000">1000 × 2000</option><option value="1250x2500" selected>1250 × 2500</option><option value="1500x3000">1500 × 3000</option><option value="1500x6000">1500 × 6000</option><option value="own">Свой размер</option></select></label>
             <label>Резка<select id="sCut"><option value="laser" selected>Лазер</option><option value="plasma">Плазма</option></select></label></div>
-          <div class="row2"><label>Сварка<select id="sWeld"><option value="tig" selected>TIG (аргон)</option><option value="mig">Полуавтомат (MIG/MAG)</option></select></label><label>Зазор под сварку, мм<input class="inp" id="sGap" type="number" value="0.5" min="0" step=".5"></label></div>
+          <div class="row2"><label>Сварка<select id="sWeld"><option value="tig">TIG (аргон)</option><option value="mig" selected>Полуавтомат (MIG/MAG)</option></select></label><label>Зазор под сварку, мм<input class="inp" id="sGap" type="number" value="1" min="0" step=".5"></label></div>
           <div class="row2"><label>Между деталями на листе, мм<input class="inp" id="sNGap" type="number" value="5" min="1" step=".5"></label></div>
           <label class="chk"><input type="checkbox" id="cUseT" checked><span>Учитывать толщину листа</span></label>
           <label class="chk"><input type="checkbox" id="cEngrave" checked><span>Гравировка деталей</span></label>
           <label class="chk"><input type="checkbox" id="cTpl"><span>Уголки-шаблоны для сварки</span></label>
-          <label class="chk"><input type="checkbox" id="cBend" checked><span>Гнуть, где можно (меньше сварки)</span></label>
           <div class="row2" id="ownSheet" hidden><label>Лист, ширина<input class="inp" id="sW" type="number" value="1250" min="100"></label><label>длина<input class="inp" id="sL" type="number" value="2500" min="100"></label></div>
+        </div>
+
+        <div class="grp shut" data-g="bend"><button type="button" class="gt">Гибка</button>
+          <div id="bendCmp">
+            <div id="bendTtl"><span>Сколько деталей гнуть одним куском</span></div>
+            <div id="bendBox"></div>
+            <div class="dimbar nestbar" id="bendGoBar" hidden><button id="bBendGo" class="calcbtn" type="button">Сравнить варианты</button><span class="note">деталей много — сравнение займёт время</span></div>
+            <div id="bendNote" role="status"></div>
+          </div>
+          <div id="bendGrp">
+            <div class="dimbar"><button type="button" id="bNodeNew">Выбрать детали для гибки самому</button></div>
+            <p class="note" id="bendGrpHint"></p>
+            <p class="note gwarn" id="nodeWarn" hidden></p>
+            <p class="note" id="nodeMsg" role="status"></p>
+            <ul id="bendGrpList"></ul>
+          </div>
         </div>
 
         <div class="grp shut" data-g="perf"><button type="button" class="gt">Перфорация сгибов</button>
@@ -173,7 +181,7 @@
       </div>
       <div class="subpane" id="sub-laser" role="tabpanel" aria-labelledby="st-laser">
         <p class="tabnote">Детали разложены на лист металла с зазором под рез (поле «Между деталями на листе» в разделе «Металл»: по умолчанию 5 мм: лазеру хватает 3–5, плазме нужно 6–8) и отступом 10 мм от края. Контуры — уже с учётом толщины и шва</p>
-        <div class="dimbar nestbar"><button id="nestRun" class="calcbtn" type="button">Рассчитать</button><button id="bDxfNest" type="button" disabled>DXF раскрой</button></div>
+        <div class="dimbar nestbar"><button id="nestRun" class="calcbtn" type="button">Рассчитать</button><button id="bDxfNest" type="button" disabled>DXF раскрой</button><span class="nestold" id="nestOld" role="status" hidden>Раскрой устарел — рассчитайте заново</span></div>
         <div class="nestwait" id="nestWait" hidden><span class="nestStar" aria-hidden="true"><b><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></b></span><span>Считаю раскрой, это может занять несколько минут</span><span class="nestCnt"></span></div>
         <div class="sheets" id="nestBox"></div>
       </div>
@@ -229,10 +237,13 @@
 <script src="js/owork.js?v=2026-12-13z1"></script>
 <script src="js/prod.js?v=2026-12-13z1"></script>
 <script src="js/bend.js?v=2026-12-13z1"></script>
+<script src="js/bendseq.js?v=2026-12-13z1"></script>
 <script src="js/bend3d.js?v=2026-12-13z1"></script>
 <script src="js/slots.js?v=2026-12-13z1"></script>
 <script src="js/sheets.js?v=2026-12-13z1"></script>
 <script src="js/ui.js?v=2026-12-13z1"></script>
+<script src="js/bendnode.js?v=2026-12-13z1"></script>
+<script src="js/bendpick.js?v=2026-12-13z1"></script>
 <script src="js/angles-core.js?v=2026-12-13z1"></script>
 <script src="js/angles.js?v=2026-12-13z1"></script>
 <script src="js/tips.js?v=2026-12-13z1"></script>

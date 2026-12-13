@@ -6,7 +6,7 @@
 const ANG={on:false,pick:[],key:'',note:'',fold:false};
 const ANG_BLUE='#1f6fe0',GAUGE_R=45,RULER_L=100,RULER_W=12;
 const angR=()=>CUR.R,angNo=i=>CUR.R.parts[i].no,angCol=pi=>angColor(Math.max(0,ANG.pick.indexOf(pi)));
-const angInfoC=(a,b)=>angInfo(CUR.R,a,b,CUR.TPL,ST.bend?CUR.bentKey:null);
+const angInfoC=(a,b)=>angInfo(CUR.R,a,b,CUR.TPL,CUR.BL&&CUR.BL.length?CUR.bentKey:null);
 /* шкала транспортира на канвасе (кеш по углу и стороне): центр — шарнир, верхняя половина — головка; внешняя шкала 0 справа → 180 слева,
    внутренняя навстречу. Деление deg по внешней шкале — синее, жирное. back — для обратной стороны пластины: цифры зеркальные, чтобы читались */
 const GAUGE_TEX=new Map();
@@ -67,7 +67,8 @@ function angLook(a,b){const G=angGeom(CUR.R,CUR.M3,a,b);if(!G)return;const s=V3.
 // клик по детали в режиме углов
 function angTapUI(pi){if(pi<0)return;const r=angTap(CUR.R,ANG.pick,pi);ANG.pick=r.pick;ANG.note=r.note;ST.sel=ANG.pick.length?ANG.pick[ANG.pick.length-1]:-1;ST.selB=-1;renderAll();}
 // включить / выключить: на узком экране (до 900 px) карточка сразу свёрнута, шире — раскрыта; свёрнутость держится до выключения
-function angSet(on){ANG.on=on;ANG.note='';ANG.pick=on&&ST.sel>=0?[ST.sel]:[];ANG.fold=on&&innerWidth<=900;const b=$('bAng');if(b)b.setAttribute('aria-pressed',on);$('stage').classList.toggle('angmode',on);renderAll();if(!on&&typeof edUI==='function')edUI();}
+function angSet(on){if(on&&ST.node&&typeof nodeCancel==='function')nodeCancel();   // #239 «Углы» и выбор узла вместе не живут
+  ANG.on=on;ANG.note='';ANG.pick=on&&ST.sel>=0?[ST.sel]:[];ANG.fold=on&&innerWidth<=900;const b=$('bAng');if(b)b.setAttribute('aria-pressed',on);$('stage').classList.toggle('angmode',on);renderAll();if(!on&&typeof edUI==='function')edUI();}
 // после каждой перерисовки: цепочка — для текущей фигуры (сменилась фигура или число деталей — сброс), 3D и карточка
 function angAfter(){if(!CUR)return;const k=ST.fig+':'+CUR.R.parts.length;if(ANG.key!==k){if(ANG.key)ANG.pick=[];ANG.key=k;}ANG.pick=ANG.pick.filter(i=>i<CUR.R.parts.length);
   angDraw3D();angCard();if(ANG.on&&!ST.edit)$('hint').textContent='Углы: тапайте детали по очереди · повторный тап — убрать · вращать — тянуть пальцем';}

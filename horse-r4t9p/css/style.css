@@ -407,7 +407,7 @@ body.og #stage{position:fixed!important;inset:0;width:100vw!important;height:100
 /* оригинал (вид), #146: только 3D и галочка «Текстура» — панели расчёта, вкладки и цифры скрыты */
 body.origview .controls .grp:not(#origBox),body.origview section.tabs,body.origview .hside,body.origview .angbtn,body.origview .angcard{display:none!important}
 /* оригинал для обводки, #175: расчёта нет — цифры, «Углы», вкладки и панели расчёта скрыты; «Редактор» виден, в нём — только «Симметрия», калька, галочка «Модель» (#184) и разметка (задача 2) */
-body.owview #stats,body.owview .hside,body.owview .angbtn,body.owview .angcard,body.owview section.tabs,body.owview .controls [data-g="size"],body.owview .controls [data-g="faces"],body.owview .controls [data-g="metal"],body.owview .controls [data-g="perf"],body.owview .controls [data-g="view"],body.owview #edBox>:not(#symRow):not(#mkBox):not(#traceRow):not(#calkaRow):not(#modelRow),body.owview #bMkApply{display:none!important}
+body.owview #stats,body.owview .hside,body.owview .angbtn,body.owview .angcard,body.owview section.tabs,body.owview .controls [data-g="size"],body.owview .controls [data-g="bend"],body.owview .controls [data-g="metal"],body.owview .controls [data-g="perf"],body.owview .controls [data-g="view"],body.owview #edBox>:not(#symRow):not(#mkBox):not(#traceRow):not(#calkaRow):not(#modelRow),body.owview #bMkApply{display:none!important}
 body:not(.owview) #toneRow{display:none}   /* #188 «Тон гипса» — только мастерская: у вида оригинала #146 (тот же блок #origBox) строки нет */
 body:not(.owview) #thrBox,body:not(.owview) #thrGrp,body:not(.owview) #missGrp,body:not(.owview) #creaseGrp,body:not(.owview) #nearGrp,body:not(.owview) #nearSave{display:none}   /* #207 «Пороги» (owThrUI), «Где нет линии» и #193 «Изломы» — только мастерская: у обычных фигур их нет */
 #edMore{margin:4px 0 8px;border:1px solid var(--line)}
@@ -573,3 +573,50 @@ svg.mini .engr{stroke-width:.6}
 @media (max-width:900px){.angcard{bottom:30px;max-height:42%}}
 /* #221 «Прозрачность» — только у плит: у оригинала с разметкой (режим обводки) и у вида оригинала галочки нет; #225 — всей выпадашки «Прозрачность» (#xrayGrp) */
 body.owview #xrayGrp,body.origview #xrayGrp{display:none!important}
+
+/* #236, #247 «Гибка»: таблица вариантов в панели (строка — выбор), подсказка с картинкой */
+#bendCmp{display:flex;flex-direction:column;gap:6px}
+#bendTtl{display:flex;align-items:center;font-size:13px}
+#bendGoBar[hidden],#bendNote:empty,.nestold[hidden]{display:none}
+#bendNote{display:flex;flex-direction:column;gap:6px}
+.nestold{font-size:13px;font-weight:600;color:var(--accent)}   /* #247 посчитанный раскрой сбросился */
+#bendBox{display:flex;flex-direction:column;gap:6px}
+.bendtbl{min-width:0;width:100%;table-layout:fixed;font-size:13px;border:1px solid var(--line);background:var(--panel)}
+.bendtbl th,.bendtbl td{padding:5px 4px;text-align:right;vertical-align:top;white-space:normal;border-bottom:1px solid var(--line)}
+.bendtbl th{font-size:11px;font-weight:500;line-height:1.2;color:var(--muted);text-transform:none;letter-spacing:0}
+.bendtbl th small{display:block;font-size:10px}
+.bendtbl th:first-child,.bendtbl td:first-child{text-align:left;width:42%}
+.bendtbl tbody tr{cursor:pointer}
+.bendtbl tbody td{height:40px;vertical-align:middle}
+.bendtbl tbody tr:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.bendtbl tbody tr:hover{background:var(--bg)}
+.bendtbl tbody tr[aria-selected="true"]{background:color-mix(in srgb,var(--accent) 16%,transparent);font-weight:600}
+.bendtbl tbody tr.off{cursor:default;color:var(--muted)}
+.bendtbl tbody tr.off td[colspan]{text-align:left;font-size:12px}
+#bendGrp{display:flex;flex-direction:column;gap:4px;margin-top:6px}   /* #239 ручные узлы: кнопка, подсказка, предупреждение, ответ и список узлов */
+#nodeMsg:empty,#bendGrpHint:empty,#bendGrpList:empty{display:none}
+#nodeMsg.bad,#nodeWarn{color:var(--accent)}
+#bendGrpList{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+#bendGrpList li{display:flex;flex-wrap:wrap;gap:6px;align-items:flex-start;justify-content:space-between;font-size:13px;border:1px solid var(--line);background:var(--panel);padding:4px 6px}
+#bendGrpList li span{min-width:0;overflow-wrap:anywhere}
+#bendGrpList .gwarn,#bendGrpList small{display:block;font-size:12px;font-weight:500;color:var(--accent)}
+#bendGrpList small{color:var(--muted)}
+#bendGrpList button{flex:none}
+#bendGrpList .mir{flex:none;display:flex;gap:4px;align-items:center;font-size:12px;cursor:pointer}   /* галка «Зеркально» (#240) */
+#bendGrpList .mirwhy{color:var(--accent)}
+#bendGrpList .nsw{flex:none;width:12px;height:12px;margin-top:3px;border:1px solid var(--line)}   /* цвет узла на фигуре */
+#bendGrpList li:hover{border-color:var(--accent)}
+/* #239 режим выбора узла: подсказка, счётчик, «Готово» и «Отмена» — поверх 3D сверху; на телефоне закреплены внизу экрана. Всплывашка отказа — не модальная, гаснет сама */
+.nodebar{position:absolute;left:12px;top:54px;z-index:4;display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;max-width:calc(100% - 24px);background:var(--panel);color:var(--ink);border:1px solid var(--accent);box-shadow:0 2px 10px rgba(0,0,0,.18);padding:6px 8px;font-size:13px}
+.nodebar[hidden],.nodetoast[hidden]{display:none}
+.nodebar .nodetip{font-weight:600}
+.nodebar .nodewhy{display:none;flex-basis:100%;font-size:12px;color:var(--accent)}   /* причина и предупреждение — в полосе только на телефоне; на десктопе они под кнопками в панели */
+#nodeCnt{font-family:var(--f-mono);color:var(--muted)}
+.nodebar button{font:inherit;padding:6px 12px;min-height:34px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+.nodebar button.calcbtn{background:var(--accent);border-color:var(--accent);color:#fff}
+.nodebar button:disabled{opacity:.45;cursor:default}
+.nodetoast{position:absolute;left:50%;bottom:44px;transform:translateX(-50%);z-index:5;max-width:min(440px,calc(100% - 24px));background:#b3261e;color:#fff;padding:8px 12px;font-size:13px;box-shadow:0 4px 14px rgba(0,0,0,.25);pointer-events:none}
+@media (max-width:900px){.nodebar{position:fixed;left:0;right:0;top:auto;bottom:0;max-width:none;z-index:50;padding:8px 12px;border-width:2px 0 0}.nodebar .nodetip{flex-basis:100%}.nodebar button{min-height:44px;flex:1}.nodebar .nodewhy:not(:empty):not([hidden]){display:block}body.nodeon .drawerbtn{display:none}.nodetoast{position:fixed;bottom:120px;z-index:51}}
+.bendtbl .advice{display:block;font-size:11px;font-weight:600;color:var(--accent)}
+#tipBox.withimg{max-width:min(440px,calc(100vw - 16px))}
+#tipBox img{display:block;width:100%;height:auto;margin-top:6px}

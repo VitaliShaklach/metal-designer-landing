@@ -49,7 +49,7 @@ const figModel=id=>(FIGURES[id]||{}).model||'shepherd';
 /* ---------- Конь — плиты N (#203, план docs/superpowers/plans/2026-11-30-horse-plates.md): плиты по линиям Виталия на «Конь на стену» ----------
    Собирает tools/line-plates.js N "<разметка коня.json>" (дальше tools/make-shepherd.js horsepN). HP — круги сборки, как S7P. Модель «Конь» — в списке только при выбранном «Конь».
    Без калек (калька «Обводка» — не в этом тикете); пункт выпадашки — сразу после «Конь на стену» */
-const HP=[1,2,3,4,5,6,7,8,9,10,11,12,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37];
+const HP=[1,2,3,4,5,6,7,8,9,10,11,12,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38];
 HP.forEach(n=>{const id='horsep'+n,file='plates-'+id;FIGURES[id]={name:'Конь — плиты '+n,model:'horse',H:1000,poly:true,plaster:true,need:file,build:()=>modelPoly(id)};
   LAZY[file]={ok:()=>typeof MODELS_POLY!=='undefined'&&!!MODELS_POLY[id],wait:null};});
 /* ---------- #232 «Овчарка плюс» (спека docs/superpowers/specs/2026-12-10-shepherd-plus-design.md): новая модель Meshy, 2628 крупных граней, плиты — прямо из граней ----------

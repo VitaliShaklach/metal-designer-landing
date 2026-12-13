@@ -76,7 +76,7 @@ function sheetGeneral(){const T=CUR.T,b=meshBox(CUR.M3.V),[W,H,D]=b.size,bf=proj
   s+=TR.map((t,i)=>`<text class="${i?'trq':'trh'}" x="${r2(TB.x)}" y="${r2(ry+i*TR_P+(i?2:0))}">${shEsc(t.replace(/^ +/,m=>' '.repeat(m.length)))}</text>`).join('');
   return {title:'Общий вид',scale:scaleTxt(n),body:s,alt:`чертёж «Общий вид», масштаб ${scaleTxt(n)}: фигура ${Math.round(W)} × ${Math.round(H)} × ${Math.round(D)} мм (Ш × В × Г), деталей ${T.n}${BS?`, позиций на резку ${CUR.PC.length}`:''}, металл ${ST.t} мм, ${MATN[ST.mat]}, рез ${fmt(CUR.cutLen/1000,1)} м, листов ${CUR.N.sheets.length}; виды спереди, слева, сверху и в изометрии, таблица параметров, технические требования`};}
 // прорези словами для техтребований: размеры как в панели
-function slotReqTxt(){const o=slotOpt(),f=v=>fmt(v,v%1?1:0);return `сквозные прорези шириной ${f(o.w)} мм, до ${f(o.len)} мм через перемычки ${f(o.br)} мм${o.notch?`, крайние ${f(o.el)} мм до края детали, за ними перемычка ${f(o.eb)} мм`:`, от края ${f(o.eb)} мм`}${o.D>0?`, во внутренних углах — разгрузочное отверстие Ø${f(o.D)} мм`:''} — слой PERF${o.notch||o.D>0?', крайние и отверстия — в контуре CUT':''}; линии сгиба не гравируются. Гнуть в тисках по прорезям, после гибки угол проварить по прорезям.`;}
+function slotReqTxt(){const o=slotOpt(),f=v=>fmt(v,v%1?1:0);return `сквозные прорези шириной ${f(o.w)} мм, до ${f(o.len)} мм через перемычки ${f(o.br)} мм${o.notch?`, крайние ${f(o.el)} мм до края детали, за ними перемычка ${f(o.eb)} мм`:`, от края ${f(o.eb)} мм`}${o.D>0?`, во внутренних углах — разгрузочное отверстие Ø${f(o.D)} мм`:''} — слой PERF${o.notch||o.D>0?', крайние и отверстия — в контуре CUT':''}; линии сгиба не гравируются. Гнуть по прорезям на краю стола под прижимной дощечкой (порядок и стороны — лист «Гибка на столе» в картах деталей), после гибки угол проварить по прорезям.`;}
 // технические требования: гибка (если гнём), порядок на лазере, сварка — под её вид; крупно, переносы по ширине столбца (113 мм)
 const TR_FS=4,TR_P=5.4,trW=w=>Math.floor(w/(.43*TR_FS))-4,TR_W=trW(110);   // шрифт, шаг строк, знаков в строке по ширине w мм (с отступом продолжения)
 function techReq(bend,w=110){const Q=[],g=mmT(ST.gap);
@@ -184,7 +184,7 @@ function sheetsSpec(){const dens=DENS[ST.mat]||7850,R=CUR.R,cols=[{t:'№',w:15,
 
 /* ---------- гибка: порядок таблицей (развёртки с размерами — на картах деталей А4) ---------- */
 function sheetsBend(){const BL=CUR.BL||[];if(!BL.length)return [];const R=CUR.R,out=[];
-  const note=`<text class="sm" x="25" y="264">V — гнуть на себя, m — от себя, глядя на сторону с гравировкой (внутреннюю); число — угол между гранями после гибки, в скобках на гравировке — порядок гибки (сначала крайние).</text>`
+  const note=`<text class="sm" x="25" y="264">V — гнуть на себя, m — от себя, глядя на сторону с гравировкой (внутреннюю); число — угол между гранями после гибки, в скобках на гравировке — номер шага: гнуть по порядку на краю стола под дощечкой, без помех (лист «Гибка на столе» в картах деталей).</text>`
     +`<text class="sm" x="25" y="268">${ST.useT?`Контур — с поправкой на толщину ${ST.t} мм у сгиба (r = t, K = 0,33) и отступом под шов на свариваемых сторонах. `:''}Развёртка каждой заготовки с размерами, вид после гибки и швы — на картах деталей (PDF А4).</text>`;
   const nm=pi=>R.parts[pi].no,rows=BL.map(b=>['Г'+b.no,b.parts.map(nm).join(', '),`${Math.round(b.L)} × ${Math.round(b.W)}`,b.lines.map(l=>`${l.k}) ${l.kind}${l.ang} ${nm(l.p)}–${nm(l.q)}`).join('   ')]);
   const cols=[{t:'Загот.',w:12},{t:'Детали',w:64},{t:'Габарит, мм',w:22},{t:'Сгибы по порядку: вид, угол между гранями, между деталями',w:292}];
@@ -202,6 +202,7 @@ function slotOpt(){const d=SLOT_DEF,v=(k,x)=>ST[k]!=null&&ST[k]!==''?+ST[k]:x;re
 const perfKey=()=>{if(!perfOn())return '';const o=slotOpt();return [o.w,o.len,o.br,o.eb,o.el,o.notch,o.D].join('/');};
 /* прорези заготовки B в её координатах (B.pts, l.segs), кэш на B по perfKey: holes — средние прорези {pts,b} (слой PERF);
    outline — контур реза {pts,b} с вырезами на концах линий; extra — на сколько рез контура длиннее периметра заготовки;
+   вырез, после которого контур теряет больше самого выреза (концы трёх линий в одной точке — врезка во врезку оставляла обрезок, #243), не берём: как не врезавшийся.
    ends — сколько концов с крайней прорезью (edge), с разгрузочным отверстием (relief) и закрытых перемычкой, потому что вырез не врезался (shut, #140); miss — линии без прорезей («Г5 V144») */
 function blankSlots(B){const o=slotOpt(),k=JSON.stringify(o);if(B._slots&&B._slots.k===k)return B._slots.r;const holes=[],miss=new Set(),dB=polyDist(B.pts),say=l=>miss.add('Г'+B.no+' '+bendTxt(l));
   let outline=plainShape(B.pts),edge=0,relief=0,shut=0;
@@ -215,7 +216,7 @@ function blankSlots(B){const o=slotOpt(),k=JSON.stringify(o);if(B._slots&&B._slo
       // во внутреннем угле контура (> 190°) — ещё разгрузочное отверстие Ø D с центром в конце линии: с крайней прорезью — «замочная скважина», без неё — круг
       let out=outline,ne=0,nr=0,redo=false;const bad=[];
       end.forEach((E,k)=>{const el=k?lay.eb2:lay.ea,D=!E.shut&&o.D>0&&dB(E.p)<.05&&innerCorner(B.pts,E.p,o.w)?o.D:0;if(!el&&!D)return;
-        const r=cutInto(out,endShape(E.p,E.d,o.w,el,D),E.p);if(r){out=r;if(el)ne++;if(D)nr++;}else if(el){E.open=false;E.shut=true;redo=true;}else bad.push(1);});
+        const sh=endShape(E.p,E.d,o.w,el,D),r0=cutInto(out,sh,E.p),sq=x=>Math.abs(area2(shapeFlat(x))),r=r0&&sq(r0)>sq(out)-sq(sh)-1?r0:null;if(r){out=r;if(el)ne++;if(D)nr++;}else if(el){E.open=false;E.shut=true;redo=true;}else bad.push(1);});
       if(redo)continue;   // конец закрыт — раскладка заново, врезки этой линии — с начала
       outline=out;edge+=ne;relief+=nr;shut+=end.filter(E=>E.shut).length;if(bad.length)say(l);lay.mids.forEach(([t0,t1])=>holes.push(slotShape(a,u,t0,t1,o.w)));return;}}));
   const r={holes,outline,extra:shapeLen(outline)-perim(B.pts),ends:{edge,relief,shut},miss:[...miss]};B._slots={k,r};return r;}
@@ -389,8 +390,69 @@ function cardBends(c){const {x,y,B,shots}=c.bends,tq=shots.some(o=>o.how==='tpl'
     const ls=B.lines.slice(p0,p0+8);out.push({head:'Гибка '+x.name+(y?` и ${y.name}`:''),title:'Гибка — проверка '+(tq?'уголком':'угла'),scale:'—',mass:c.mass,body:s,rows:0,
       alt:`гибка ${x.name}${y?` и ${y.name}`:''} — проверка ${tq?'уголком':'угла'}, снимки элемента: сгибы ${p0+1}–${p0+ls.length} из ${B.lines.length} — ${ls.map(l=>`${l.k}) ${l.kind}${l.ang} между № ${nm(l.p)} и ${nm(l.q)}`).join(', ')}`});}
   return out;}
+/* #234 лист «Гибка на столе» — сразу после карты заготовки (x — элемент из asmUnits, y — зеркальный или null, c — карта): 1) как вышла из лазера, 2) где линии сгиба (номер = шаг гибки),
+   3) по картинке на шаг: край стола, дощечка по линии, две струбцины, свисающее — оранжевым. Порядок и стороны — B.seq (bendSeqApply); нет его — листа нет.
+   Без WebGL — вместо картинки схема развёртки: на столе — голубым, свисает — оранжевым, линия шага — красным */
+function cardTable(x,y,c){const B=x.bi>=0&&CUR.BL?CUR.BL[x.bi]:null;if(!B||!B.seq||!B.lines.length)return [];const S=B.seq,R=CUR.R,nm=pi=>R.parts[pi].no,id='b'+x.bi,t=bendAlign(B.pts,true),P=B.pts.map(q=>trPt(t,q));
+  const OUT=perfOn()?shapeFlat(cutOutline({id,pts:P,tr:t})):P,PRF=perfOn()?itemMarks({id,no:B.no,pts:P,tr:t}).P:[],HO=holesAt(id,t),lineOf=new Map(B.lines.map(l=>[l.id,l])),pl=a=>a.map(q=>r2(q[0])+','+r2(q[1])).join(' ');
+  // развёртка в рамке x0, y0, w × h: how — laser | lines | шаг (объект шага: на столе / свисает / линия)
+  const flat=(x0,y0,w,h,how)=>{const k=Math.min(w/t.L,h/t.W),ox=x0+(w-t.L*k)/2,oy=y0+(h-t.W*k)/2,T=q=>[ox+q[0]*k,oy+(t.W-q[1])*k],st=typeof how==='object'?how:null;let s='';
+    if(how==='laser')s+=`<polygon class="l" style="fill:#e4e7ea" points="${pl(OUT.map(T))}"/>`;
+    else B.regions.forEach(z=>{const f=st?(st.clamp.includes(z.pi)?'#9fb6d0':'#f2a65a'):'#f4f5f6';s+=`<polygon points="${pl(z.pts.map(q=>T(trPt(t,q))))}" style="fill:${f};stroke:#bbb;stroke-width:.1"/>`;});
+    if(how!=='laser')s+=`<polygon class="l" points="${pl(OUT.map(T))}"/>`;
+    if(PRF.length)s+=`<path class="prf" style="stroke-width:.25" d="${PRF.map(h=>shpD(shapeFlat(h).map(T))).join('')}"/>`;s+=HO.map(H=>`<polygon class="l" points="${pl(H.map(T))}"/>`).join('');
+    if(how==='laser')return s;
+    // линии сгиба: красный пунктир; номер = шаг гибки — крупно в кружке у середины; номера деталей — мелко
+    B.regions.forEach(z=>{const Q=z.pts.map(q=>T(trPt(t,q))),cx=Q.reduce((a,q)=>a+q[0],0)/Q.length,cy=Q.reduce((a,q)=>a+q[1],0)/Q.length;s+=`<text class="nb" x="${r2(cx)}" y="${r2(cy+.7)}" text-anchor="middle" style="fill:#333;font-size:${st?2:2.4}px">${nm(z.pi)}</text>`;});
+    B.lines.forEach(l=>{if(!l.segs.length)return;const on=st&&st.id===l.id,done=st&&l.k<st.k,col=st&&!on?(done?'#555':'#c9a0a0'):'#d01f1f';
+      s+=`<path style="fill:none;stroke:${col};stroke-width:${on?.7:.4};stroke-dasharray:${done?'none':'1.4 .8'}" d="${l.segs.map(z=>{const A=T(trPt(t,[z[0],z[1]])),C=T(trPt(t,[z[2],z[3]]));return `M${r2(A[0])},${r2(A[1])}L${r2(C[0])},${r2(C[1])}`;}).join('')}"/>`;
+      if(st&&!on)return;const z=l.segs.reduce((a,b)=>Math.hypot(b[2]-b[0],b[3]-b[1])>Math.hypot(a[2]-a[0],a[3]-a[1])?b:a),m=T(trPt(t,[(z[0]+z[2])/2,(z[1]+z[3])/2])),r=st?2.2:2.8;
+      s+=`<circle cx="${r2(m[0])}" cy="${r2(m[1])}" r="${r}" fill="#fff" stroke="#d01f1f" stroke-width=".35"/><text class="big" x="${r2(m[0])}" y="${r2(m[1]+r*.45)}" text-anchor="middle" style="font-size:${r2(r*1.25)}px;fill:#d01f1f">${l.k}</text>`;});
+    return s;};
+  const word=st=>{const l=lineOf.get(st.id),V=l.kind==='V';return [`${l.kind}${l.ang} — ${V?'на себя':'от себя'} (глядя на гравировку)`,`гравировка ${st.engrUp?'сверху':'снизу'} · свисающее гнём ${st.up?'вверх':'вниз'}`,`на столе № ${st.clamp.map(nm).sort((a,b)=>a-b).join(', ')} · свисает № ${st.move.map(nm).sort((a,b)=>a-b).join(', ')}`];};
+  const bad=S.steps.filter(s=>s.hit>0).map(s=>s.k),out=[],IH=44,asp=91.5/IH,shot=st=>typeof bendTableShot==='function'?bendTableShot(B,st.k,asp):null;
+  const cell=(st,cx,cy)=>{const o=shot(st),l=lineOf.get(st.id),[a,b,d]=word(st);let s=o?`<image class="tsh" data-b="${x.bi}" data-k="${st.k}" href="${o.url}" x="${r2(cx)}" y="${r2(cy)}" width="91.5" height="${IH}" preserveAspectRatio="none"/>`
+      +o.labs.map(q=>`<text class="no" x="${r2(cx+q.x*91.5)}" y="${r2(cy+q.y*IH+1)}" text-anchor="middle" style="font-size:3px;paint-order:stroke;stroke:#fff;stroke-width:.6">${q.t}</text>`).join(''):flat(cx+2,cy+2,87.5,IH-4,st);
+    s+=`<rect class="t" style="stroke-width:.12" x="${r2(cx)}" y="${r2(cy)}" width="91.5" height="${IH}"/><text class="td" x="${r2(cx+1)}" y="${r2(cy+IH+3.6)}" style="font-size:3.2px;font-style:normal;font-weight:bold">Шаг ${st.k}: гнём линию №${l.k}<tspan style="font-weight:normal;font-size:2.7px"> · ${shEsc(a)}</tspan></text>`
+      +`<text class="sm" x="${r2(cx+1)}" y="${r2(cy+IH+6.6)}">${shEsc(b)}</text><text class="sm" x="${r2(cx+1)}" y="${r2(cy+IH+9.3)}"${st.hit?' style="fill:#c00"':''}>${shEsc(st.hit?'ЗАДЕВАЕТ стол или дощечку — '+d:d)}</text>`;return s;};
+  const hd=`<text class="h2" x="23" y="22.5">Гибка на столе — край стола, дощечка, две струбцины</text>`,CH=IH+11;
+  for(let p0=0,pg=0;p0<S.steps.length;pg++){const first=!pg,n=first?6:8,y0=first?89:27;let s=hd;
+    if(first){const tx=wrapTxt('Ровную (ещё не гнутую) часть кладём на стол, линию сгиба — точно по краю стола, сверху по линии — дощечка, две струбцины. Свисающую часть (оранжевая) гнём руками. Тиски не нужны.'+(y?` ${y.name} — так же, зеркально.`:''),120);
+      s+=tx.map((q,i)=>`<text class="sm" x="23" y="${r2(26.3+i*2.8)}">${shEsc(q)}</text>`).join('');
+      if(bad.length)s+=`<text class="sm" x="23" y="${r2(26.6+tx.length*2.8)}" style="fill:#c00;font-weight:bold">${shEsc(`Порядка без помех нет — взят лучший: на ${plural(bad.length,'шаге','шагах','шагах')} ${bad.join(', ')} согнутое задевает стол или дощечку; гнуть с подкладкой у края или эту линию варить вместо сгиба`)}</text>`;
+      const ty=34.5;s+=`<text class="td" x="21" y="${ty}">1. Как вышла из лазера</text><text class="td" x="113.5" y="${ty}">2. Линии сгиба: номер — шаг гибки</text>`
+        +`<rect class="t" style="stroke-width:.12" x="20.5" y="${ty+1.5}" width="91.5" height="48"/><rect class="t" style="stroke-width:.12" x="113" y="${ty+1.5}" width="91.5" height="48"/>`+flat(23,ty+3.5,86.5,44,'laser')+flat(115.5,ty+3.5,86.5,44,'lines');}
+    const ls=S.steps.slice(p0,p0+n);ls.forEach((st,i)=>{s+=cell(st,20.5+(i%2)*92.5,y0+Math.floor(i/2)*CH);});
+    out.push({head:'Гибка на столе '+x.name+(y?` и ${y.name}`:''),title:'Гибка на столе',scale:'—',mass:c.mass,body:s,rows:0,
+      alt:`гибка на столе ${x.name}${y?` и ${y.name}`:''}: ${first?'как вышла из лазера, линии сгиба с номерами шагов, ':''}шаги ${ls[0].k}–${ls[ls.length-1].k} из ${S.steps.length}${bad.length?`, порядка без помех нет (задевает на шагах ${bad.join(', ')})`:', порядок без помех'}`});p0+=n;}
+  return out;}
+/* #235 лист «Гибка по шагам» — после «Гибки на столе»: как меняется форма заготовки. Старт (плоский лист) и по картинке после каждого сгиба, ракурс и масштаб одни (bendShapeFrames).
+   Оранжевое — то, что повернули на этом шаге; сплошная красная — только что согнутая линия, пунктирная — следующая. Рисунок — SVG, без WebGL. Картинки «из лазера» и «линии сгиба» — на «Гибке на столе» */
+function cardShape(x,y,c){const B=x.bi>=0&&CUR.BL?CUR.BL[x.bi]:null;if(!B||!B.seq||!B.lines.length||typeof bendShapeFrames!=='function')return [];const R=CUR.R,nm=pi=>R.parts[pi].no,t=bendAlign(B.pts,true),avg=Q=>Q.reduce((a,q)=>[a[0]+q[0]/Q.length,a[1]+q[1]/Q.length],[0,0]);
+  const G=bendShapeFrames(B,R,CUR.M3.V,CUR.BP.J,{flat:new Map(B.regions.map(z=>[z.pi,avg(z.pts.map(q=>trPt(t,q)))]))});if(!G)return [];
+  const CW=91.5,IH=51,CH=60.5,bw=G.box[2]-G.box[0]||1,bh=G.box[3]-G.box[1]||1,k=Math.min((CW-5)/bw,(IH-5)/bh),lineOf=new Map(B.lines.map(l=>[l.id,l]));
+  const say=f=>{if(!f.k)return 'Старт: плоский лист';const l=lineOf.get(f.id),no=f.moved.map(nm).sort((a,b)=>a-b);return `Сгиб ${f.k}: загибаем ${no.length>1?'детали':'деталь'} ${no.join(', ')}, на ${180-l.ang}°, ${l.kind==='V'?'на себя':'от себя'}`;};
+  const cell=(f,cx,cy)=>{const T=q=>[cx+(CW-bw*k)/2+(q[0]-G.box[0])*k,cy+(IH-bh*k)/2+(G.box[3]-q[1])*k],z=P=>P.reduce((a,q)=>a+q[2]/P.length,0),labs=[];let s=`<g class="shf" data-k="${f.k}"><rect class="t" style="stroke-width:.12" x="${r2(cx)}" y="${r2(cy)}" width="${CW}" height="${IH}"/>`;
+    // дальние грани — раньше; тон — по наклону грани, чтобы объём читался
+    f.parts.slice().sort((a,b)=>z(a.P)-z(b.P)).forEach(p=>{const Q=p.P.map(T);let n=[0,0,0];p.P.forEach((a,i)=>n=V3.add(n,V3.cross(a,p.P[(i+1)%p.P.length])));const sh=.78+.22*Math.abs(V3.norm(n)[2]),rgb=(p.move?[250,163,76]:[196,209,224]).map(v=>Math.round(v*sh)).join(',');
+      s+=`<polygon${p.move?' class="mv"':''} style="fill:rgb(${rgb});stroke:#222;stroke-width:.22;stroke-linejoin:round" points="${Q.map(q=>r2(q[0])+','+r2(q[1])).join(' ')}"/>`;labs.push({t:String(nm(p.pi)),m:avg(Q)});});
+    const marks=[];f.lines.forEach(l=>{const A=T(l.A),C=T(l.B),now=l.id===f.id,next=l.id===f.next,done=l.k<=f.k;
+      s+=`<line${now?' class="now"':next?' class="next"':''} x1="${r2(A[0])}" y1="${r2(A[1])}" x2="${r2(C[0])}" y2="${r2(C[1])}" style="stroke:${now||next?'#d01f1f':'#555'};stroke-width:${now||next?.9:.22}${done?'':';stroke-dasharray:'+(next?'2 1.2':'1.2 .8')}"/>`;
+      if(!now&&!next)return;
+      // номер в кружке — там на линии, где дальше всего от номеров деталей и другого кружка
+      const taken=labs.map(q=>q.m).concat(marks.map(q=>q.m));let best=null;[.5,.35,.65,.22,.78].forEach(u=>{const m=[A[0]+(C[0]-A[0])*u,A[1]+(C[1]-A[1])*u],d=Math.min(5,...taken.map(q=>Math.hypot(q[0]-m[0],q[1]-m[1])));if(!best||d>best.d+.01)best={m,d};});marks.push({m:best.m,k:l.k});});
+    s+=labs.map(q=>`<text class="no" x="${r2(q.m[0])}" y="${r2(q.m[1]+1.1)}" text-anchor="middle" style="font-size:3px;paint-order:stroke;stroke:#fff;stroke-width:.7">${q.t}</text>`).join('');
+    s+=marks.map(q=>`<circle cx="${r2(q.m[0])}" cy="${r2(q.m[1])}" r="2.3" fill="#fff" stroke="#d01f1f" stroke-width=".4"/><text class="no" x="${r2(q.m[0])}" y="${r2(q.m[1]+1.05)}" text-anchor="middle" style="font-size:2.9px;fill:#d01f1f">${q.k}</text>`).join('');
+    return s+`</g><text class="shc td" x="${r2(cx+1)}" y="${r2(cy+IH+3.7)}" style="font-size:3.2px;font-style:normal;font-weight:bold">${wrapTxt(say(f),58).map((q,i)=>`<tspan x="${r2(cx+1)}" dy="${i?3.6:0}">${shEsc(q)}</tspan>`).join(' ')}</text>`;};
+  const note=wrapTxt(`Оранжевое — то, что повернули на этом шаге. Сплошная красная — только что согнутая линия, пунктирная — следующая. Деталь № ${nm(G.root)} на всех картинках не двигается.${y?` ${y.name} — так же, зеркально.`:''}`,120),out=[],N=G.frames.length;
+  for(let p0=0;p0<N;p0+=8){const fs=G.frames.slice(p0,p0+8);let s=`<text class="h2" x="23" y="22.5">Гибка по шагам — как меняется форма${N>8?` · ${p0/8+1} из ${Math.ceil(N/8)}`:''}</text>`+note.map((q,i)=>`<text class="sm" x="23" y="${r2(26.3+i*2.8)}">${shEsc(q)}</text>`).join('');
+    fs.forEach((f,i)=>{s+=cell(f,20.5+(i%2)*92.5,31+Math.floor(i/2)*CH);});
+    out.push({head:'Гибка по шагам '+x.name+(y?` и ${y.name}`:''),title:'Гибка по шагам',scale:'—',mass:c.mass,body:s,rows:0,alt:`гибка по шагам ${x.name}${y?` и ${y.name}`:''}: ${fs.map(say).join('; ')}`});}
+  return out;}
+// карта куска и её листы: карта, у заготовки — «Гибка на столе» (#234), «Гибка по шагам» (#235), потом снимки «Гибка — проверка угла»
+const cardsOf=(x,y,c)=>[c,...cardTable(x,y,c),...cardShape(x,y,c),...(c.bends?cardBends(c):[])];
 function* buildCardsGen(){if(!CUR||!CUR.PC||!CUR.R.parts.length)return [];const {L}=asmUnits(),U=L.filter((x,i)=>(x.tw<0||x.tw>i)&&CUR.PC.some(c=>c.id===(x.bi>=0?'b'+x.bi:x.ps[0].id)&&c.pts.length>2)),C=[],date=shDate();
-  for(let i=0;i<U.length;i++){const x=U[i],c=cardPiece(x,x.tw>=0?L[x.tw]:null);C.push(...(c.bends?[c,...cardBends(c)]:[c]));yield {what:'готовлю детали',done:i+1,of:U.length};}
+  for(let i=0;i<U.length;i++){const x=U[i],c=cardPiece(x,x.tw>=0?L[x.tw]:null);C.push(...cardsOf(x,x.tw>=0?L[x.tw]:null,c));yield {what:'готовлю детали',done:i+1,of:U.length};}
   const out=[];for(let i=0;i<C.length;i++){const b=C[i];out.push({title:b.head,rows:b.rows,svg:wrapA4(b,{n:i+1,N:C.length,date})});yield {what:'рисую карты',done:i+1,of:C.length};}
   return out;}
 function buildCards(){const g=buildCardsGen();let v;do{v=g.next();}while(!v.done);return v.value;}
@@ -409,7 +471,7 @@ function dxfMarksOf(e,o,ox,oy){const m=itemMarks(o),pf=perfOn();if(m.eng.length)
 function dxfCut(e,o,ox,oy,holes){(holes||[]).forEach(H=>dxfPoly(e,H,'CUT',ox,oy));const c=cutOutline(o);dxfPoly(e,c.pts,'CUT',ox,oy,c.b);}
 function dxfParts(){const ps=CUR.PC.filter(o=>!o.bad),e=[];let x=0,y=0,rowH=0;
   // с гравировкой и с гибкой — зеркально, внутренней стороной вверх; заготовка — длинной стороной по X
-  const it=ps.map(o=>{const f=ST.engrave||ST.bend,t=o.B?bendAlign(o.pts,f):{f,c:1,s:0,x:0,y:0},q={id:o.id,no:o.no,pts:o.pts.map(p=>trPt(t,p))};const xs=q.pts.map(p=>p[0]),ys=q.pts.map(p=>p[1]),x0=Math.min(...xs),y0=Math.min(...ys);
+  const it=ps.map(o=>{const f=ST.engrave||CUR.BL.length>0,t=o.B?bendAlign(o.pts,f):{f,c:1,s:0,x:0,y:0},q={id:o.id,no:o.no,pts:o.pts.map(p=>trPt(t,p))};const xs=q.pts.map(p=>p[0]),ys=q.pts.map(p=>p[1]),x0=Math.min(...xs),y0=Math.min(...ys);
     q.pts=q.pts.map(p=>[p[0]-x0,p[1]-y0]);q.tr={...t,x:t.x-x0,y:t.y-y0};q.L=Math.max(...xs)-x0;q.W=Math.max(...ys)-y0;return q;}),rowW=Math.max(1500,Math.max(...it.map(o=>o.L))+50);
   it.forEach(o=>{if(x+o.L>rowW){x=0;y+=rowH+30;rowH=0;}dxfMarksOf(e,o,x,y);dxfCut(e,o,x,y,holesAt(o.id,o.tr));x+=o.L+30;rowH=Math.max(rowH,o.W);});
   // уголки-шаблоны — рядом ниже деталей

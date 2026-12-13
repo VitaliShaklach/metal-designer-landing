@@ -28,11 +28,13 @@ const shown = page => page.evaluate(() => { const m = root.children.find(o => o.
   const XO = ST.xray && ST.xshow && ST.xset.size ? ST.xset : null, want = CUR.R.edges.filter(e => !XO || e.p.some(p => XO.has(p))).length * 2;
   return {vis: [...vis].sort((a, b) => a - b), segs, want, nums: LBL.filter(l => l.element && l.element.classList.contains('pno')).length}; });
 
+// #245: умолчание — полуавтомат и зазор 1 мм; числа этих тестов — для «TIG, зазор 0,5», ставим их явно в начале
+const pinTig = page => page.evaluate(() => { $('sWeld').value = 'tig'; $('sWeld').dispatchEvent(new Event('change')); return new Promise(r => setTimeout(r, 400)); });
 async function open(page) {
   const errs = [];
   page.on('pageerror', e => errs.push(e.message));
   page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
-  await page.goto(HORSE); await horseReady(page);
+  await page.goto(HORSE); await horseReady(page); await pinTig(page);
   return errs;
 }
 
@@ -41,6 +43,7 @@ async function open(page) {
 test('конь: без галочки клик выбирает одну деталь; с галочкой клик набирает детали (обе оранжевые, фигура не прозрачная, выбрана последняя), повторный убирает, мимо фигуры — набор пуст', async ({page}) => {
   const errs = await open(page);
   const p = await plateAt(page); await page.mouse.click(p.x, p.y);
+  await expect(page.locator('[data-g="view"]')).toHaveClass(/shut/);   // клик по детали «Вид» не раскрывает
   const q = await plateAt(page, p.p); await page.mouse.click(q.x, q.y);
   let s = await xs(page);
   expect(s.set).toEqual([]); expect(s.sel).toBe(q.p); expect(isOrange(await partColor(page, p.p))).toBe(false);
@@ -169,22 +172,9 @@ test('конь: «Вид» — золото с габаритами: три по
   expect(errs).toEqual([]);
 });
 
-test('конь: «Вид» — «Править фигуру», «Начать с заготовки», строка таблицы, «Номера деталей», «Прозрачность» и «Углы» возвращают «Рабочий»', async ({page}) => {
+test('конь: «Вид» — строка таблицы, «Номера деталей», «Прозрачность» и «Углы» возвращают «Рабочий»', async ({page}) => {
   const errs = await open(page), work = {val: 'work', st: 'work', fin: false, root: true, env: false};
-  await page.click('[data-g="edit"] .gt');
-  await page.locator('#look').selectOption('mirror');
-  await page.locator('#cEdit').check();
-  expect(await look(page)).toEqual(work);
-  await page.locator('#look').selectOption('mirror');
-  await page.click('#bBlank');
-  await expect.poll(() => page.evaluate(() => ST.name)).toBe('Заготовка — куб');
-  expect(await look(page)).toEqual(work);
-  // в «Править фигуру» нажатие по холсту — сначала «Рабочий» (невидимую точку угла не утащить)
-  await page.locator('#look').selectOption('white');
-  expect((await look(page)).fin).toBe(true);
-  const cv = await page.locator('#stage canvas').first().boundingBox();
-  await page.mouse.move(cv.x + 20, cv.y + cv.height - 20); await page.mouse.down(); await page.mouse.up();
-  expect(await look(page)).toEqual(work);
+  // #246: «Править фигуру» и «Начать с заготовки» на странице коня нет; нажатие по холсту при правке (возврат «Рабочего») осталось в коде, но недостижимо
   // выбор не запоминается: открыли заново — «Рабочий»
   await page.locator('#look').selectOption('gold');
   await page.reload(); await horseReady(page);
@@ -256,5 +246,43 @@ test('конь: «Вид» со швами — все швы одним объе
   const gone = await page.evaluate(() => { let im = null; FIN.traverse(o => { if (o.isInstancedMesh) im = o; }); const res = {culled: im.frustumCulled, disposed: false}; im.addEventListener('dispose', () => { res.disposed = true; });
     const s = $('look'); s.value = 'work'; s.dispatchEvent(new Event('change')); return res; });
   expect(gone).toEqual({culled: false, disposed: true});
+  expect(errs).toEqual([]);
+});
+
+// #237: раздел «Гибка» сразу после «Металла»; «Граней» и «Пропорций как в модели» нет; в «Размере фигуры» — «Многоугольников: N»
+test('конь: раздел «Гибка» после «Металла», «Граней» и «Пропорций как в модели» нет', async ({page}) => {
+  const errs = [];
+  page.on('pageerror', e => errs.push(e.message));
+  await page.goto(HORSE); await horseReady(page); await pinTig(page);
+  const g = await page.$$eval('.grp[data-g]', a => a.map(e => e.dataset.g));
+  expect(g.indexOf('bend')).toBe(g.indexOf('metal') + 1);
+  expect(g).not.toContain('faces');
+  await expect(page.locator('#bReset,#fRng,#dRng,#minW,#cSmall')).toHaveCount(0);
+  await expect(page.locator('.grp[data-g="metal"] #bendBox')).toHaveCount(0);
+  await expect(page.locator('.grp[data-g="bend"] #bendBox')).toHaveCount(1);
+  await expect(page.locator('#cProp')).toHaveCount(1);
+  await expect(page.locator('.grp[data-g="size"] #polyN')).toHaveText(/^Многоугольников: \d+$/);
+  expect(errs).toEqual([]);
+});
+
+// #246: правка фигуры — только в мастерской; на странице коня раздел «Редактор» спрятан, разметка кода осталась (на ней держатся ui.js и owork.js)
+test('конь: раздела «Редактор» не видно, «Заготовки» нет, правка не включается ни ссылкой с edit, ни при открытии файла', async ({page}) => {
+  const errs = await open(page);
+  await expect(page.locator('[data-g="edit"]')).toBeHidden();
+  await page.setViewportSize({width: 390, height: 844});
+  await expect(page.locator('[data-g="edit"]')).toBeHidden();
+  await page.setViewportSize({width: 1440, height: 1400});
+  await expect(page.locator('#blank')).toHaveCount(0);
+  await expect(page.locator('#bBlank')).toHaveCount(0);
+  await expect(page.locator('text=Начать с заготовки')).toHaveCount(0);
+  expect(await page.evaluate(() => ST.edit)).toBe(false);
+  // ссылка с edit: фигура открывается, правка нет
+  await page.goto(HORSE + '#edit'); await page.reload(); await horseReady(page);
+  expect(await page.evaluate(() => ({edit: ST.edit, box: $('edBox').hidden, ed: document.querySelector('#stage').classList.contains('editing')}))).toEqual({edit: false, box: true, ed: false});
+  // открытие файла с просьбой включить правку (finishOpen, как «Открыть модель» у мастерской) её не включает
+  expect(await page.evaluate(() => { const b = blankBox(300, 400, 260); finishOpen(polyBase(b.V, b.P), {name: 'куб'}, null, true); return [ST.edit, $('edBox').hidden]; })).toEqual([false, true]);
+  // «Открыть модель» и «Сохранить» на месте
+  await expect(page.locator('#bOpen')).toBeVisible();
+  await expect(page.locator('#bSave')).toBeVisible();
   expect(errs).toEqual([]);
 });

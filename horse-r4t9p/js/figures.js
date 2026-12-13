@@ -29,7 +29,7 @@ function lazyReady(n,cb,fail){const L=LAZY[n];if(!L||L.ok())return true;
     s.src='js/'+n+'.js'+LAZY_V;s.onload=end;s.onerror=()=>{s.remove();end();};document.head.appendChild(s);}
   L.wait.push([cb,fail]);return false;}
 
-/* ---------- Страница коня (#226): одна фигура — «Конь» из плит 34 мастерской (workshop-m3k8w/js/plates-horsep37.js, Blender-правки #206), копия в js/plates-horse.js.
+/* ---------- Страница коня (#226): одна фигура — «Конь» из плит 38 мастерской (workshop-m3k8w/js/plates-horsep38.js), копия в js/plates-horse.js.
    Движок — копия мастерской; её фигуры, кальки и разметки здесь не подключены. S7P, HP, figModel оставлены пустыми/как есть: на них ссылаются ui.js и markup-store.js */
 const S7P=[],HP=[];
 FIGURES.horse={name:'Конь',model:'horse',H:1000,poly:true,plaster:true,need:'plates-horse',build:()=>modelPoly('horse')};

@@ -50,5 +50,5 @@ function finishShow(id){if(typeof ok==='undefined'||!ok||!scene)return;finishCle
   root.visible=false;scene.environment=finishEnv();stage.classList.add('fin');req3D();}
 if(typeof document!=='undefined'){const s=document.getElementById('look');if(s){s.innerHTML=FINISHES.map(f=>`<option value="${f.id}">${f.name}</option>`).join('');s.value='work';
   /* обводка модели и оригинал (OW, ST.orig) — свои сцены без CUR.M3: там список не действует. «Углы» рисуют градусы поверх фигуры (CSS2D в root прячется только сам) — выбор отделки их выключает.
-     «Править фигуру» остаётся (из отделки доступна «Начать с заготовки»); нажатие по холсту в нём возвращает «Рабочий» (ui.js, pointerdown) */
+     на этой странице правка выключена (#246); в мастерской нажатие по холсту при «Править фигуру» возвращает «Рабочий» (ui.js, pointerdown) */
   s.addEventListener('change',()=>{if(typeof OW!=='undefined'&&OW.on||ST.orig){s.value='work';return;}if(s.value!=='work'&&typeof ANG!=='undefined'&&ANG.on)angSet(false);ST.look=s.value;finishShow(ST.look);});}}
