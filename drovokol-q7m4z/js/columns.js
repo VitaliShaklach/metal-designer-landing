@@ -11,7 +11,7 @@ const gapFree=(P,gap,near)=>{const b=bbOf(P);return near.every(it=>it.bb[0]>=b[2
 const shiftPts=(Q,x,y)=>Q.map(q=>[q[0]+x,q[1]+y]);
 const COL_STEP=4;   // шаг сдвига влево, мм (тоньше самой узкой детали в столбцах — хвостовик 22); касание уточняется делением пополам до 0,05 мм
 // самый левый x ≥ xMin, куда контур Q (габарит от 0, 0) встаёт на высоте y: движение влево от x0 (там заведомо свободно) до первого касания
-function slideLeft(Q,y,x0,xMin,gap,near){const ok=x=>gapFree(shiftPts(Q,x,y),gap,near);let lo=x0;
+function slideLeft(Q,y,x0,xMin,gap,near){const [,,w,h]=bbOf(Q),ok=x=>near.every(it=>!tooClose(Q,w,h,x,y,it,gap));let lo=x0;
   for(let x=x0-COL_STEP;lo>xMin;x-=COL_STEP){x=Math.max(x,xMin);if(!ok(x)){let a=x,b=lo;while(b-a>.05){const m=(a+b)/2;if(ok(m))b=m;else a=m;}return b;}lo=x;}
   return lo;}
 // металл пластины по её контуру: шип длиной t − 1 выступает за ширину 100
@@ -30,6 +30,11 @@ function* platePairGen(gap,t=5){const k=gap+'|'+t;if(PAIRS.has(k))return PAIRS.g
     if(better(loc,best))best={...loc,fa,ca,fb,cb};}
   const y0=-Math.min(0,best.dy),A=orientAt(P,best.fa,best.ca,0,0,y0),B=orientAt(P,best.fb,best.cb,0,best.x,y0+best.dy);
   const r={w:best.w,h:best.h,tr:[A.tr,B.tr],at:[[0,y0],[best.x,y0+best.dy]],o:[[best.fa,best.ca],[best.fb,best.cb]]};PAIRS.set(k,r);return r;}
+// порядок укладки, общий для столбцов и полосы (strip.js): ручки — длинные первыми; пластины — левая, правая, левая… — соседние складываются в пару
+const handleQueue=items=>items.filter(i=>i.kind==='handle').sort((a,b)=>b.part.len-a.part.len||(a.no<b.no?-1:a.no>b.no?1:0));
+function plateQueue(items){const P=items.filter(i=>i.kind==='plate'),L=P.filter(p=>p.side==='L'),R=P.filter(p=>p.side!=='L'),Q=[];while(L.length||R.length){if(L.length)Q.push(L.shift());if(R.length)Q.push(R.shift());}return Q;}
+// [f, c] пластины o на месте i пары: у левой зеркало противоположно правой — контур тот же
+const pairSide=(pair,o,i)=>[o.side==='L'?!pair.o[i][0]:pair.o[i][0],pair.o[i][1]];
 // items: [{id, no, pts, flip, kind, side, part}] (от orderItems); yield {done, of}
 function* columnsGen(items,W,H,gap,margin){const N=items.length,sheets=[],rest=[];let S=null,cy=margin,done=0;
   const lay=(o,f,c,s,x,y)=>{const q=orientAt(o.pts,f,c,s,x,y);return {id:o.id,no:o.no,flip:f,tr:q.tr,area:Math.abs(areaS(o.pts)),pts:q.pts,bb:q.bb};};
@@ -42,12 +47,9 @@ function* columnsGen(items,W,H,gap,margin){const N=items.length,sheets=[],rest=[
   const here=vs=>fit(vs,cy);
   const later=vs=>{if(fit(vs,margin))return true;const keep=S;S={items:[]};sheets.push(S);if(fit(vs,margin))return true;sheets.pop();S=keep;return false;};
   const one=(o,f,c,s)=>{const q=orientAt(o.pts,f,c,s);return {G:[{Q:q.pts,dx:0,dy:0}],w:q.bb[2],h:q.bb[3],place:(x,y)=>S.items.push(lay(o,f,c,s,x,y))};};
-  const handles=items.filter(i=>i.kind==='handle').sort((a,b)=>b.part.len-a.part.len||(a.no<b.no?-1:a.no>b.no?1:0)),plates=items.filter(i=>i.kind==='plate');
+  const handles=handleQueue(items),Q=plateQueue(items);
   for(const o of handles){yield {done,of:N};const vs=[one(o,false,0,1),one(o,false,0,-1)];if(here(vs)||later(vs))done++;else rest.push(o);}
-  if(plates.length){const pg=platePairGen(gap,plateT(plates[0].pts));let pv;while(!(pv=pg.next()).done)yield {done,of:N};const pair=pv.value,L=plates.filter(p=>p.side==='L'),R=plates.filter(p=>p.side!=='L'),Q=[];
-    while(L.length||R.length){if(L.length)Q.push(L.shift());if(R.length)Q.push(R.shift());}
-    // место i пары для пластины o: у левой зеркало противоположно правой — контур тот же
-    const fo=(o,i)=>[o.side==='L'?!pair.o[i][0]:pair.o[i][0],pair.o[i][1]];
+  if(Q.length){const pg=platePairGen(gap,plateT(Q[0].pts));let pv;while(!(pv=pg.next()).done)yield {done,of:N};const pair=pv.value,fo=(o,i)=>pairSide(pair,o,i);
     const two=(a,b)=>{const [fa,ca]=fo(a,0),[fb,cb]=fo(b,1);return {G:[[a,fa,ca],[b,fb,cb]].map(([o,f,c],i)=>({Q:orientAt(o.pts,f,c,0).pts,dx:pair.at[i][0],dy:pair.at[i][1]})),w:pair.w,h:pair.h,
       place:(x,y)=>S.items.push(lay(a,fa,ca,0,x+pair.at[0][0],y+pair.at[0][1]),lay(b,fb,cb,0,x+pair.at[1][0],y+pair.at[1][1]))};};
     for(let i=0;i<Q.length;){yield {done,of:N};const a=Q[i],b=Q[i+1],P2=b&&[two(a,b)],P1=[one(a,...fo(a,0),0)];

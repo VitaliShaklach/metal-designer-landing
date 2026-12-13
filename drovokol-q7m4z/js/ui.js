@@ -13,12 +13,12 @@ TABS.forEach((b,i)=>{b.addEventListener('click',()=>showTab(b.dataset.tab));
 
 /* ---------- панель заказа ---------- */
 const val=id=>$(id)?$(id).value:undefined;
-function readOrder(){return normOrder({t:val('oT'),sheet:val('oSheet'),sw:val('oSW'),sl:val('oSL'),gap:val('oGap'),margin:val('oMargin'),
+function readOrder(){return normOrder({t:val('oT'),sheet:val('oSheet'),sw:val('oSW'),sl:val('oSL'),gap:val('oGap'),margin:val('oMargin'),place:val('oPlace'),
   platesL:val('oPlatesL'),platesR:val('oPlatesR'),play:val('oPlay'),logo:val('oLogo'),side:val('oSide'),
   ears:val('oEars'),struts:val('oStruts'),handles:readHandles()},ORDER);}
 // поля — по заказу: пустое и отрицательное после ввода показывается тем, чем считается (0 или прошлое значение)
 function writeOrder(){const o=ORDER,set=(id,v)=>{const e=$(id);if(e&&e.value!==String(v))e.value=v;};
-  set('oT',o.t);set('oSheet',o.sheet);set('oSW',o.sw);set('oSL',o.sl);set('oGap',o.gap);set('oMargin',o.margin);set('oPlatesL',o.platesL);set('oPlatesR',o.platesR);
+  set('oT',o.t);set('oSheet',o.sheet);set('oSW',o.sw);set('oSL',o.sl);set('oGap',o.gap);set('oMargin',o.margin);set('oPlace',o.place);set('oPlatesL',o.platesL);set('oPlatesR',o.platesR);
   set('oLogo',o.logo);set('oSide',o.side);set('oEars',o.ears);set('oStruts',o.struts);set('oPlay',o.play);}
 // любое изменение заказа: результат «Рассчитать» сверяется с новым ключом (устарел — убирается), картинки и «Что купить» — сразу
 function onOrderChange(){ORDER=readOrder();CALC.check();orderViews();if(!$('tab-draw').hidden)drawViews();}
@@ -29,6 +29,7 @@ function orderViews(){const o=ORDER,L=buyList(o);
   showAsm('A',SEL.A);showAsm('B',SEL.B);earPaint($('earSvg'),o,tipHL());tipsRefresh();
   $('buyBox').innerHTML=L.length?`<table class="buy"><thead><tr><th>Что</th><th>Размер</th><th>Штук</th></tr></thead><tbody>${L.map(r=>`<tr><td>${escH(r.name)}</td><td>${escH(r.size)}</td><td>${r.n}</td></tr>`).join('')}</tbody></table>`:'<p class="empty">Покупать нечего: в заказе нет деталей</p>';}
 $('panel').addEventListener('input',onOrderChange);
+$('oPlace').addEventListener('change',onOrderChange);   // «Размещение» — не в панели, а рядом с «Рассчитать»
 $('panel').addEventListener('change',()=>{onOrderChange();writeOrder();});
 
 /* ---------- ручки: картинки сборки, миниатюры A1–B5, строки заказа ---------- */
@@ -59,10 +60,10 @@ $('hAdd').addEventListener('click',()=>{$('hrows').insertAdjacentHTML('beforeend
 let RESULT=null;   // {res, o} — показанный результат
 const groupNames=L=>{const m=new Map();L.forEach(n=>m.set(n,(m.get(n)||0)+1));return [...m].map(([n,k])=>`${n} × ${k}`).join(', ');};
 function resultHtml(res,o){if(res.empty)return '<p class="empty">Нечего резать: во вкладке «Заказ» все количества — 0</p>';
-  const s=res.stats,too=res.too.length?`<p class="too">Не помещается на лист ${res.H} × ${res.W}: ${escH(groupNames(res.too))}</p>`:'';
+  const s=res.stats,size=`${Math.min(res.W,res.H)} × ${Math.max(res.W,res.H)}`,too=res.too.length?`<p class="too">Не помещается на лист ${size}: ${escH(groupNames(res.too))}</p>`:'';
   if(!res.sheets.length)return too+'<p class="empty">Нечего резать: ни одна деталь не помещается на лист</p>';
   const kinds=Object.entries(s.byKind).map(([n,k])=>`${escH(n)} × ${k}`).join(', ');
-  const rows=[['Листов',`${s.sheets} · ${res.H} × ${res.W} мм`],['Заполнение листа (среднее)',fmt(s.fill*100)+' %'],['Деталей',kinds],
+  const rows=[['Листов',`${s.sheets} · ${size} мм`],[`Занято${s.sheets>1?' на последнем листе':''} (с отступом от края)`,`${s.box[0]} × ${s.box[1]} мм`],['Заполнение листа (среднее)',fmt(s.fill*100)+' %'],['Деталей',kinds],
     ['Длина реза',fmt(s.cutLen/1000,2)+' м'],['Врезок (контур и каждое отверстие)',fmt(s.pierces)],['Масса металла (сталь, '+o.t+' мм)',fmt(s.mass,1)+' кг']];
   return too+`<table class="stats">${rows.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('')}</table>`
     +res.sheets.map((sh,i)=>`<figure class="sheet"><figcaption>Лист ${i+1} из ${res.sheets.length} · деталей ${sh.items.length} · заполнение ${fmt(sh.used*100)} %</figcaption>${sheetSVG(sh,res.W,res.H)}</figure>`).join('');}

@@ -15,7 +15,7 @@ function partSVG(p,o={}){const xs=p.pts.map(q=>q[0]),ys=p.pts.map(q=>q[1]),x0=Ma
     +`</svg>`;}
 // лист раскладки: контур листа, детали с отверстиями и гравировкой, подписи деталей (только на странице, в DXF их нет)
 function sheetSVG(s,W,H){const X=x=>x,Y=y=>H-y,fs=Math.max(18,Math.min(40,H/40));
-  return `<svg class="nestsvg" xmlns="http://www.w3.org/2000/svg" viewBox="-10 -10 ${W+20} ${H+20}" role="img" aria-label="Лист ${W} × ${H}">`
+  return `<svg class="nestsvg${W<H?` tall" width="${2*(W+20)}" height="${2*(H+20)}`:''}" xmlns="http://www.w3.org/2000/svg" viewBox="-10 -10 ${W+20} ${H+20}" role="img" aria-label="Лист ${W} × ${H}">`
     +`<rect x="0" y="0" width="${W}" height="${H}" class="sheetbox"/>`
     +s.items.map(it=>`<polygon points="${svgPts(it.pts,X,Y)}" class="metal"/>`
       +it.holes.map(q=>`<circle cx="${f1(q[0])}" cy="${f1(Y(q[1]))}" r="${f1(q[2]/2)}" class="hole"/>`).join('')+cutsSVG(it.cuts,X,Y)

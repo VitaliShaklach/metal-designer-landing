@@ -246,7 +246,8 @@ test('drovokol: любая смена настройки убирает преж
   const changes = [
     ['лого', () => page.selectOption('#oLogo', 'text')], ['где', () => page.selectOption('#oSide', 'R')],
     ['ход ножа', () => page.fill('#oPlay', '2')], ['правые', () => page.fill('#oPlatesR', '2')],
-    ['уши', () => page.fill('#oEars', '4')], ['распорки', () => page.fill('#oStruts', '3')], ['металл', () => page.selectOption('#oT', '4')]];
+    ['уши', () => page.fill('#oEars', '4')], ['распорки', () => page.fill('#oStruts', '3')], ['металл', () => page.selectOption('#oT', '4')],
+    ['размещение', async () => { await page.click('#t-nest'); await page.selectOption('#oPlace', 'right'); }]];
   for (const [name, change] of changes) {
     await calc(page);
     await page.click('#t-order');
@@ -498,7 +499,9 @@ test('drovokol: «Варианты сборки» без three.js — сообщ
 });
 
 // ---------- подсказки «?» (#258) ----------
-const TIP_KEYS = ['metal', 'sheet', 'own', 'gap', 'margin', 'platesL', 'platesR', 'logo', 'side', 'ears', 'struts', 'play', 'handles'];
+const TIP_KEYS = ['metal', 'sheet', 'own', 'gap', 'margin', 'platesL', 'platesR', 'logo', 'side', 'ears', 'struts', 'play', 'handles', 'placement'];
+// «Размещение» стоит рядом с «Рассчитать», остальные поля — в панели заказа
+const tipTab = (page, k) => page.click(k === 'placement' ? '#t-nest' : '#t-order');
 // расстояние между серединами пазов на экране и в данных рисунка
 const slotGap = async loc => (await loc.locator('polygon.slot').evaluateAll(L => L.map(e => { const b = e.getBoundingClientRect(); return b.left + b.width / 2; }))).reduce((a, b) => b - a);
 
@@ -506,6 +509,7 @@ test('drovokol: «?» у каждого поля и у ручек — в каж�
   const r = await openEditor(page, URL);
   await page.selectOption('#oSheet', 'own');
   for (const k of TIP_KEYS) {
+    await tipTab(page, k);
     const b = page.locator(`.qm[data-tip="${k}"]`).first();
     await expect(b).toBeVisible();
     await b.focus();
@@ -517,6 +521,7 @@ test('drovokol: «?» у каждого поля и у ручек — в каж�
   }
   await expect(page.locator('.qm[data-tip="handles"]')).toHaveCount(1);
   await expect(page.locator('#panel .qm')).toHaveCount(14);
+  await expect(page.locator('.qm')).toHaveCount(15);   // в панели и у «Размещения» (#259)
   expect(r.errors).toEqual([]);
 });
 
@@ -596,6 +601,7 @@ test('drovokol: на 390 px подсказка целиком на экране,
   await page.setViewportSize({width: 390, height: 844});
   const r = await openEditor(page, URL);
   for (const k of TIP_KEYS) {
+    await tipTab(page, k);
     const b = page.locator(`.qm[data-tip="${k}"]`).first();
     if (k === 'own') await page.selectOption('#oSheet', 'own');
     await b.scrollIntoViewIfNeeded();
@@ -617,4 +623,65 @@ test('drovokol: подпись поля с «?» привязана к полю:
   await page.locator('label[for="oGap"] .lt').click({position: {x: 5, y: 5}});
   await expect(page.locator('#oGap')).toBeFocused();
   await expect(page.locator('#tip')).toBeHidden();
+});
+
+/* ---------- два размещения и «Занято» (#259) ---------- */
+// «Занято» из таблицы: [ширина, высота], мм
+const usedBox = async page => (await page.locator('#nestBox .stats tr', {hasText: 'Занято'}).locator('td').last().innerText()).match(/\d+/g).map(Number);
+// габарит деталей и листа в DXF: [ширина, высота]
+const dxfSize = (txt, lay) => {
+  const P = [...txt.matchAll(new RegExp(`VERTEX\\r\\n8\\r\\n${lay}\\r\\n10\\r\\n(\\S+)\\r\\n20\\r\\n(\\S+)`, 'g'))].map(m => [+m[1], +m[2]]);
+  return [0, 1].map(a => Math.max(...P.map(p => p[a])) - (lay === 'SHEET' ? Math.min(...P.map(p => p[a])) : 0));
+};
+
+test('drovokol: размещение — вверх узко, вдоль низа низко; смена убирает расчёт (#259)', async ({page}) => {
+  test.slow();
+  const r = await openEditor(page, URL);
+  await page.click('#t-nest');
+  await expect(page.locator('#oPlace')).toHaveValue('up');
+  await expect(page.locator('#oPlace option')).toHaveText(['Вверх по левому краю', 'Вдоль нижнего края']);
+  await calc(page);
+  const up = await usedBox(page), cutUp = dxfSize(await dxf(page), 'CUT');
+  expect(up[0]).toBeLessThan(200);
+  await page.selectOption('#oPlace', 'right');
+  await expect(page.locator('#nestBox')).toBeEmpty();
+  await expect(page.locator('#bDxf')).toBeDisabled();
+  await calc(page);
+  const right = await usedBox(page), cutRight = dxfSize(await dxf(page), 'CUT');
+  expect(right[1]).toBeLessThan(700);
+  expect(right[0]).toBeGreaterThan(up[0]);
+  // «Занято» = край деталей в DXF + отступ 10, вверх до целого
+  for (const [box, cut] of [[up, cutUp], [right, cutRight]]) for (const a of [0, 1]) expect(Math.abs(box[a] - cut[a] - 10 - 0.5)).toBeLessThanOrEqual(0.52);
+  expect(r.errors).toEqual([]);
+});
+
+test('drovokol: обрезок размером с «Занято» принимает заказ; узкий лист — стоймя на картинке и в DXF (#259)', async ({page}) => {
+  test.slow();
+  const r = await openEditor(page, URL);
+  await calc(page);
+  const box = await usedBox(page);
+  await page.click('#t-order');
+  await page.selectOption('#oSheet', 'own');
+  await page.fill('#oSW', String(box[0]));
+  await page.fill('#oSL', String(box[1]));
+  await calc(page);
+  await expect(page.locator('#nestBox figure.sheet')).toHaveCount(1);
+  await expect(page.locator('#nestBox .too')).toHaveCount(0);
+  for (const part of ['Пл × 1', 'Пп × 1', 'A1-60п × 1', 'У × 3']) await expect(page.locator('#nestBox .stats')).toContainText(part);
+  await expect(page.locator('#nestBox .stats')).toContainText(`1 · ${box[0]} × ${box[1]} мм`);
+  expect(dxfSize(await dxf(page), 'SHEET')).toEqual(box);
+  const pic = await page.locator('#nestBox figure.sheet svg').boundingBox();
+  expect(pic.height).toBeGreaterThan(pic.width);
+  expect(pic.height).toBeLessThanOrEqual(page.viewportSize().height);   // узкий лист виден целиком, а не во всю ширину страницы
+  expect(r.errors).toEqual([]);
+});
+
+test('drovokol: несколько листов — «Занято на последнем листе» (#259)', async ({page}) => {
+  test.slow();
+  await openEditor(page, URL);
+  await page.selectOption('#oSheet', '1000x2000');
+  for (const id of ['#oPlatesL', '#oPlatesR']) await page.fill(id, '40');
+  await calc(page);
+  expect(await page.locator('#nestBox figure.sheet').count()).toBeGreaterThan(1);
+  await expect(page.locator('#nestBox .stats')).toContainText('Занято на последнем листе');
 });

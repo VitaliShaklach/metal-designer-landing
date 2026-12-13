@@ -6,8 +6,8 @@
 <meta name="robots" content="noindex,nofollow">
 <title>Дровокол настенный · раскладка под лазер</title>
 <link rel="icon" href="../editor/mangal/img/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../fonts/fonts.css?v=2026-12-14b">
-<link rel="stylesheet" href="css/style.css?v=2026-12-14b">
+<link rel="stylesheet" href="../fonts/fonts.css?v=2026-12-14c">
+<link rel="stylesheet" href="css/style.css?v=2026-12-14c">
 </head>
 <body>
 <div class="wrap">
@@ -81,7 +81,7 @@
 
     <div class="tabpane" id="tab-nest" role="tabpanel" aria-labelledby="t-nest" hidden>
       <p class="tabnote">Детали заказа разложены по листам с зазором между деталями и отступом от края (поля во вкладке «Заказ»). В DXF: SHEET — контур листа, CUT — контуры, отверстия и прорези, ENGRAVE — «ЛЕЗВИЕ» и стрелка на ручках. Подписи деталей — только на картинках листов.</p>
-      <div class="dimbar"><button id="nestRun" class="calcbtn" type="button">Рассчитать</button><button id="bDxf" type="button" disabled>Скачать DXF</button></div>
+      <div class="dimbar"><label class="place" for="oPlace"><span class="lt">Размещение <button type="button" class="qm" data-tip="placement" aria-label="Подсказка: размещение" aria-expanded="false" aria-controls="tip">?</button></span><select id="oPlace"><option value="up" selected>Вверх по левому краю</option><option value="right">Вдоль нижнего края</option></select></label><button id="nestRun" class="calcbtn" type="button">Рассчитать</button><button id="bDxf" type="button" disabled>Скачать DXF</button></div>
       <div class="nestwait" id="nestWait" hidden><span class="nestStar" aria-hidden="true"><b><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></b></span><span>Раскладываю детали</span><span class="nestCnt" id="nestCnt"></span></div>
       <div id="nestBox"></div>
     </div>
@@ -132,19 +132,20 @@
     </div>
   </section>
 </div>
-<script src="../editor/common/calc.js?v=2026-12-14b"></script>
-<script src="js/geom.js?v=2026-12-14b"></script>
-<script src="js/logo.js?v=2026-12-14b"></script>
-<script src="js/engrave.js?v=2026-12-14b"></script>
-<script src="js/nest.js?v=2026-12-14b"></script>
-<script src="js/columns.js?v=2026-12-14b"></script>
-<script src="js/dxf.js?v=2026-12-14b"></script>
-<script src="js/order.js?v=2026-12-14b"></script>
-<script src="js/calc-run.js?v=2026-12-14b"></script>
-<script src="js/view.js?v=2026-12-14b"></script>
-<script src="js/drawing.js?v=2026-12-14b"></script>
-<script src="js/joint.js?v=2026-12-14b"></script>
-<script src="js/tips.js?v=2026-12-14b"></script>
-<script src="js/ui.js?v=2026-12-14b"></script>
+<script src="../editor/common/calc.js?v=2026-12-14c"></script>
+<script src="js/geom.js?v=2026-12-14c"></script>
+<script src="js/logo.js?v=2026-12-14c"></script>
+<script src="js/engrave.js?v=2026-12-14c"></script>
+<script src="js/nest.js?v=2026-12-14c"></script>
+<script src="js/columns.js?v=2026-12-14c"></script>
+<script src="js/strip.js?v=2026-12-14c"></script>
+<script src="js/dxf.js?v=2026-12-14c"></script>
+<script src="js/order.js?v=2026-12-14c"></script>
+<script src="js/calc-run.js?v=2026-12-14c"></script>
+<script src="js/view.js?v=2026-12-14c"></script>
+<script src="js/drawing.js?v=2026-12-14c"></script>
+<script src="js/joint.js?v=2026-12-14c"></script>
+<script src="js/tips.js?v=2026-12-14c"></script>
+<script src="js/ui.js?v=2026-12-14c"></script>
 </body>
 </html>

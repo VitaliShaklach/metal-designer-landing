@@ -3,11 +3,23 @@
    - флипы берутся из item.flip: false — деталь только поворачивается (ручка: зеркальная A стала бы B), true — ещё и зеркально (пластина, ухо);
    - положения одной формы считаются один раз (item.shape — ключ формы): в заказе сотни одинаковых пластин;
    - поиск места продолжает с того, где остановился в прошлый раз для этого положения на этом листе: лист только заполняется,
-     место, занятое раньше, свободным не станет — большой заказ (200 пластин + 100 ручек) не сканирует полные листы заново. Результат тот же, что у коня. */
+     место, занятое раньше, свободным не станет — большой заказ (200 пластин + 100 ручек) не сканирует полные листы заново. Результат тот же, что у коня;
+   - «не ближе зазора» проверяет tooClose (#259): только стороны у места встречи и без корней, ответ тот же, что у polyGap(A, B) < gap. */
 function ptSegD(p,a,b){const dx=b[0]-a[0],dy=b[1]-a[1],l=dx*dx+dy*dy||1,t=Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/l));return Math.hypot(p[0]-a[0]-t*dx,p[1]-a[1]-t*dy);}
 function inPoly(p,P){let c=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const a=P[i],b=P[j];if((a[1]>p[1])!==(b[1]>p[1])&&p[0]<(b[0]-a[0])*(p[1]-a[1])/(b[1]-a[1])+a[0])c=!c;}return c;}
 function segX(a,b,c,d){const o=(p,q,r)=>Math.sign((q[0]-p[0])*(r[1]-p[1])-(q[1]-p[1])*(r[0]-p[0]));return o(a,b,c)*o(a,b,d)<0&&o(c,d,a)*o(c,d,b)<0;}
 function polyGap(A,B){let d=Infinity;for(let i=0;i<A.length;i++){const a=A[i],a2=A[(i+1)%A.length];for(let j=0;j<B.length;j++){const b=B[j],b2=B[(j+1)%B.length];if(segX(a,a2,b,b2))return 0;d=Math.min(d,ptSegD(a,b,b2),ptSegD(b,a,a2));}}if(inPoly(A[0],B)||inPoly(B[0],A))return 0;return d;}
+// точка p ближе к отрезку ab, чем корень из g2 (ptSegD без корня: сверка контуров — самое частое действие раскладки)
+function ptNear(p,a,b,g2){const dx=b[0]-a[0],dy=b[1]-a[1],x=p[0]-a[0],y=p[1]-a[1],l=dx*dx+dy*dy||1,t=Math.max(0,Math.min(1,(x*dx+y*dy)/l)),u=x-t*dx,v=y-t*dy;return u*u+v*v<g2;}
+// контур Q (габарит от 0, 0, размер w × h), сдвинутый в (px, py), ближе gap к лежащей детали it
+function tooClose(Q,w,h,px,py,it,gap){const b=it.bb;if(b[0]>=px+w+gap||b[2]<=px-gap||b[1]>=py+h+gap||b[3]<=py-gap)return false;
+  const P=it.pts,n=P.length,E=[],g2=gap*gap;
+  for(let i=0;i<n;i++){const a=P[i],c=P[i+1<n?i+1:0];if(Math.max(a[0],c[0])>px-gap&&Math.min(a[0],c[0])<px+w+gap&&Math.max(a[1],c[1])>py-gap&&Math.min(a[1],c[1])<py+h+gap)E.push(a,c);}
+  for(let i=0;i<Q.length;i++){const q=Q[i],r=Q[i+1<Q.length?i+1:0],a=[q[0]+px,q[1]+py],c=[r[0]+px,r[1]+py],x0=Math.min(a[0],c[0])-gap,x1=Math.max(a[0],c[0])+gap,y0=Math.min(a[1],c[1])-gap,y1=Math.max(a[1],c[1])+gap;
+    if(x0>b[2]||x1<b[0]||y0>b[3]||y1<b[1])continue;
+    for(let j=0;j<E.length;j+=2){const d=E[j],e=E[j+1];if(Math.max(d[0],e[0])<x0||Math.min(d[0],e[0])>x1||Math.max(d[1],e[1])<y0||Math.min(d[1],e[1])>y1)continue;
+      if(ptNear(a,d,e,g2)||ptNear(d,a,c,g2)||segX(a,c,d,e))return true;}}
+  return inPoly([Q[0][0]+px,Q[0][1]+py],P)||inPoly([P[0][0]-px,P[0][1]-py],Q);}
 function polyDist(P){return p=>{let d=Infinity;P.forEach((a,i)=>{d=Math.min(d,ptSegD(p,a,P[(i+1)%P.length]));});return d;};}
 // направления, вдоль которых пробуем класть деталь: стороны контура, сложенные по углу (до 0,5°), — ORIENT_MAX самых длинных по сумме.
 // У коня — каждая сторона; у дровокола дуги ломаной по 5° (пластина ~60 сторон) давали сотни положений и минуты счёта, а короткие стороны дуг
@@ -42,10 +54,10 @@ function* nestGen(items,W,H,gap,margin,cell=2.5,mode=2,start=[]){const r=gap/2,G
         for(let k=0;k+1<xs.length;k+=2){const X0=Math.max(0,Math.ceil((xs[k]-r-margin)/cell-.5)),X1=Math.min(GW-1,Math.floor((xs[k+1]+r-margin)/cell-.5));for(let X=X0;X<=X1;X++){sh.occ[Y*GW+X]=1;hit=true;}}}
       if(hit){const base=Y*(GW+1);let acc=0;for(let X=0;X<GW;X++){sh.pre[base+X]=acc;acc+=sh.occ[Y*GW+X];}sh.pre[base+GW]=acc;}}};
   let k=0;for(const s of start){const sh=newSheet();for(const o of s.items){sh.items.push({...o});occupy(sh,o.pts);sh.len=Math.max(sh.len,o.bb[2]);if(++k%10===0)yield {done:0,of:items.length};}}
-  const free=(sh,R,x,y)=>{for(let ry=0;ry<R.length;ry++){const iv=R[ry];if(!iv.length)continue;const base=(y+ry)*(GW+1);for(const [a,b] of iv)if(sh.pre[base+x+b+1]-sh.pre[base+x+a])return false;}return true;};
+  const free=(sh,R,x,y)=>{const n=R.length,mid=n>>1;for(let j=0;j<n;j++){const ry=j+mid<n?j+mid:j+mid-n,iv=R[ry];if(!iv.length)continue;const base=(y+ry)*(GW+1);for(const [a,b] of iv)if(sh.pre[base+x+b+1]-sh.pre[base+x+a])return false;}return true;};
   const gapOK=(sh,o,x,y)=>{const ox=margin+(x+o.o)*cell,oy=margin+(y+o.o)*cell,P=o.Q.map(q=>[q[0]+ox,q[1]+oy]),bx=[Math.min(...P.map(p=>p[0]))-gap,Math.min(...P.map(p=>p[1]))-gap,Math.max(...P.map(p=>p[0]))+gap,Math.max(...P.map(p=>p[1]))+gap];
     if(bx[0]<margin-.01||bx[1]<margin-.01||bx[2]>W-margin+gap+.01||bx[3]>H-margin+gap+.01)return false;
-    for(const it of sh.items){const b=it.bb;if(b[0]>bx[2]||b[2]<bx[0]||b[1]>bx[3]||b[3]<bx[1])continue;if(polyGap(P,it.pts)<gap)return false;}return true;};
+    for(const it of sh.items){const b=it.bb;if(b[0]>bx[2]||b[2]<bx[0]||b[1]>bx[3]||b[3]<bx[1])continue;if(tooClose(o.Q,bx[2]-bx[0]-2*gap,bx[3]-bx[1]-2*gap,ox,oy,it,gap))return false;}return true;};
   // st — с какой клетки (x, y) продолжать поиск этого положения на этом листе: всё, что раньше по порядку обхода, уже занято
   const fit=(sh,o,limit)=>{const s=sh.st.get(o)||[0,0];let y0=s[1];
     for(let x=s[0];x+o.w<=GW;x++,y0=0){if(x+o.w>=limit){sh.st.set(o,[x,0]);return null;}for(let y=y0;y+o.h<=GH;y++)if(free(sh,o.dil,x,y)&&gapOK(sh,o,x,y)){sh.st.set(o,[x,y]);return {x,y};}}
