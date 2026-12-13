@@ -57,7 +57,7 @@ test('drovokol: «Рассчитать» по умолчанию — лист, D
   const r = await openEditor(page, URL);
   await calc(page);
   await expect(page.locator('#nestBox figure.sheet')).toHaveCount(1);
-  await expect(page.locator('#nestBox .stats')).toContainText('П × 4');
+  await expect(page.locator('#nestBox .stats')).toContainText('Пп × 4');
   await expect(page.locator('#nestBox .stats')).toContainText('A1-60 × 1');
   await expect(page.locator('#bDxf')).toBeEnabled();
   const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#bDxf')]);
@@ -109,7 +109,7 @@ test('drovokol: свой лист 500 × 500 + ручка 80 → «не поме
   await calc(page);
   await expect(page.locator('#nestBox .too')).toContainText('Не помещается');
   await expect(page.locator('#nestBox .too')).toContainText('A3-80');
-  await expect(page.locator('#nestBox .stats')).toContainText('П × 4');
+  await expect(page.locator('#nestBox .stats')).toContainText('Пп × 4');
   await expect(page.locator('#bDxf')).toBeEnabled();
 });
 

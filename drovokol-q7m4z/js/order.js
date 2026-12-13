@@ -21,9 +21,9 @@ function sheetWH(o){const s=o.sheet==='own'?[o.sw,o.sl]:SHEETS[o.sheet]||SHEETS[
 function orderKey(o){const [W,H]=sheetWH(o);return JSON.stringify([o.t,W,H,o.gap,o.margin,o.plates,o.ears,o.handles.filter(h=>h.n>0).map(h=>[h.type,h.prof,h.len,h.n])]);}
 // детали заказа: [{part, n, flip}] — flip: можно ли раскладке класть деталь зеркально
 // ручки — только поворот: зеркальная A стала бы B (лезвие не у той кромки)
-function orderParts(o){const out=[];if(o.plates>0)out.push({part:platePart(),n:o.plates,flip:true});
+function orderParts(o){const out=[];if(o.plates>0)out.push({part:platePart('R','none',o.t),n:o.plates,flip:true});   // левые и лого в заказе — тикет про настройки
   o.handles.forEach(h=>{if(h.n>0)out.push({part:handlePart(h.type,h.prof,h.len),n:h.n,flip:false});});
-  if(o.ears>0)out.push({part:earPart(),n:o.ears,flip:true});return out;}
+  if(o.ears>0)out.push({part:earPart(o.t),n:o.ears,flip:true});return out;}
 
 /* ---------- «Что купить»: покупное по заказу (решение грилинга 3), в DXF его нет ----------
    Нормы (план, Task 3): труба рукояти Ø28×2 — по штуке на ручку, длиной с хвостовик; стяжка пакета M10 — 4 болта на каждые 4 пластины (вверх);
