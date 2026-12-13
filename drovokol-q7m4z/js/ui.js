@@ -26,7 +26,7 @@ function onOrderChange(){ORDER=readOrder();CALC.check();orderViews();if(!$('tab-
 function orderViews(){const o=ORDER,L=buyList(o);
   $('ownSheet').hidden=o.sheet!=='own';$('oSide').disabled=o.logo==='none';$('gapNow').textContent=`щель ${mmText(gapOf(o.t,o.play))} мм`;
   for(const s of ['L','R'])$('plate'+s).innerHTML=partSVG(platePart(s,plateLogo(o,s),o.t),{m:8,title:s==='L'?'Левая пластина, стена слева':'Правая пластина, стена справа'});
-  showAsm('A',SEL.A);showAsm('B',SEL.B);$('earSvg').innerHTML=partSVG(earPart(o.t,o.play),{dims:true,m:24,title:'Ухо к стене 120 × 40'});
+  showAsm('A',SEL.A);showAsm('B',SEL.B);earPaint($('earSvg'),o,tipHL());tipsRefresh();
   $('buyBox').innerHTML=L.length?`<table class="buy"><thead><tr><th>Что</th><th>Размер</th><th>Штук</th></tr></thead><tbody>${L.map(r=>`<tr><td>${escH(r.name)}</td><td>${escH(r.size)}</td><td>${r.n}</td></tr>`).join('')}</tbody></table>`:'<p class="empty">Покупать нечего: в заказе нет деталей</p>';}
 $('panel').addEventListener('input',onOrderChange);
 $('panel').addEventListener('change',()=>{onOrderChange();writeOrder();});
@@ -90,5 +90,5 @@ function drawViews(){const o=ORDER;
 ['dType','dProf','dLen','dForm'].forEach(id=>$(id).addEventListener('change',()=>{dPicked=true;drawHandleView();}));
 
 /* ---------- старт ---------- */
-writeOrder();orderViews();
+writeOrder();orderViews();tipsInit(()=>ORDER);
 const JQ=new URLSearchParams(location.search).get('joint');if(JQ)jointShot(JQ);

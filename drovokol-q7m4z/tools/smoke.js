@@ -2,7 +2,7 @@
 // Файлы js/ склеиваются и исполняются в области одной функции (не в vm, как у коня: в vm каждое обращение к глобальной функции
 // идёт через перехватчик контекста, раскладка там в ~17 раз медленнее, чем в браузере). run(s) — прямой eval в этой области
 const fs=require('fs'),path=require('path'),P=__dirname+'/../js/';
-const FILES=['geom','logo','engrave','nest','columns','dxf','order','calc-run','view','drawing','joint'].filter(f=>fs.existsSync(P+f+'.js'));
+const FILES=['geom','logo','engrave','nest','columns','dxf','order','calc-run','view','drawing','joint','tips'].filter(f=>fs.existsSync(P+f+'.js'));
 const run=new Function(FILES.map(f=>fs.readFileSync(P+f+'.js','utf8')).join('\n;\n')+'\n;return s=>eval(s);')();
 const c=new Proxy({},{get:(_,k)=>run(String(k))});let bad=0;
 const ok=(b,t)=>{console.log((b?'ok  ':'FAIL')+' '+t);if(!b)bad++;};
@@ -298,5 +298,19 @@ for(const [logo,side] of [['none','both'],['text','L'],['icon','R']]){
     const u=P=>P.map(q=>q[0]);
     ok(p&&Math.min(...u(p.pts))===5&&p.tenons.length===3&&p.tenons.every(t=>Math.min(...u(t))===1&&Math.max(...u(t))===5),'3D '+s+': пластина от уха, 3 шипа до 1 мм от стены');
     ok(p&&p.cuts.length===run(`logoCuts('${s}','all').length`)&&p.cuts.every(C=>Math.min(...u(C))>=5+6-.01&&Math.max(...u(C))<=5+45+.01),'3D '+s+': прорези лого — все, на своих местах от стены');}}
+
+
+/* ---------- подсказки «?» (#258) ---------- */
+{const keys=Object.keys(run('TIPS')),html=fs.readFileSync(__dirname+'/../index.html','utf8'),btn=[...html.matchAll(/class="qm" data-tip="(\w+)"/g)].map(m=>m[1]);
+  ok(keys.length===13&&keys.every(k=>run(`TIPS.${k}.text.length>20&&TIPS.${k}.name.length>2`)),'подсказки: у 13 полей есть название и текст');
+  ok(keys.every(k=>btn.includes(k))&&btn.every(k=>keys.includes(k))&&btn.filter(k=>k==='handles').length===1,'подсказки: кнопки «?» в index.html — по одной на запись, у ручек одна');
+  const orders=['ORDER_DEFAULT',"{...ORDER_DEFAULT,t:3,play:1,margin:0,sheet:'1500x6000',logo:'none',side:'L'}","{...ORDER_DEFAULT,t:6,play:6,gap:30,margin:80,sheet:'own',sw:300,sl:200,logo:'icon',handles:[{type:'B',prof:5,len:80,form:'t',n:2}]}","{...ORDER_DEFAULT,handles:[],ears:0}"];
+  let good=true,bad2='';for(const k of keys)for(const o of orders){let f='';try{f=run(`tipFig('${k}',${o})`);}catch(x){f='ERR '+x.message;}
+    if(!/^<svg[^>]+viewBox="0 0 [\d.]+ [\d.]+"/.test(f)||/NaN|undefined|Infinity/.test(f)||!/<polygon/.test(f)){good=false;bad2+=k+' ';}}
+  ok(good,'подсказки: рисунок каждой есть, без NaN, из деталей'+(bad2?' — плохие: '+bad2:''));
+  const g=t=>+run(`earMark({...ORDER_DEFAULT,play:${t}}).match(/data-gap="([\\d.]+)"/)[1]`);
+  ok(g(3)===13&&g(4)===14,'подсказки: ход ножа 3 → 4 — паз-паз 13 → 14 мм, разошлись на 1');
+  ok(/slot/.test(run('earMark(ORDER_DEFAULT)'))&&(run('earMark(ORDER_DEFAULT).match(/class="hole slot"/g)').length===2)&&/ear hl/.test(run('earMark(ORDER_DEFAULT,true)'))&&!/ear hl/.test(run('earMark(ORDER_DEFAULT)')),'подсказки: в ухе два паза, подсветка включается флагом');
+  const src=fs.readFileSync(P+'tips.js','utf8');ok(!/\.png|\.jpg|\.svg['"]/.test(src.replace(/\/\*[\s\S]*?\*\//g,'')),'подсказки: файлов-картинок нет');}
 
 console.log(bad?`\n${bad} FAIL`:'\nвсё ok');process.exit(bad?1:0);

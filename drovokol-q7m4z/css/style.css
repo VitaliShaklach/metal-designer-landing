@@ -209,3 +209,31 @@ svg.drw .blade{stroke:#d11;stroke-width:1.6px;vector-effect:none}
   .dimbar button{min-height:44px;flex:1 1 auto}
   .dpick{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+/* подсказки «?» (#258) */
+.lt{display:flex;align-items:center;gap:6px;min-width:0}
+.hhead{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.qm{flex:none;width:22px;height:22px;padding:0;border-radius:50%;border:1px solid var(--line);background:var(--bg);color:var(--muted);font:700 13px/1 var(--f-mono);cursor:help;display:inline-flex;align-items:center;justify-content:center}
+.qm:hover,.qm[aria-expanded="true"]{border-color:var(--accent);color:var(--accent)}
+.qm:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+@media (pointer:coarse){.qm{width:32px;height:32px;font-size:15px}}
+.tip{position:fixed;z-index:50;background:var(--panel);color:var(--ink);border:1px solid var(--ink);box-shadow:0 6px 24px rgba(0,0,0,.25);padding:10px 12px;overflow:auto;font-size:14px;line-height:1.45}
+.tip[hidden]{display:none}
+.tiptext{margin:0 0 8px}
+.tipfig{background:#fff;border:1px solid var(--line);padding:6px;color:#1B2124}
+.tipfig svg{display:block;width:100%;height:auto;max-height:200px;margin:0 auto}
+.tipsvg .tt{fill:#1B2124;font-family:var(--f-mono);font-weight:600}
+.tipsvg .hl{fill:var(--accent);stroke:#7a2d08;stroke-width:1.2;vector-effect:non-scaling-stroke}
+.tipsvg .dl,.tipsvg .tk{stroke:#06c;stroke-width:1;vector-effect:non-scaling-stroke}
+.tipsvg .tk{stroke-dasharray:3 3;opacity:0}
+.tipsvg .aw{fill:#06c}
+.tipsvg .dt{fill:#06c}
+.tipsvg .dim{font:7px var(--f-mono)}
+.tipsvg .sheetbox{fill:#fff}
+.tipsvg .wall{stroke:#8a6;stroke-width:8;vector-effect:none}
+svg.ear .slot{transition:transform .4s ease,fill .25s ease}
+svg.ear.hl .slot{fill:var(--accent);stroke:#7a2d08}
+svg.ear.hl .tk{opacity:1}
+.tipfig svg.ear .slot{stroke:var(--accent);stroke-width:1.6}
+.tipfig svg.ear{max-height:none}
+@media (prefers-reduced-motion:reduce){svg.ear .slot{transition:none}}

@@ -496,3 +496,125 @@ test('drovokol: «Варианты сборки» без three.js — сообщ
   await expect(page.locator('#buyBox')).toContainText('Болт M12');
   expect(r.errors.filter(e => !/Failed to load resource/.test(e))).toEqual([]);
 });
+
+// ---------- подсказки «?» (#258) ----------
+const TIP_KEYS = ['metal', 'sheet', 'own', 'gap', 'margin', 'platesL', 'platesR', 'logo', 'side', 'ears', 'struts', 'play', 'handles'];
+// расстояние между серединами пазов на экране и в данных рисунка
+const slotGap = async loc => (await loc.locator('polygon.slot').evaluateAll(L => L.map(e => { const b = e.getBoundingClientRect(); return b.left + b.width / 2; }))).reduce((a, b) => b - a);
+
+test('drovokol: «?» у каждого поля и у ручек — в каждой подсказке текст и рисунок (#258)', async ({page}) => {
+  const r = await openEditor(page, URL);
+  await page.selectOption('#oSheet', 'own');
+  for (const k of TIP_KEYS) {
+    const b = page.locator(`.qm[data-tip="${k}"]`).first();
+    await expect(b).toBeVisible();
+    await b.focus();
+    await expect(page.locator('#tip')).toBeVisible();
+    expect((await page.locator('#tip .tiptext').innerText()).length).toBeGreaterThan(20);
+    await expect(page.locator('#tip .tipfig svg polygon').first()).toBeAttached();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#tip')).toBeHidden();
+  }
+  await expect(page.locator('.qm[data-tip="handles"]')).toHaveCount(1);
+  await expect(page.locator('#panel .qm')).toHaveCount(14);
+  expect(r.errors).toEqual([]);
+});
+
+test('drovokol: подсказка — наведение, нажатие, Esc и нажатие мимо; «?» не меняет поле и расчёт (#258)', async ({page}) => {
+  const r = await openEditor(page, URL);
+  await calc(page);
+  await page.click('#t-order');
+  const tip = page.locator('#tip'), b = page.locator('.qm[data-tip="gap"]'), field = page.locator('#oGap');
+  await b.hover();
+  await expect(tip).toBeVisible();
+  await expect(tip).toContainText('Расстояние между соседними деталями');
+  await page.mouse.move(5, 5);
+  await expect(tip).toBeHidden();
+  await b.click();
+  await page.mouse.move(5, 5);
+  await expect(tip).toBeVisible();
+  await expect(field).not.toBeFocused();
+  await expect(field).toHaveValue('5');
+  await page.keyboard.press('Escape');
+  await expect(tip).toBeHidden();
+  await b.click();
+  await expect(tip).toBeVisible();
+  await page.mouse.click(5, 300);
+  await expect(tip).toBeHidden();
+  await page.click('#t-nest');
+  await expect(page.locator('#nestBox')).not.toBeEmpty();
+  await expect(page.locator('#bDxf')).toBeEnabled();
+  expect(r.errors).toEqual([]);
+});
+
+test('drovokol: ход ножа 3 → 4 — пазы в ухе и в подсказке подсвечены и разошлись на 1 мм, потом подсветка гаснет (#258)', async ({page}) => {
+  const r = await openEditor(page, URL);
+  const big = page.locator('#earSvg svg.ear'), play = page.locator('#oPlay'), bigG = () => slotGap(page.locator('#earSvg'));
+  await expect(big).not.toHaveClass(/hl/);
+  await page.locator('.qm[data-tip="play"]').click();
+  const tipEar = page.locator('#tipfig svg.ear');
+  await expect(tipEar).not.toHaveClass(/hl/);
+  await expect(page.locator('#tip')).toContainText('Двигает пазы в ухе');
+  await play.focus();
+  await expect(big).toHaveClass(/hl/);
+  await expect(tipEar).toHaveClass(/hl/);
+  await expect(big).toHaveAttribute('data-gap', '13');
+  await page.waitForTimeout(600);
+  const g3 = await bigG(), t3 = await slotGap(page.locator('#tipfig'));
+  await play.fill('4');
+  await expect(big).toHaveAttribute('data-gap', '14');
+  await expect(tipEar).toHaveAttribute('data-gap', '14');
+  await expect(page.locator('#earSvg .dt')).toHaveText('14 мм');
+  await expect.poll(async () => (await bigG()) - g3).toBeGreaterThan(0);
+  expect((await slotGap(page.locator('#tipfig'))) - t3).toBeGreaterThan(0);
+  // физический сдвиг: 1 мм на рисунке в пикселях (две стороны по 0,5 мм)
+  const mmPx = (await page.locator('#earSvg svg').boundingBox()).width / 148;
+  await expect.poll(async () => Math.abs((await bigG()) - g3 - mmPx)).toBeLessThan(mmPx * 0.2);
+  await play.blur();
+  await expect(big).toHaveClass(/hl/);
+  await expect(big).not.toHaveClass(/hl/, {timeout: 4000});
+  await expect(tipEar).not.toHaveClass(/hl/);
+  expect(r.errors).toEqual([]);
+});
+
+test('drovokol: смена другого поля пазы не подсвечивает (#258)', async ({page}) => {
+  const r = await openEditor(page, URL);
+  await page.locator('.qm[data-tip="play"]').click();
+  for (const [id, v] of [['#oGap', '6'], ['#oEars', '4'], ['#oMargin', '12']]) {
+    await page.fill(id, v);
+    await page.waitForTimeout(150);
+    await expect(page.locator('#earSvg svg.ear')).not.toHaveClass(/hl/);
+    await expect(page.locator('#tipfig svg.ear')).not.toHaveClass(/hl/);
+  }
+  await page.selectOption('#oT', '6');
+  await expect(page.locator('#earSvg svg.ear')).not.toHaveClass(/hl/);
+  await expect(page.locator('#earSvg svg.ear')).toHaveAttribute('data-gap', '15');
+  expect(r.errors).toEqual([]);
+});
+
+test('drovokol: на 390 px подсказка целиком на экране, страница вбок не едет (#258)', async ({page}) => {
+  await page.setViewportSize({width: 390, height: 844});
+  const r = await openEditor(page, URL);
+  for (const k of TIP_KEYS) {
+    const b = page.locator(`.qm[data-tip="${k}"]`).first();
+    if (k === 'own') await page.selectOption('#oSheet', 'own');
+    await b.scrollIntoViewIfNeeded();
+    await b.click();
+    const box = await page.locator('#tip').boundingBox();
+    expect(box.x, k).toBeGreaterThanOrEqual(0);
+    expect(box.y, k).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width, k).toBeLessThanOrEqual(390);
+    expect(box.y + box.height, k).toBeLessThanOrEqual(844);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), k).toBe(390);
+    await page.keyboard.press('Escape');
+  }
+  expect(r.errors).toEqual([]);
+});
+
+test('drovokol: подпись поля с «?» привязана к полю: щелчок по тексту ставит фокус в поле (#258)', async ({page}) => {
+  await openEditor(page, URL);
+  expect(await page.evaluate(() => document.getElementById('oGap').labels.length)).toBe(1);
+  await page.locator('label[for="oGap"] .lt').click({position: {x: 5, y: 5}});
+  await expect(page.locator('#oGap')).toBeFocused();
+  await expect(page.locator('#tip')).toBeHidden();
+});

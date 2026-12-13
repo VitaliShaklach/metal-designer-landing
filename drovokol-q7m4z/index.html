@@ -6,8 +6,8 @@
 <meta name="robots" content="noindex,nofollow">
 <title>Дровокол настенный · раскладка под лазер</title>
 <link rel="icon" href="../editor/mangal/img/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../fonts/fonts.css?v=2026-12-14a">
-<link rel="stylesheet" href="css/style.css?v=2026-12-14a">
+<link rel="stylesheet" href="../fonts/fonts.css?v=2026-12-14b">
+<link rel="stylesheet" href="css/style.css?v=2026-12-14b">
 </head>
 <body>
 <div class="wrap">
@@ -39,38 +39,38 @@
         </div>
         <form class="panel" id="panel" autocomplete="off" onsubmit="return false">
           <div class="row2">
-            <label>Металл<select id="oT"><option value="3">3 мм</option><option value="4">4 мм</option><option value="5" selected>5 мм</option><option value="6">6 мм</option></select></label>
-            <label>Лист<select id="oSheet"><option value="1000x2000">1000 × 2000</option><option value="1250x2500" selected>1250 × 2500</option><option value="1500x3000">1500 × 3000</option><option value="1500x6000">1500 × 6000</option><option value="own">Свой размер</option></select></label>
+            <label for="oT"><span class="lt">Металл <button type="button" class="qm" data-tip="metal" aria-label="Подсказка: Металл" aria-expanded="false" aria-controls="tip">?</button></span><select id="oT"><option value="3">3 мм</option><option value="4">4 мм</option><option value="5" selected>5 мм</option><option value="6">6 мм</option></select></label>
+            <label for="oSheet"><span class="lt">Лист <button type="button" class="qm" data-tip="sheet" aria-label="Подсказка: Лист" aria-expanded="false" aria-controls="tip">?</button></span><select id="oSheet"><option value="1000x2000">1000 × 2000</option><option value="1250x2500" selected>1250 × 2500</option><option value="1500x3000">1500 × 3000</option><option value="1500x6000">1500 × 6000</option><option value="own">Свой размер</option></select></label>
           </div>
           <div class="row2" id="ownSheet" hidden>
-            <label>Лист, ширина<input class="inp" id="oSW" type="number" min="100" step="10" value="1250"></label>
-            <label>длина<input class="inp" id="oSL" type="number" min="100" step="10" value="2500"></label>
+            <label for="oSW"><span class="lt">Лист, ширина <button type="button" class="qm" data-tip="own" aria-label="Подсказка: свой лист, ширина" aria-expanded="false" aria-controls="tip">?</button></span><input class="inp" id="oSW" type="number" min="100" step="10" value="1250"></label>
+            <label for="oSL"><span class="lt">длина <button type="button" class="qm" data-tip="own" aria-label="Подсказка: свой лист, длина" aria-expanded="false" aria-controls="tip">?</button></span><input class="inp" id="oSL" type="number" min="100" step="10" value="2500"></label>
           </div>
           <div class="row2">
-            <label>Между деталями, мм<input class="inp" id="oGap" type="number" min="1" step=".5" value="5"></label>
-            <label>От края листа, мм<input class="inp" id="oMargin" type="number" min="0" step="1" value="10"></label>
+            <label for="oGap"><span class="lt">Между деталями, мм <button type="button" class="qm" data-tip="gap" aria-label="Подсказка: между деталями" aria-expanded="false" aria-controls="tip">?</button></span><input class="inp" id="oGap" type="number" min="1" step=".5" value="5"></label>
+            <label for="oMargin"><span class="lt">От края листа, мм <button type="button" class="qm" data-tip="margin" aria-label="Подсказка: от края листа" aria-expanded="false" aria-controls="tip">?</button></span><input class="inp" id="oMargin" type="number" min="0" step="1" value="10"></label>
           </div>
           <hr>
           <div class="row2">
-            <label>Пластин левых, шт<input class="inp" id="oPlatesL" type="number" min="0" step="1" value="1"></label>
-            <label>правых, шт<input class="inp" id="oPlatesR" type="number" min="0" step="1" value="1"></label>
+            <label for="oPlatesL"><span class="lt">Пластин левых, шт <button type="button" class="qm" data-tip="platesL" aria-label="Подсказка: пластин левых" aria-expanded="false" aria-controls="tip">?</button></span><input class="inp" id="oPlatesL" type="number" min="0" step="1" value="1"></label>
+            <label for="oPlatesR"><span class="lt">правых, шт <button type="button" class="qm" data-tip="platesR" aria-label="Подсказка: пластин правых" aria-expanded="false" aria-controls="tip">?</button></span><input class="inp" id="oPlatesR" type="number" min="0" step="1" value="1"></label>
           </div>
-          <label>Лого, что резать<select id="oLogo"><option value="all" selected>текст + значок</option><option value="text">только текст</option><option value="icon">только значок</option><option value="none">без лого</option></select></label>
-          <label>Лого, где<select id="oSide"><option value="both" selected>на всех</option><option value="L">только на левых</option><option value="R">только на правых</option></select></label>
+          <label for="oLogo"><span class="lt">Лого, что резать <button type="button" class="qm" data-tip="logo" aria-label="Подсказка: лого, что резать" aria-expanded="false" aria-controls="tip">?</button></span><select id="oLogo"><option value="all" selected>текст + значок</option><option value="text">только текст</option><option value="icon">только значок</option><option value="none">без лого</option></select></label>
+          <label for="oSide"><span class="lt">Лого, где <button type="button" class="qm" data-tip="side" aria-label="Подсказка: лого, где" aria-expanded="false" aria-controls="tip">?</button></span><select id="oSide"><option value="both" selected>на всех</option><option value="L">только на левых</option><option value="R">только на правых</option></select></label>
           <div class="plates">
             <figure><div id="plateL" class="platebox"></div><figcaption>Левая · стена слева</figcaption></figure>
             <figure><div id="plateR" class="platebox"></div><figcaption>Правая · стена справа</figcaption></figure>
           </div>
           <div class="row2">
-            <label>Уши к стене, шт<input class="inp" id="oEars" type="number" min="0" step="1" value="3"></label>
-            <label>Распорки, шт<input class="inp" id="oStruts" type="number" min="0" step="1" value="0"></label>
+            <label for="oEars"><span class="lt">Уши к стене, шт <button type="button" class="qm" data-tip="ears" aria-label="Подсказка: уши к стене" aria-expanded="false" aria-controls="tip">?</button></span><input class="inp" id="oEars" type="number" min="0" step="1" value="3"></label>
+            <label for="oStruts"><span class="lt">Распорки, шт <button type="button" class="qm" data-tip="struts" aria-label="Подсказка: распорки" aria-expanded="false" aria-controls="tip">?</button></span><input class="inp" id="oStruts" type="number" min="0" step="1" value="0"></label>
           </div>
           <div class="row2 playrow">
-            <label>Ход ножа, мм<input class="inp" id="oPlay" type="number" min="1" max="6" step="0.5" value="3"></label>
+            <label for="oPlay"><span class="lt">Ход ножа, мм <button type="button" class="qm" data-tip="play" aria-label="Подсказка: ход ножа" aria-expanded="false" aria-controls="tip">?</button></span><input class="inp" id="oPlay" type="number" min="1" max="6" step="0.5" value="3"></label>
             <p class="gapline"><b id="gapNow">щель 8 мм</b><small>ход обычно 2–3</small></p>
           </div>
           <div class="hlist">
-            <div class="hhead">Ручки <small>тип · профиль · длина · сужение · штук</small></div>
+            <div class="hhead">Ручки <button type="button" class="qm" data-tip="handles" aria-label="Подсказка: ручки" aria-expanded="false" aria-controls="tip">?</button> <small>тип · профиль · длина · сужение · штук</small></div>
             <div id="hrows"></div>
             <button type="button" id="hAdd" class="addbtn">+ ручка</button>
           </div>
@@ -132,18 +132,19 @@
     </div>
   </section>
 </div>
-<script src="../editor/common/calc.js?v=2026-12-14a"></script>
-<script src="js/geom.js?v=2026-12-14a"></script>
-<script src="js/logo.js?v=2026-12-14a"></script>
-<script src="js/engrave.js?v=2026-12-14a"></script>
-<script src="js/nest.js?v=2026-12-14a"></script>
-<script src="js/columns.js?v=2026-12-14a"></script>
-<script src="js/dxf.js?v=2026-12-14a"></script>
-<script src="js/order.js?v=2026-12-14a"></script>
-<script src="js/calc-run.js?v=2026-12-14a"></script>
-<script src="js/view.js?v=2026-12-14a"></script>
-<script src="js/drawing.js?v=2026-12-14a"></script>
-<script src="js/joint.js?v=2026-12-14a"></script>
-<script src="js/ui.js?v=2026-12-14a"></script>
+<script src="../editor/common/calc.js?v=2026-12-14b"></script>
+<script src="js/geom.js?v=2026-12-14b"></script>
+<script src="js/logo.js?v=2026-12-14b"></script>
+<script src="js/engrave.js?v=2026-12-14b"></script>
+<script src="js/nest.js?v=2026-12-14b"></script>
+<script src="js/columns.js?v=2026-12-14b"></script>
+<script src="js/dxf.js?v=2026-12-14b"></script>
+<script src="js/order.js?v=2026-12-14b"></script>
+<script src="js/calc-run.js?v=2026-12-14b"></script>
+<script src="js/view.js?v=2026-12-14b"></script>
+<script src="js/drawing.js?v=2026-12-14b"></script>
+<script src="js/joint.js?v=2026-12-14b"></script>
+<script src="js/tips.js?v=2026-12-14b"></script>
+<script src="js/ui.js?v=2026-12-14b"></script>
 </body>
 </html>
