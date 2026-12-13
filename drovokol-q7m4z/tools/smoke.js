@@ -1,8 +1,8 @@
 // проверка ядра дровокола в Node: node drovokol-q7m4z/tools/smoke.js
 // Файлы js/ склеиваются и исполняются в области одной функции (не в vm, как у коня: в vm каждое обращение к глобальной функции
 // идёт через перехватчик контекста, раскладка там в ~17 раз медленнее, чем в браузере). run(s) — прямой eval в этой области
-const fs=require('fs'),P=__dirname+'/../js/';
-const FILES=['geom','logo','engrave','nest','columns','dxf','order','calc-run','view','drawing'].filter(f=>fs.existsSync(P+f+'.js'));
+const fs=require('fs'),path=require('path'),P=__dirname+'/../js/';
+const FILES=['geom','logo','engrave','nest','columns','dxf','order','calc-run','view','drawing','joint'].filter(f=>fs.existsSync(P+f+'.js'));
 const run=new Function(FILES.map(f=>fs.readFileSync(P+f+'.js','utf8')).join('\n;\n')+'\n;return s=>eval(s);')();
 const c=new Proxy({},{get:(_,k)=>run(String(k))});let bad=0;
 const ok=(b,t)=>{console.log((b?'ok  ':'FAIL')+' '+t);if(!b)bad++;};
@@ -280,5 +280,16 @@ for(const [logo,side] of [['none','both'],['text','L'],['icon','R']]){
   ok(run("logoRows(logoCuts('L','text')).length===2&&logoRows(logoCuts('L','icon')).length===1"),'лого: два слова и значок, а не каждая буква отдельно');
   ok(run("firstHandle({handles:[{type:'B',prof:2,len:70,form:'t',n:0},{type:'A',prof:3,len:80,form:'s',n:1}]}).prof")===3&&run("firstHandle({handles:[]}).prof")===1,'ручка по умолчанию — первая, что есть в заказе (не с нулём штук), иначе A1-60');
   const H=run('handleTable()');ok(run('HANDLE_LENS.every(l=>[1,2,3,4,5].every(p=>handleTable().includes(\'<td>\'+tangLen(p,l)+\'</td>\')))')&&/170°/.test(H),'таблица профилей: угол, переход, хвостовики');}
+
+/* ---------- варианты сборки (#255) ---------- */
+{const DIR=__dirname+'/..';let J=[];try{J=run('JOINTS');}catch(x){}
+  ok(J.map(j=>j.id).join('')==='DABC'&&/этот режем/.test(J[0].title)&&J.slice(1).every(j=>!/режем/.test(j.title)),'варианты: Г первый и помечен');
+  ok(J.length===4&&J.every(j=>j.note&&j.shots.length===8&&j.shots.every((s,i)=>s.title&&fs.existsSync(path.join(DIR,'img/joint',j.id+i+'.png')))),'у каждого варианта 8 рисунков с подписями');
+  const src=fs.existsSync(P+'joint.js')?fs.readFileSync(P+'joint.js','utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm,''):'';ok(src&&!/\bORDER\b/.test(src),'варианты: заказ не читают и не пишут');
+  // пластина в 3D: u — от стены (ухо 0…5, пластина от 5), шип уходит в паз до u = 1; контуры — те же, что в DXF
+  for(const s of ['L','R']){let p=null;try{p=run(`jointPlate('${s}')`);}catch(x){}
+    const u=P=>P.map(q=>q[0]);
+    ok(p&&Math.min(...u(p.pts))===5&&p.tenons.length===3&&p.tenons.every(t=>Math.min(...u(t))===1&&Math.max(...u(t))===5),'3D '+s+': пластина от уха, 3 шипа до 1 мм от стены');
+    ok(p&&p.cuts.length===run(`logoCuts('${s}','all').length`)&&p.cuts.every(C=>Math.min(...u(C))>=5+6-.01&&Math.max(...u(C))<=5+45+.01),'3D '+s+': прорези лого — все, на своих местах от стены');}}
 
 console.log(bad?`\n${bad} FAIL`:'\nвсё ok');process.exit(bad?1:0);

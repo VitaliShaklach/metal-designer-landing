@@ -162,6 +162,32 @@ svg.drw .blade{stroke:#d11;stroke-width:1.6px;vector-effect:none}
 .ptable{border-collapse:collapse;font-size:14px}
 .ptable th,.ptable td{border:1px solid #c9ccc8;padding:5px 12px;text-align:center}
 
+/* «Варианты сборки»: 3D слева, рисунки справа; на узком экране столбцом. Поле 3D и рисунки белые и в тёмной теме */
+.jpick{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;font-size:13px;color:var(--muted);min-width:0}
+.jpick select{font:600 15px var(--f-body);color:var(--ink);background:var(--panel);border:1px solid var(--line);padding:8px 10px;max-width:100%;min-width:0}
+#jNote{margin:0;max-width:900px}
+.jgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start}
+.jlive{background:var(--panel);border:1px solid var(--line);position:sticky;top:12px;min-width:0}
+#jBox{height:calc(100vh - 190px);min-height:360px;background:#fff;overflow:hidden;display:flex;align-items:center;justify-content:center}
+#jBox canvas{display:block;cursor:grab}
+.jfail{margin:0;padding:16px;color:#1B2124;text-align:center}
+.jctl{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;padding:8px 14px;border-top:1px solid var(--line)}
+.jctl label{display:flex;gap:8px;align-items:center;min-height:36px}
+.jctl .jex{flex:1 1 260px}
+.jex input{flex:1;min-width:60px}
+#jPics{display:grid;grid-template-columns:1fr 1fr;gap:12px;min-width:0}
+#jPics button{font:inherit;font-size:13px;line-height:1.4;color:var(--ink);text-align:left;padding:0;background:var(--panel);border:1px solid var(--line);cursor:zoom-in;display:flex;flex-direction:column;min-width:0}
+#jPics button:hover,#jPics button:focus-visible{border-color:var(--accent);outline:2px solid var(--accent)}
+#jPics span{padding:8px 10px}
+#jPics img{display:block;width:100%;height:auto;margin-top:auto;background:#fff}
+#jBig{border:0;padding:0;background:var(--panel);color:var(--ink);width:min(96vw,calc((100vh - 130px)*4/3));max-width:none;max-height:none}
+#jBig::backdrop{background:rgba(20,24,28,.8)}
+#jBig img{display:block;width:100%;height:auto;background:#fff}
+.jbar{display:flex;gap:8px;align-items:center;padding:8px 12px}
+.jbar b{flex:1;font-weight:600;min-width:0}
+.jbar button{font:inherit;min-width:44px;min-height:44px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+@media (max-width:800px){.jgrid{grid-template-columns:minmax(0,1fr)}.jlive{position:static}#jBox{height:55vh;min-height:280px}}
+
 /* «Что купить» */
 .buy{border-collapse:collapse;font-size:15px;max-width:640px;width:100%}
 .buy th,.buy td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left}

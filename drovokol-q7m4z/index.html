@@ -6,8 +6,8 @@
 <meta name="robots" content="noindex,nofollow">
 <title>Дровокол настенный · раскладка под лазер</title>
 <link rel="icon" href="../editor/mangal/img/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../fonts/fonts.css?v=2026-12-13e">
-<link rel="stylesheet" href="css/style.css?v=2026-12-13e">
+<link rel="stylesheet" href="../fonts/fonts.css?v=2026-12-13f">
+<link rel="stylesheet" href="css/style.css?v=2026-12-13f">
 </head>
 <body>
 <div class="wrap">
@@ -22,6 +22,7 @@
       <button role="tab" id="t-order" data-tab="order" aria-selected="true" aria-controls="tab-order"><b>Заказ</b><small>детали и количества</small></button>
       <button role="tab" id="t-nest" data-tab="nest" aria-selected="false" aria-controls="tab-nest" tabindex="-1"><b>Лазер · DXF</b><small>раскладка на листы и DXF</small></button>
       <button role="tab" id="t-draw" data-tab="draw" aria-selected="false" aria-controls="tab-draw" tabindex="-1"><b>Чертежи</b><small>виды деталей с размерами</small></button>
+      <button role="tab" id="t-joint" data-tab="joint" aria-selected="false" aria-controls="tab-joint" tabindex="-1"><b>Варианты сборки</b><small>3D и рисунки: как собирается</small></button>
       <button role="tab" id="t-buy" data-tab="buy" aria-selected="false" aria-controls="tab-buy" tabindex="-1"><b>Что купить</b><small>болты, трубы, анкеры</small></button>
     </div>
 
@@ -107,23 +108,42 @@
       <figure class="dfig"><figcaption><b>Все профили</b> · меняются угол, переход и хвостовик; B — зеркально A, лезвие с той же стороны</figcaption><div class="frame" id="dTable"></div></figure>
     </div>
 
+    <div class="tabpane" id="tab-joint" role="tabpanel" aria-labelledby="t-joint" hidden>
+      <label class="jpick">Вариант сборки<select id="jVar"></select></label>
+      <p id="jNote"></p>
+      <p class="tabnote">Пример: металл 5 мм, ход ножа 3 мм. На заказ и DXF выбор не влияет.</p>
+      <div class="jgrid">
+        <div class="jlive">
+          <div id="jBox"></div>
+          <div class="jctl">
+            <label class="jex">Собрано <input id="jEx" type="range" min="0" max="1" step=".01" value="0"> Разобрано</label>
+            <label><input id="jKnife" type="checkbox" checked> Нож</label>
+            <label><input id="jWeld" type="checkbox"> Швы</label>
+          </div>
+        </div>
+        <div id="jPics"></div>
+      </div>
+      <dialog id="jBig"><div class="jbar"><b id="jTitle"></b><button type="button" id="jPrev" aria-label="Предыдущий рисунок">←</button><button type="button" id="jNext" aria-label="Следующий рисунок">→</button><button type="button" id="jClose">Закрыть</button></div><img id="jImg" alt="" width="1200" height="900"></dialog>
+    </div>
+
     <div class="tabpane" id="tab-buy" role="tabpanel" aria-labelledby="t-buy" hidden>
       <p class="tabnote">Покупное по текущему заказу, пересчитывается сразу при изменении. В DXF его нет.</p>
       <div id="buyBox"></div>
     </div>
   </section>
 </div>
-<script src="../editor/common/calc.js?v=2026-12-13e"></script>
-<script src="js/geom.js?v=2026-12-13e"></script>
-<script src="js/logo.js?v=2026-12-13e"></script>
-<script src="js/engrave.js?v=2026-12-13e"></script>
-<script src="js/nest.js?v=2026-12-13e"></script>
-<script src="js/columns.js?v=2026-12-13e"></script>
-<script src="js/dxf.js?v=2026-12-13e"></script>
-<script src="js/order.js?v=2026-12-13e"></script>
-<script src="js/calc-run.js?v=2026-12-13e"></script>
-<script src="js/view.js?v=2026-12-13e"></script>
-<script src="js/drawing.js?v=2026-12-13e"></script>
-<script src="js/ui.js?v=2026-12-13e"></script>
+<script src="../editor/common/calc.js?v=2026-12-13f"></script>
+<script src="js/geom.js?v=2026-12-13f"></script>
+<script src="js/logo.js?v=2026-12-13f"></script>
+<script src="js/engrave.js?v=2026-12-13f"></script>
+<script src="js/nest.js?v=2026-12-13f"></script>
+<script src="js/columns.js?v=2026-12-13f"></script>
+<script src="js/dxf.js?v=2026-12-13f"></script>
+<script src="js/order.js?v=2026-12-13f"></script>
+<script src="js/calc-run.js?v=2026-12-13f"></script>
+<script src="js/view.js?v=2026-12-13f"></script>
+<script src="js/drawing.js?v=2026-12-13f"></script>
+<script src="js/joint.js?v=2026-12-13f"></script>
+<script src="js/ui.js?v=2026-12-13f"></script>
 </body>
 </html>
