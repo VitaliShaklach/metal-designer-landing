@@ -2,7 +2,7 @@
 // Файлы js/ склеиваются и исполняются в области одной функции (не в vm, как у коня: в vm каждое обращение к глобальной функции
 // идёт через перехватчик контекста, раскладка там в ~17 раз медленнее, чем в браузере). run(s) — прямой eval в этой области
 const fs=require('fs'),P=__dirname+'/../js/';
-const FILES=['geom','logo','engrave','nest','dxf','order','calc-run','view'].filter(f=>fs.existsSync(P+f+'.js'));
+const FILES=['geom','logo','engrave','nest','columns','dxf','order','calc-run','view'].filter(f=>fs.existsSync(P+f+'.js'));
 const run=new Function(FILES.map(f=>fs.readFileSync(P+f+'.js','utf8')).join('\n;\n')+'\n;return s=>eval(s);')();
 const c=new Proxy({},{get:(_,k)=>run(String(k))});let bad=0;
 const ok=(b,t)=>{console.log((b?'ok  ':'FAIL')+' '+t);if(!b)bad++;};
@@ -178,6 +178,29 @@ const cutsN=(s,l='all')=>run(`logoCuts('${s}','${l}').length`);
   ok(res.sheets.some(s=>s.items.some(it=>it.tr.f)),'раскладка: пластину можно зеркалить (хотя бы одна зеркальная)');}
 ok(run(`(r=>r.empty&&r.sheets.length===0)(runOrder({...ORDER_DEFAULT,${NONE}}))`),'пустой заказ: листов 0, «Нечего резать»');
 ok(run(`(r=>r.too.length===1&&r.too[0]==='Пп'&&r.sheets.length===0)(runOrder({...ORDER_DEFAULT,${NONE},sheet:'own',sw:300,sl:300,platesR:1}))`),'деталь больше листа: в too, остальное не падает');
+
+/* ---------- раскладка столбцами (#253) ---------- */
+{const I="(o=>orderItems(o))(normOrder({...ORDER_DEFAULT,platesL:3,platesR:2,ears:4}))";
+  ok(run(`JSON.stringify(nest(${I},2500,1250,5,10))===JSON.stringify(nest(${I},2500,1250,5,10,2.5,2,[]))`),'nestGen: пустой start — тот же результат, что без него');
+  const st=run(`(()=>{const a=nest(${I}.slice(0,2),2500,1250,5,10),b=nest(${I}.slice(2),2500,1250,5,10,2.5,2,a.sheets.map(s=>({items:s.items})));return {a,b};})()`),bi=st.b.sheets[0].items;
+  ok(st.b.sheets.length===1&&bi.length===st.a.sheets[0].items.length+10&&JSON.stringify(bi.slice(0,2).map(i=>i.pts))===JSON.stringify(st.a.sheets[0].items.map(i=>i.pts))&&layoutOK({sheets:st.b.sheets.map(s=>({items:s.items.map(i=>({...i,holes:[]}))}))},run('ORDER_DEFAULT')),'nestGen со start: лежащие детали на месте, новые в свободных местах, без нахлёста');}
+ok(run('platePair(5).w')<=145&&run('platePair(5).h')<=480,`пара пластин ≤ 145 × 480 (${run('platePair(5).w').toFixed(1)} × ${run('platePair(5).h').toFixed(1)})`);
+{const lay=(o,t)=>{const q=`normOrder({...ORDER_DEFAULT,...${JSON.stringify(o)}})`,r=run(`runOrder(${q})`),f=run(q);ok(layoutOK(r,f),t+': без нахлёста, зазор и отступ');return r;};
+  const H1=(len,n)=>[{type:'A',prof:1,len,form:'t',n}];
+  const d=lay({},'по умолчанию');ok(d.sheets.length===1&&near(Math.min(...d.sheets[0].items.flatMap(i=>i.pts.map(q=>q[0]))),10,.1),'первый столбец у левого края');
+  const a=lay({platesL:20,platesR:20,ears:60,struts:40,handles:H1(60,20)},'40 пластин, 20 ручек, 60 ушей, 40 распорок');
+  ok(a.sheets.flatMap(s=>s.items).length===160&&!a.too.length,'всё разложено');
+  ok(a.sheets.flatMap(s=>s.items).filter(i=>/^[AB]/.test(i.name)).every(i=>!i.tr.f&&Math.abs(i.tr.c)<1e-6),'ручки вдоль короткой стороны, не зеркальны');
+  const old=run("(()=>{const o=normOrder({...ORDER_DEFAULT,platesL:20,platesR:20,ears:60,struts:40,handles:[{type:'A',prof:1,len:60,form:'t',n:20}]}),[W,H]=sheetWH(o);return nest(orderItems(o),W,H,o.gap,o.margin).sheets.length;})()");
+  ok(a.sheets.length<=old,`листов не больше, чем у прежнего поиска (${a.sheets.length} ≤ ${old})`);
+  ok(lay({platesL:3,platesR:0,ears:0,handles:[]},'три левых').stats.byKind['Пл']===3,'три левых разложены');
+  for(const gap of [1,20])lay({gap,platesL:6,platesR:6},'зазор '+gap);
+  const s5=lay({sheet:'own',sw:500,sl:500,handles:H1(80,1)},'лист 500 × 500');ok(s5.too.join()==='A1-80'&&s5.stats.byKind['Пл']===1,'500 × 500: ручка не влезла, остальное лежит');
+  lay({sheet:'own',sw:300,sl:2000,platesL:4,platesR:4,handles:[]},'лист 300 × 2000');
+  const t0=Date.now(),b=run("runOrder(normOrder({...ORDER_DEFAULT,platesL:100,platesR:100,handles:[{type:'A',prof:1,len:60,form:'t',n:100}]}))"),dt=Date.now()-t0;
+  ok(dt<=15000&&b.sheets.flatMap(s=>s.items).length===305&&!b.too.length,`200 пластин + 100 ручек: ${(dt/1000).toFixed(1)} с ≤ 15 с, ${b.sheets.length} лист.`);
+  const pr=run("(()=>{const g=runOrderGen(normOrder({...ORDER_DEFAULT,platesL:20,platesR:20,handles:[{type:'A',prof:1,len:60,form:'t',n:10}]}));let v,last=-1,up=true,of=0;while(!(v=g.next()).done){if(v.value.done<last)up=false;last=v.value.done;of=v.value.of;}return {up,of};})()");
+  ok(pr.up&&pr.of===55,'счётчик «N из M» только растёт, M — все детали заказа');}
 
 /* ---------- DXF ---------- */
 const cutCount=d=>{const e=d.split('ENTITIES')[1];return {poly:(e.match(/POLYLINE\r\n8\r\nCUT/g)||[]).length,circ:(e.match(/CIRCLE\r\n8\r\nCUT/g)||[]).length,sheet:(e.match(/POLYLINE\r\n8\r\nSHEET/g)||[]).length};};

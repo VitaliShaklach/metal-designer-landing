@@ -8,10 +8,11 @@ function labelPt(p){const d=polyDist(p.pts),C=p.cuts||[],D=C.map(polyDist),xs=p.
   return best;}
 // раскладка заказа o по шагам: yield {done, of} — сколько деталей уже разложено; в конце — результат
 // {sheets:[{items:[{id, name, pts, holes, cuts, engr, lab, tr}], used, len}], too:[name], W, H, stats:{sheets, fill, cutLen, pierces, mass, byKind}, empty}
-function* runOrderGen(o){const [W,H]=sheetWH(o),parts=orderParts(o),items=[],byId=[];
-  parts.forEach(({part,n,flip})=>{const lab=labelPt(part);for(let i=0;i<n;i++){const id=items.length;byId.push({part,lab});items.push({id,no:part.name,pts:part.pts,flip,shape:part.name});}});
+// детали заказа для раскладки: [{id, no, pts, flip, shape, kind, side, part}] — id по порядку, part — деталь целиком (для подписи, DXF и цифр)
+function orderItems(o){const items=[];orderParts(o).forEach(({part,n,flip})=>{for(let i=0;i<n;i++)items.push({id:items.length,no:part.name,pts:part.pts,flip,shape:part.name,kind:part.kind,side:part.side,part});});return items;}
+function* runOrderGen(o){const [W,H]=sheetWH(o),items=orderItems(o),labs=new Map(),byId=items.map(({part})=>{if(!labs.has(part))labs.set(part,labelPt(part));return {part,lab:labs.get(part)};});
   const empty=!items.length;
-  const N=empty?{sheets:[],too:[]}:yield* nestGen(items,W,H,o.gap,o.margin);
+  const N=empty?{sheets:[],too:[]}:yield* layoutGen(items,W,H,o.gap,o.margin);
   const sheets=N.sheets.map(s=>({used:s.used,len:s.len,items:s.items.map(it=>{const {part,lab}=byId[it.id],T=q=>trPt(it.tr,q);
     return {id:it.id,name:part.name,pts:it.pts,holes:part.holes.map(h=>[...T(h),h[2]]),cuts:(part.cuts||[]).map(c=>c.map(T)),engr:(part.engr||[]).map(z=>[...T([z[0],z[1]]),...T([z[2],z[3]])]),lab:T(lab),tr:it.tr};})}));
   const placed=sheets.flatMap(s=>s.items.map(it=>byId[it.id].part)),byKind={};

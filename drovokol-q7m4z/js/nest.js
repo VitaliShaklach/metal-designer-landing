@@ -28,12 +28,20 @@ function nestOrient(P,cell,r,flips=[false,true]){const out=[],seen=new Set();
     const cr=rows(core);out.push({Q,w,h,o,core:cr,dil:cr,flip,tr:{f:flip,c,s,x:-mx,y:-my}});});});});
   return out;}
 function nest(...a){const g=nestGen(...a);let v;do{v=g.next();}while(!v.done);return v.value;}
-// items: [{id, no, pts, flip, shape}]; W — длинная сторона листа (по X), H — короткая; gap — зазор между деталями, margin — отступ от края
-function* nestGen(items,W,H,gap,margin,cell=2.5,mode=2){const r=gap/2,GW=Math.floor((W-2*margin)/cell),GH=Math.floor((H-2*margin)/cell);
+// items: [{id, no, pts, flip, shape}]; W — длинная сторона листа (по X), H — короткая; gap — зазор между деталями, margin — отступ от края;
+// start — листы с уже лежащими деталями [{items:[{id, no, pts, bb, tr, area, …}]}] (#253): их место занято до поиска, новые ложатся в свободное. Без start — как раньше
+function* nestGen(items,W,H,gap,margin,cell=2.5,mode=2,start=[]){const r=gap/2,GW=Math.floor((W-2*margin)/cell),GH=Math.floor((H-2*margin)/cell);
   const OR=new Map(),orOf=o=>{const k=o.shape||o.id;if(!OR.has(k))OR.set(k,nestOrient(o.pts,cell,r,o.flip?[false,true]:[false]));return OR.get(k);};
   const it=items.map(o=>({id:o.id,no:o.no,area:Math.abs(areaS(o.pts)),or:orOf(o)})).sort((a,b)=>mode===2?Math.max(...b.or.map(o=>o.w))-Math.max(...a.or.map(o=>o.w)):b.area-a.area);
   const sheets=[],too=[];
   const newSheet=()=>{const sh={items:[],occ:new Uint8Array(GW*GH),pre:new Int32Array((GW+1)*GH),len:0,st:new Map()};sheets.push(sh);return sh;};
+  // занять клетки под лежащей деталью P, раздутой на ползазора: построчно — пересечения контура с линиями y и y ± r, отрезки шире на r; точный зазор проверяет gapOK
+  const occupy=(sh,P)=>{const ys=P.map(p=>p[1]),y0=Math.max(0,Math.floor((Math.min(...ys)-r-margin)/cell)-1),y1=Math.min(GH-1,Math.ceil((Math.max(...ys)+r-margin)/cell)+1);
+    for(let Y=y0;Y<=y1;Y++){const yc=margin+(Y+.5)*cell;let hit=false;
+      for(const y of [yc-r,yc,yc+r]){const xs=[];P.forEach((a,i)=>{const b=P[(i+1)%P.length];if((a[1]>y)!==(b[1]>y))xs.push(a[0]+(y-a[1])*(b[0]-a[0])/(b[1]-a[1]));});xs.sort((p,q)=>p-q);
+        for(let k=0;k+1<xs.length;k+=2){const X0=Math.max(0,Math.ceil((xs[k]-r-margin)/cell-.5)),X1=Math.min(GW-1,Math.floor((xs[k+1]+r-margin)/cell-.5));for(let X=X0;X<=X1;X++){sh.occ[Y*GW+X]=1;hit=true;}}}
+      if(hit){const base=Y*(GW+1);let acc=0;for(let X=0;X<GW;X++){sh.pre[base+X]=acc;acc+=sh.occ[Y*GW+X];}sh.pre[base+GW]=acc;}}};
+  let k=0;for(const s of start){const sh=newSheet();for(const o of s.items){sh.items.push({...o});occupy(sh,o.pts);sh.len=Math.max(sh.len,o.bb[2]);if(++k%10===0)yield {done:0,of:items.length};}}
   const free=(sh,R,x,y)=>{for(let ry=0;ry<R.length;ry++){const iv=R[ry];if(!iv.length)continue;const base=(y+ry)*(GW+1);for(const [a,b] of iv)if(sh.pre[base+x+b+1]-sh.pre[base+x+a])return false;}return true;};
   const gapOK=(sh,o,x,y)=>{const ox=margin+(x+o.o)*cell,oy=margin+(y+o.o)*cell,P=o.Q.map(q=>[q[0]+ox,q[1]+oy]),bx=[Math.min(...P.map(p=>p[0]))-gap,Math.min(...P.map(p=>p[1]))-gap,Math.max(...P.map(p=>p[0]))+gap,Math.max(...P.map(p=>p[1]))+gap];
     if(bx[0]<margin-.01||bx[1]<margin-.01||bx[2]>W-margin+gap+.01||bx[3]>H-margin+gap+.01)return false;
