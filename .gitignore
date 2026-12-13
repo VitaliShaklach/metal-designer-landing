@@ -5,3 +5,4 @@ playwright-report/
 from-dev/
 .playwright-mcp/
 workshop-m3k8w/models/**/*.glb
+__pycache__/

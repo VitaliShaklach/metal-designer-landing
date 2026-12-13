@@ -1,0 +1,203 @@
+// Эскизы: сцена и панель. Что выбрано и что из этого готово — pick.js
+const $ = i => document.getElementById(i), all = q => [...document.querySelectorAll(q)];
+const el = (t, p, ...kids) => { const e = Object.assign(document.createElement(t), p); e.append(...kids); return e; };
+const press = (b, on) => b.setAttribute('aria-pressed', on);
+
+const stage = $('stage'), dc = $('dc'), r = new THREE.WebGLRenderer({antialias: true, alpha: true, preserveDrawingBuffer: true}), cv = r.domElement;
+stage.prepend(cv);
+const s = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 1, 10, 20000), oc = new THREE.OrbitControls(cam, cv);
+const pc = new THREE.PerspectiveCamera();                   // камера снимка
+const sun = new THREE.DirectionalLight(0xffffff, .55);
+s.add(cam, pc, sun, new THREE.HemisphereLight(0xffffff, 0x555049, .75));
+const skin = new THREE.MeshLambertMaterial({color: 0xc9bcab, side: 2, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1});
+r.localClippingEnabled = true;
+const ink = new THREE.LineBasicMaterial({color: 0x3a312a});
+
+let LIST = null, CAMS = null;
+let st = null, dog = null;                                  // что на экране: выбор и его сетка
+let want = null;                                            // что нажали последним; пока сетка грузится, st прежний
+let v = 'free', lines = false, df = false, match = 0;         // v — free | side | head; match — доля совпадения с контуром на снимке
+
+// ---------- сетки
+const get = async u => { const q = await fetch(u, {cache: 'no-cache'}); if (!q.ok) throw new Error(u + ': ' + q.status); return q.json(); };
+const meshes = {};
+const load = id => meshes[id] = meshes[id] || get('models/' + id + '.json').then(M => {
+  const P = []; M.F.forEach(i => P.push(M.V[3 * i], M.V[3 * i + 1], M.V[3 * i + 2]));
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.computeVertexNormals();
+  const q = new THREE.Group(); q.lines = new THREE.LineSegments(new THREE.EdgesGeometry(g, 1), ink); q.add(new THREE.Mesh(g, skin), q.lines);
+  return q;
+}).catch(e => { delete meshes[id]; throw e; });             // в следующий раз пробуем снова
+const tri = () => dog.children[0].geometry.attributes.position.count / 3;
+
+// что не загрузилось: сетка, снимок или контур вида. Каждую ошибку гасит только свой успех; снимок и контур видны лишь в своём виде
+const lost = {mesh: '', photo: {}, mask: {}};
+const tell = () => { const t = lost.mesh || lost.photo[v] || lost.mask[v] || ''; $('err').textContent = t; $('err').hidden = !t; };
+
+// показать выбор: старая собака остаётся, пока не загрузится новая; нажали ещё раз — важна только последняя
+const show = async (next, note = '') => {
+  const w = want = {st: next}, id = Pick.id(LIST, next);
+  let q;
+  try { q = await load(id); } catch (e) {
+    if (want !== w) return;
+    want = null; lost.mesh = 'Не загрузилось: ' + Pick.title(LIST, next) + (st ? '. Нажмите ещё раз.' : '. Выберите модель или обновите страницу.'); tell();
+    if (st) history.replaceState(null, '', '#' + Pick.id(LIST, st));
+    return;
+  }
+  if (want !== w) return;
+  if (dog) s.remove(dog);
+  s.add(dog = q); st = next; want = null;
+  lost.mesh = ''; $('note').textContent = note; $('note').hidden = !note; $('title').textContent = Pick.title(LIST, st);
+  history.replaceState(null, '', '#' + id);
+  panel(); draw(); document.body.dataset.shown = id;
+  ahead(st.model);
+};
+// остальные сетки этой же модели — заранее и по очереди, чтобы хвост и морда переключались сразу
+const ahead = async m => {
+  for (const id of LIST.ready.filter(i => i.split('-')[0] === m)) {
+    if (want || st.model !== m) return;
+    try { await load(id); } catch (e) { return; }
+  }
+};
+
+// ---------- панель
+const aim = () => want ? want.st : st || Pick.parse(LIST, location.hash);      // что выбрано с учётом ещё не загруженного
+const choose = (key, value) => { const c = Pick.choose(LIST, aim(), key, value); show(c.st, c.note); };
+const build = () => {
+  $('pick').append(el('section', {}, el('h2', {textContent: 'Модель'}), el('div', {className: 'btns col'}, ...LIST.models.map(m => {
+    const b = el('button', {type: 'button', textContent: m.name, onclick: () => choose('model', m.id)}); b.dataset.model = m.id; return b;
+  }))));
+  for (const g of LIST.options) {
+    const box = el('section', {}, el('h2', {textContent: g.name}), el('div', {className: 'btns'}, ...g.items.map(i => {
+      const b = el('button', {type: 'button', textContent: i.name, onclick: () => choose(g.id, i.id)}); b.dataset.opt = g.id; b.dataset.val = i.id; return b;
+    })));
+    box.dataset.group = g.id; $('pick').append(box);
+  }
+};
+const soon = (b, off) => { b.disabled = off; const t = b.querySelector('small'); if (off && !t) b.append(el('small', {textContent: 'в разработке'})); if (!off && t) t.remove(); };
+const panel = () => {
+  const fixed = LIST.models.find(m => m.id === st.model).fixed;
+  all('[data-model]').forEach(b => { press(b, b.dataset.model === st.model); soon(b, !Pick.can(LIST, st, 'model', b.dataset.model)); });
+  all('[data-group]').forEach(g => g.hidden = !!fixed);
+  if (!fixed) all('[data-opt]').forEach(b => { press(b, st.opt[b.dataset.opt] === b.dataset.val); soon(b, !Pick.can(LIST, st, b.dataset.opt, b.dataset.val)); });
+};
+
+// ---------- сцена
+let size = '';
+const fit = (w, h, p) => { const q = [w, h, p].join(); if (q !== size) { size = q; r.setPixelRatio(p); r.setSize(w, h); } };
+const light = d => sun.position.copy(d).normalize().add(new THREE.Vector3(.35, .7, 0));
+const draw = () => {
+  const f = v === 'free';
+  document.body.dataset.view = v;
+  all('button[data-view]').forEach(b => press(b, b.dataset.view === v)); press($('ed'), lines); press($('df'), df);
+  $('turn').hidden = !f; $('df').hidden = f; $('mix').hidden = f || df; $('leg').hidden = f || !df;
+  for (const n in snaps) snaps[n].hidden = n !== v || df;
+  if (f || !df) delete document.body.dataset.diff;
+  cv.style.visibility = !f && df ? 'hidden' : ''; oc.enabled = f; tell();
+  if (!dog) { dc.hidden = true; return; }
+  dc.hidden = document.body.dataset.diff !== v + ':' + Pick.id(LIST, st);                                 // силуэт от прошлого выбора не показываем
+  dog.lines.visible = lines && f;
+  if (f) free(); else over();
+};
+// фигура вытянута вбок: на узкой сцене отходим дальше, чтобы влезла в ширину. Сцена сменила форму — отход пересчитываем
+const back = () => Math.max(1, 1.45 * stage.clientHeight / stage.clientWidth);
+let far = 1;
+const free = () => {
+  const W0 = stage.clientWidth, H0 = stage.clientHeight, b = back();
+  if (b !== far) { cam.position.sub(oc.target).multiplyScalar(b / far).add(oc.target); far = b; }
+  Object.assign(cv.style, {transform: '', left: 0, top: 0, opacity: 1}); skin.clippingPlanes = null;
+  fit(W0, H0, devicePixelRatio); cam.aspect = W0 / H0; cam.updateProjectionMatrix();
+  light(cam.position.clone().sub(oc.target)); r.setClearColor(0xdce0dd, 1); r.render(s, cam);
+};
+
+// ---------- совместить с фото
+const snaps = {};                                            // снимки грузим, когда понадобились
+const snap = n => {
+  if (snaps[n]) return;
+  const i = snaps[n] = el('img', {alt: n === 'head' ? 'Фото овчарки: морда спереди' : 'Фото овчарки сбоку', hidden: true, src: 'photo/' + n + '.jpg'});
+  i.onload = () => { lost.photo[n] = ''; if (v === n) draw(); };
+  i.onerror = () => { i.remove(); delete snaps[n]; lost.photo[n] = 'Фото не загрузилось. Нажмите ещё раз.'; tell(); };      // следующая отрисовка попробует снова
+  stage.insertBefore(i, cv);
+};
+const over = () => {
+  snap(v);
+  // камера снимка: поворот, наклон, 1/расстояние, масштаб, сдвиг — подобраны по контуру собаки; у модели одна на все хвосты и морды
+  const {size: [W, H], o, cut} = CAMS.views[v], [yw, pt, iD, sc, X0, Y0] = CAMS.models[st.model][v];
+  const D = 1 / iD, a = yw * Math.PI / 180, b = pt * Math.PI / 180, n = 100, F = 20000;
+  const d = new THREE.Vector3(-Math.cos(a) * Math.cos(b), Math.sin(b), Math.sin(a) * Math.cos(b));
+  fit(W, H, 1); pc.position.set(...o).addScaledVector(d, D); pc.lookAt(...o); pc.updateMatrixWorld();
+  pc.projectionMatrix.set(2 * sc * D / W, 0, 1 - 2 * X0 / W, 0, 0, 2 * sc * D / H, 2 * Y0 / H - 1, 0, 0, 0, -(F + n) / (F - n), -2 * F * n / (F - n), 0, 0, -1, 0);
+  pc.projectionMatrixInverse.copy(pc.projectionMatrix).invert();
+  skin.clippingPlanes = cut ? [new THREE.Plane(new THREE.Vector3(0, cut[1], cut[0]), -cut[2])] : null;      // морда спереди — видна только голова
+  light(d); r.setClearColor(0, 0); r.render(s, pc);
+  const W0 = stage.clientWidth, H0 = stage.clientHeight, z = Math.min(W0 / W, H0 / H), t = +$('op').value;
+  for (const e of [cv, dc, snaps[v]]) Object.assign(e.style, {transform: 'scale(' + z + ')', left: (W0 - W * z) / 2 + 'px', top: (H0 - H * z) / 2 + 'px'});
+  // до 60 проявляется модель поверх снимка, дальше уходит снимок: слева только фото, справа только модель
+  cv.style.opacity = t / 100; snaps[v].style.opacity = t <= 60 ? 1 : (100 - t) / 40;
+  if (df) diff(v, Pick.id(LIST, st));
+};
+
+const masks = {};
+const mask = async n => {
+  if (masks[n]) return masks[n];
+  const i = new Image(); i.src = 'photo/' + n + '-mask.png';
+  try { await i.decode(); } catch (e) { lost.mask[n] = 'Контур не загрузился. Нажмите ещё раз.'; throw e; }
+  lost.mask[n] = '';
+  const c = el('canvas', {width: i.width, height: i.height}), x = c.getContext('2d');
+  x.drawImage(i, 0, 0); return masks[n] = x.getImageData(0, 0, i.width, i.height).data;
+};
+// «Разница цветом»: силуэт модели против контура собаки. low — ниже этой строки не сверяем, там сам снимок
+const diff = async (n, id) => {
+  const now = () => v === n && Pick.id(LIST, st) === id && df;      // пока грузили, выбор мог смениться
+  let M;
+  try { M = await mask(n); await snaps[n].decode(); } catch (e) { if (now()) { df = false; draw(); } return; }
+  if (!now()) return;
+  const {size: [W, H], low = H} = CAMS.views[n]; dc.width = W; dc.height = H;
+  const g = dc.getContext('2d'); g.drawImage(cv, 0, 0);
+  const I = g.getImageData(0, 0, W, low), q = I.data; let both = 0, any = 0;
+  for (let i = 0; i < q.length; i += 4) {
+    const p = M[i] > 128, o = q[i + 3] > 128, c = p && o ? [186, 190, 196] : p ? [40, 120, 214] : o ? [225, 60, 60] : [255, 255, 255];
+    both += p && o; any += p || o; q[i] = c[0]; q[i + 1] = c[1]; q[i + 2] = c[2]; q[i + 3] = 255;
+  }
+  g.putImageData(I, 0, 0); if (low < H) g.drawImage(snaps[n], 0, low, W, H - low, 0, low, W, H - low);
+  match = both / any; document.body.dataset.diff = n + ':' + id; dc.hidden = false; tell();
+};
+
+const view = n => {
+  const [c, d, l] = {side: [[0, 480, -100], [-1, 0, 0], 2900], left: [[0, 480, -100], [1, 0, 0], 2900], tq: [[0, 470, 0], [-1, .22, .85], 2700], front: [[0, 500, 0], [0, .06, 1], 2700], back: [[0, 470, 0], [-.8, .2, -.9], 2700]}[n];
+  oc.target.set(...c); cam.position.copy(new THREE.Vector3(...d).normalize().multiplyScalar(l * (far = back())).add(oc.target)); oc.update(); draw();
+};
+oc.addEventListener('change', draw); addEventListener('resize', draw);
+$('ed').onclick = () => { lines = !lines; draw(); }; $('df').onclick = () => { lost.mask[v] = ''; df = !df; draw(); }; $('op').oninput = draw;
+const overlay = n => { v = n; draw(); };
+all('button[data-view]').forEach(b => b.onclick = () => overlay(b.dataset.view));
+all('[data-c]').forEach(b => b.onclick = () => view(b.dataset.c));
+
+// ---------- все фото: миниатюры и просмотр крупно
+const big = $('big'), shot = $('shot');
+let at = 0;                                                  // какой снимок открыт
+const name = k => `Фото овчарки, ${k + 1} из ${LIST.photos.length}`;
+const turn = k => {
+  const n = LIST.photos.length; at = (k + n) % n;
+  shot.src = 'photo/g-' + LIST.photos[at].id + '.jpg'; shot.alt = name(at);
+  shot.hidden = false; $('lost').hidden = true; $('count').textContent = at + 1 + ' из ' + n;
+  // кнопку прячем, а место держим, чтобы стрелки не прыгали; фокус с неё — на стрелку, иначе клавиши замолчат
+  if (!LIST.photos[at].view && document.activeElement === $('match')) $('next').focus();
+  $('match').style.visibility = LIST.photos[at].view ? '' : 'hidden';
+};
+shot.onerror = () => { shot.hidden = true; $('lost').hidden = false; };
+const gallery = () => $('photos').append(...LIST.photos.map((f, k) => {
+  const b = el('button', {type: 'button', onclick: () => { turn(k); big.showModal(); }}, el('img', {src: 'photo/s-' + f.id + '.jpg', width: 160, height: 160, alt: name(k)}));
+  b.dataset.photo = f.id; return b;
+}));
+$('prev').onclick = () => turn(at - 1); $('next').onclick = () => turn(at + 1); $('close').onclick = () => big.close();
+$('match').onclick = () => { const n = LIST.photos[at].view; big.close(n); overlay(n); };
+big.onkeydown = e => { const d = {ArrowLeft: -1, ArrowRight: 1}[e.key]; if (d) { e.preventDefault(); turn(at + d); } };
+big.onclick = e => { if (e.target === big || e.target === shot.parentNode) big.close(); };      // мимо снимка
+// закрыли: обычно — на миниатюру последнего снимка, после «Совместить» — на кнопку вида, под ней ползунок
+big.onclose = () => { (document.querySelector(`button[data-view="${big.returnValue}"]`) || all('[data-photo]')[at]).focus(); big.returnValue = ''; };
+
+addEventListener('hashchange', () => { if (LIST && !((want || st) && location.hash === '#' + Pick.id(LIST, aim()))) show(Pick.parse(LIST, location.hash)); });
+(async () => {
+  [LIST, CAMS] = await Promise.all([get('list.json'), get('cams.json')]); build(); gallery(); view('side');
+  await show(Pick.parse(LIST, location.hash));
+})().catch(() => { lost.mesh = 'Страница не загрузилась, обновите её.'; tell(); });

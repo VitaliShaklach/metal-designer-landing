@@ -34,6 +34,7 @@
 - `tools/lynx-capture.js` — сборщик `lynx/` из `from-dev/art/private/lynx.html` (только для разработки, на сайт не влияет). `from-dev/` только читает: отдаёт её через `python -m http.server` на 127.0.0.1 и снимает страницу в Playwright. Исходные фото для `photo-1..3.jpg` берёт из `from-dev/lynx_meshy/`.
 - `from-dev/` — копия `C:\dev\metal-designer` (без `.git` и `node_modules`) на 19.11.2026 плюс `C:\dev\lynx_meshy` в `from-dev/lynx_meshy/`: исходники и кухня фигур (`art/private/`, `art/tools/`, модели Meshy). Только локально, в git не идёт (`.gitignore`), бэкап не нужен — решение Виталия. Около 335 МБ; в `.vscode/settings.json` исключена из поиска и слежения.
 - `editor/` — редактор: `index.html` (главная), `mangal/` и `lynx/` (у каждой свои `js/`, `css/`, `img/`, `tools/smoke.js`), `editor.css` (общий вид главной и полосы сверху), `img/` (картинки карточек), `common/` — общее для всех изделий: `calc.js` (кнопка «Рассчитать»: тяжёлый расчёт только по ней, результат держится, пока не поменялся ключ задания; тест `calc.test.js`).
+- `eskizy-t8w2k/` — «Эскизы»: варианты фигуры, которая ещё не согласована. 5 моделей, у каждой одни и те же опции (хвост, морда, наложение на фото); каждое сочетание — готовая сетка в `models/`, список — `list.json`. Логика выбора — `pick.js`, сцена и панель — `app.js`. Страницу показывают заказчику, поэтому на ней и в её файлах нет ссылок на мастерскую и упоминаний о ней; сюда ведут кнопка «Эскизы» в мастерской и пункт скрытого меню «Всех изделий» (решение Виталия, 13.12.2026). В мастерскую модель идёт только согласованная. Как добавить вариант — `tools/eskizy/README.md`.
 - `tests/` — автотесты: `unit/` (расчёты, ссылка, листы, карты в Node), `e2e/` (страница в браузере), `engine.js` и `golden.json` (стенд движка и собственный замороженный эталон цифр лендинга; с `C:\dev` не сверяется), `serve.py` (локальный сервер).
 - `package.json`, `playwright.config.js` — только для тестов; на сайт не влияют, `node_modules/` в git не попадает.
 - `docs/superpowers/specs/` — документы дизайна; `docs/superpowers/plans/` — планы работ.
@@ -56,6 +57,8 @@ NODE_OPTIONS=--use-system-ca npx playwright test    # страница: desktop 
 2. **После правки** — e2e только затронутой области и только desktop (таблица ниже). Правки лендинга не бывает: он заморожен.
 3. **Полный прогон (desktop + phone)** — только по команде Виталия. Запускает его Claude в отдельном окне по правилу `test-progress`.
 
+**Эскизы — исключение из всех трёх уровней** (решение Виталия, 13.12.2026). Правка только в `eskizy-t8w2k/` и `tools/eskizy/` — гоняем один `npx playwright test tests/e2e/eskizy.spec.js` (~1 мин), и всё: ни `npm test`, ни `npm run test:editor`, ни тесты других фигур — ни перед коммитом, ни перед push, ни перед вливанием в `master`. Страница связана только с мастерской и только ссылкой. Меняли ещё что-то — для этого «чего-то» действуют обычные уровни.
+
 **Перед вливанием в `master` уже проверенное заново не гоняем** (решение Виталия, 29.11.2026). Если уровни 1 и 2 прошли на этом коде и после них код не менялся, вливаем без прогонов. Код менялся или при слиянии был конфликт — сначала проверяем то, что изменилось.
 
 | Область | Команда (с `NODE_OPTIONS=--use-system-ca`) |
@@ -63,6 +66,7 @@ NODE_OPTIONS=--use-system-ca npx playwright test    # страница: desktop 
 | Мангал редактора | `npx playwright test tests/e2e/editor-mangal.spec.js --project=desktop` |
 | Рысь редактора | `npx playwright test tests/e2e/editor-lynx.spec.js --project=desktop` |
 | Главная редактора | `npx playwright test tests/e2e/editor-home.spec.js --project=desktop` |
+| Эскизы | `npx playwright test tests/e2e/eskizy.spec.js` (desktop и phone) |
 | Овчарка (мастерская) | `npx playwright test tests/e2e/shepherd-flat.spec.js tests/e2e/shepherd-light.spec.js tests/e2e/shepherd-markup.spec.js --project=desktop` |
 
 Тяжёлым тестам (раскрой, чертежи, карты по «Рассчитать») — `test.slow()` в самом тесте; общий таймаут в `playwright.config.js` не трогаем. После тестов — глазами на десктопе и на телефоне.

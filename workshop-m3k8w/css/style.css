@@ -238,8 +238,9 @@ svg.cutsk .fl{fill:var(--accent);fill-opacity:.25}
 .inp:focus{outline:2px solid var(--accent);outline-offset:0}
 .pick .inp{min-width:220px;font-size:14px;padding:7px 10px;background:var(--panel)}
 .btns{display:flex;flex-wrap:wrap;gap:6px}
-.btns button,.xyz button,.row2 button,.wide,.axes button,.vbar button{font:inherit;font-size:13px;padding:6px 10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
-.btns button:hover,.xyz button:hover,.row2 button:hover,.wide:hover,.axes button:hover,.vbar button:hover{border-color:var(--accent);color:var(--accent)}
+.btns button,.btns a,.xyz button,.row2 button,.wide,.axes button,.vbar button{font:inherit;font-size:13px;padding:6px 10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+.btns a{display:inline-flex;align-items:center;line-height:normal;text-decoration:none}
+.btns button:hover,.btns a:hover,.xyz button:hover,.row2 button:hover,.wide:hover,.axes button:hover,.vbar button:hover{border-color:var(--accent);color:var(--accent)}
 .danger{color:#b3261e!important}
 .controls .grp{display:flex!important;flex-direction:column;gap:8px}
 .controls .grp[hidden]{display:none!important}   /* блок оригинала (#146) скрыт у рабочей фигуры: правило выше с !important иначе сильнее [hidden] */

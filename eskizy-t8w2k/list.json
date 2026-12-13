@@ -1,0 +1,43 @@
+{
+ "title": "Овчарка",
+ "start": "step2-out-orig",
+ "models": [
+  {"id": "step2", "name": "Шаг, как на фото"},
+  {"id": "step", "name": "Шаг"},
+  {"id": "show", "name": "Выставочная"},
+  {"id": "stand", "name": "Стойка как на фото"},
+  {"id": "was", "name": "Было", "fixed": true}
+ ],
+ "options": [
+  {"id": "tail", "name": "Хвост", "shown": "показан", "items": [{"id": "down", "name": "опущен"}, {"id": "out", "name": "вытянут"}, {"id": "sabre", "name": "саблей"}]},
+  {"id": "muzzle", "name": "Морда", "shown": "показана", "items": [{"id": "orig", "name": "как была"}, {"id": "deep", "name": "глубже"}]}
+ ],
+ "ready": [
+  "step2-down-orig",
+  "step2-down-deep",
+  "step2-out-orig",
+  "step2-out-deep",
+  "step2-sabre-orig",
+  "step2-sabre-deep",
+  "step-down-orig",
+  "step-down-deep",
+  "step-out-orig",
+  "step-out-deep",
+  "step-sabre-orig",
+  "step-sabre-deep",
+  "show-down-orig",
+  "show-down-deep",
+  "show-out-orig",
+  "show-out-deep",
+  "show-sabre-orig",
+  "show-sabre-deep",
+  "stand-down-orig",
+  "stand-down-deep",
+  "stand-out-orig",
+  "stand-out-deep",
+  "stand-sabre-orig",
+  "stand-sabre-deep",
+  "was"
+ ],
+ "photos": [{"id": "9902", "view": "side"}, {"id": "9901"}, {"id": "9921"}, {"id": "0345", "view": "head"}, {"id": "0346"}, {"id": "0347"}, {"id": "0367"}]
+}

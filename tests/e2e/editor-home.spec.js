@@ -60,14 +60,14 @@ test('home: на телефоне без горизонтальной прокр
 });
 
 // Пасхалка (#197): 2 быстрых клика (тапа) по надписи — меню скрытых страниц
-const HIDDEN = [['Доберман', 'dog-k7q2m'], ['Мастерская', 'workshop-m3k8w'], ['Конь', 'horse-r4t9p'], ['Каркас', 'karkas-w5n8x'], ['Дровокол', 'drovokol-q7m4z']];
+const HIDDEN = [['Доберман', 'dog-k7q2m'], ['Мастерская', 'workshop-m3k8w'], ['Эскизы', 'eskizy-t8w2k'], ['Конь', 'horse-r4t9p'], ['Каркас', 'karkas-w5n8x'], ['Дровокол', 'drovokol-q7m4z']];
 
 async function tapBrand(page, info, times) {
   const brand = page.locator('.home .top .brand');
   for (let i = 0; i < times; i++) await (info.project.name === 'phone' ? brand.tap() : brand.click());
 }
 
-test('home: 2 быстрых клика по надписи открывают меню из 5 ссылок', async ({page}, info) => {
+test('home: 2 быстрых клика по надписи открывают меню из 6 ссылок', async ({page}, info) => {
   await openEditor(page, '/editor/');
   const menu = page.locator('.egg');
   await expect(menu).toBeHidden();
@@ -130,10 +130,11 @@ test('home: меню целиком на экране, надпись не вы�
 });
 
 test('home: скрытые страницы не ссылаются друг на друга', () => {
+  const ALLOWED = {'workshop-m3k8w': ['eskizy-t8w2k']};       // только из мастерской в эскизы, обратно пути нет (#249)
   for (const [, dir] of HIDDEN) {
     const html = fs.readFileSync(path.join(__dirname, '../..', dir, 'index.html'), 'utf8');
     const hrefs = [...html.matchAll(/href="([^"]*)"/g)].map(m => m[1]);
     expect(hrefs.length).toBeGreaterThan(0);
-    expect(hrefs.filter(h => HIDDEN.some(([, other]) => other !== dir && h.includes(other))), dir).toEqual([]);
+    expect(hrefs.filter(h => HIDDEN.some(([, other]) => other !== dir && h.includes(other) && !(ALLOWED[dir] || []).includes(other))), dir).toEqual([]);
   }
 });
