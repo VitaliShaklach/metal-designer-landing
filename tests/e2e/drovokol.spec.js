@@ -271,6 +271,50 @@ test('drovokol: «Что купить» — новый комплект; нак�
   await expect(buy).not.toContainText('Труба');
 });
 
+// четырёхугольники CUT из DXF: стороны (короткая, длинная) и середина — по ним видно пазы и распорки, как бы их ни повернула раскладка
+function cutQuads(txt) {
+  return txt.split('\r\n0\r\nPOLYLINE\r\n8\r\nCUT\r\n').slice(1).map(s => [...s.split('SEQEND')[0].matchAll(/VERTEX\r\n8\r\nCUT\r\n10\r\n(\S+)\r\n20\r\n(\S+)/g)].map(m => [+m[1], +m[2]]))
+    .filter(P => P.length === 4).map(P => {
+      const side = [0, 1].map(i => Math.round(Math.hypot(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1]) * 10) / 10).sort((a, b) => a - b);
+      return {size: side.join(' × '), c: [0, 1].map(k => P.reduce((a, q) => a + q[k], 0) / 4)};
+    });
+}
+// расстояния от каждого паза до ближайшего другого (пара пазов одного уха), мм
+const slotSteps = quads => { const S = quads.filter(q => q.size === '5.4 × 24.4'); return S.map(a => Math.round(Math.min(...S.filter(b => b !== a).map(b => Math.hypot(a.c[0] - b.c[0], a.c[1] - b.c[1]))) * 10) / 10); };
+
+/* ---------- приёмка (#256) ---------- */
+test('drovokol: «без лого» — в DXF ровно 14 контуров на CUT, подписей нет (#256)', async ({page}) => {
+  test.slow();
+  const r = await openEditor(page, URL);
+  await page.selectOption('#oLogo', 'none');
+  await calc(page);
+  const txt = await dxf(page);
+  expect(cutPolys(txt)).toBe(14);
+  expect(txt).toContain('\r\n8\r\nENGRAVE\r\n');   // «ЛЕЗВИЕ» на ручке без лого не пропадает
+  expect(txt).not.toMatch(/NaN|\r\nM?TEXT\r\n/);
+  expect(r.errors).toEqual([]);
+});
+
+test('drovokol: ход ножа 3 → 2 — щель 7, расчёт устарел, в DXF пазы ближе на 1 мм и распорки шириной 7 (#256)', async ({page}) => {
+  test.slow();
+  const r = await openEditor(page, URL);
+  await calc(page);
+  const at3 = cutQuads(await dxf(page));
+  expect(slotSteps(at3)).toEqual(Array(6).fill(13));
+  expect(at3.filter(q => q.size === '8 × 148')).toHaveLength(2);
+  await page.click('#t-order');
+  await page.fill('#oPlay', '2');
+  await expect(page.locator('#gapNow')).toHaveText('щель 7 мм');
+  await page.click('#t-nest');
+  await expect(page.locator('#nestBox')).toBeEmpty();
+  await expect(page.locator('#bDxf')).toBeDisabled();
+  await calc(page);
+  const at2 = cutQuads(await dxf(page));
+  expect(slotSteps(at2)).toEqual(Array(6).fill(12));
+  expect(at2.filter(q => q.size === '7 × 148')).toHaveLength(2);
+  expect(r.errors).toEqual([]);
+});
+
 // все подписи чертежа в коробке
 const labels = (page, sel) => page.locator(sel + ' svg text').allTextContents();
 
