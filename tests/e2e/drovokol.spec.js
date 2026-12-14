@@ -634,6 +634,26 @@ const dxfSize = (txt, lay) => {
   return [0, 1].map(a => Math.max(...P.map(p => p[a])) - (lay === 'SHEET' ? Math.min(...P.map(p => p[a])) : 0));
 };
 
+test('drovokol: поля в паре стоят на одной высоте, «?» их не сдвигает (#258)', async ({page}) => {
+  await openEditor(page, URL);
+  await page.selectOption('#oSheet', 'own');
+  for (const width of [1440, 390, 360]) {
+    await page.setViewportSize({width, height: 900});
+    const rows = await page.locator('.panel .row2').evaluateAll(rs => rs.map(r => [...r.querySelectorAll('label')].map(l => ({id: l.htmlFor, top: Math.round(l.querySelector('input,select').getBoundingClientRect().top)}))));
+    for (const r of rows) for (const f of r) expect(f.top, `${width}: ${f.id}`).toBe(r[0].top);
+  }
+});
+
+test('drovokol: сборки A и B в одном масштабе при любых профилях (#257)', async ({page}) => {
+  await openEditor(page, URL);
+  const box = id => page.locator(`${id} svg polygon.metal:not(.hdl)`).evaluate(e => { const r = e.getBoundingClientRect(); return [r.width, r.height, r.top]; });
+  const same = async () => { const a = await box('#asmA'), b = await box('#asmB'); a.forEach((v, i) => expect(Math.abs(v - b[i])).toBeLessThan(0.5)); return a; };
+  const first = await same();
+  await page.locator('#hrows .hrow').first().locator('.hProf').selectOption('5');
+  await expect(page.locator('#asmA svg')).toHaveAttribute('data-name', 'A5');
+  expect(await same()).toEqual(first);
+});
+
 test('drovokol: размещение — вверх узко, вдоль низа низко; смена убирает расчёт (#259)', async ({page}) => {
   test.slow();
   const r = await openEditor(page, URL);

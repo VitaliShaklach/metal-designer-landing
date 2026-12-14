@@ -50,6 +50,7 @@ h1{font-family:var(--f-display);font-weight:600;text-transform:uppercase;letter-
 .panel label{display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--muted);min-width:0}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .row2[hidden]{display:none}
+.row2>label{justify-content:space-between}   /* подпись в две строки не сдвигает поле относительно соседнего */
 .inp,.panel select{font:15px var(--f-body);color:var(--ink);background:var(--bg);border:1px solid var(--line);padding:6px 8px;width:100%;min-width:0;border-radius:0}
 .inp:focus,.panel select:focus{outline:2px solid var(--accent);outline-offset:-1px}
 .note{margin:0;font-size:12px;color:var(--muted)}
@@ -218,7 +219,7 @@ svg.drw .blade{stroke:#d11;stroke-width:1.6px;vector-effect:none}
 }
 
 /* подсказки «?» (#258) */
-.lt{display:flex;align-items:center;gap:6px;min-width:0}
+.lt{display:flex;align-items:center;gap:4px;min-width:0;letter-spacing:-.2px}
 .hhead{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .qm{flex:none;width:22px;height:22px;padding:0;border-radius:50%;border:1px solid var(--line);background:var(--bg);color:var(--muted);font:700 13px/1 var(--f-mono);cursor:help;display:inline-flex;align-items:center;justify-content:center}
 .qm:hover,.qm[aria-expanded="true"]{border-color:var(--accent);color:var(--accent)}

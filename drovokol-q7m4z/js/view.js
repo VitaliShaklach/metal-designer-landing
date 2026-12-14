@@ -28,10 +28,15 @@ function sheetSVG(s,W,H){const X=x=>x,Y=y=>H-y,fs=Math.max(18,Math.min(40,H/40))
    Подписи: имя профиля (A3), угол, где стена и низ пластины; красная линия — кромка под заточку, на ручке — гравировка.
    form 't' — тёмная полоса: труба рукояти; 's' — накладка шириной с полосу. Нарисована правая пластина: при side 'L' лого на ней нет */
 const ASM_OPEN=40,TUBE_D=28,PAD_W=HANDLE.W;
+// общая рамка: крайние точки всех профилей A и B — обе сборки всегда в одном масштабе, смена профиля картинку не двигает (#257)
+let asmBoxMemo=null;
 const rotPt=(p,ang,ox,oy)=>{const c=Math.cos(deg(ang)),s=Math.sin(deg(ang));return [ox+p[0]*c-p[1]*s,oy+p[0]*s+p[1]*c];};
+function asmBox(){if(asmBoxMemo)return asmBoxMemo;const q=[...platePart('R','none').pts];
+  for(const t of ['A','B'])for(const n of Object.keys(HANDLE_PROFILES))for(const f of ['t','s'])q.push(...handlePart(t,+n,60,f).pts.map(p=>rotPt(p,180+ASM_OPEN,...PLATE_PIVOT)));
+  return asmBoxMemo={x0:Math.min(...q.map(p=>p[0]))-30,y0:Math.min(0,...q.map(p=>p[1]))-40};}
 function asmSVG(type,prof,{form='t',logo='all',side='both'}={}){const pl=platePart('R',side==='L'?'none':logo),h=handlePart(type,prof,60,form),ang=180+ASM_OPEN,[px,py]=PLATE_PIVOT,R=p=>rotPt(p,ang,px,py);
-  const hp=h.pts.map(R),xs=[...hp,...pl.pts].map(q=>q[0]),ys=[...hp,...pl.pts].map(q=>q[1]);
-  const x0=Math.min(...xs)-30,x1=PLATE.W+62,y0=Math.min(...ys,0)-40,y1=PLATE.H+40,X=x=>x-x0,Y=y=>y1-y,w=x1-x0,hh=y1-y0;
+  const hp=h.pts.map(R),{x0,y0}=asmBox();
+  const x1=PLATE.W+62,y1=PLATE.H+40,X=x=>x-x0,Y=y=>y1-y,w=x1-x0,hh=y1-y0;
   const line=(a,b,cls,extra='')=>`<line x1="${f1(X(a[0]))}" y1="${f1(Y(a[1]))}" x2="${f1(X(b[0]))}" y2="${f1(Y(b[1]))}" class="${cls}"${extra}/>`;
   const tube=[h.axis[1],h.axis[2]].map(R),knee=R(h.axis[1]),blade=h.bladeEdge.map(R);
   // труба или накладка — от плеча (переход позади) до конца хвостовика
