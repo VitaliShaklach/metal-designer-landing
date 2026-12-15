@@ -93,14 +93,14 @@ function searchTight(T,no,bw,bh,r,work){let L=r.L,box=[bw,bh];const at=(w,h)=>{c
 /* самая узкая полоса вдоль левого края полосы листа W × H (W — поперёк, H — вдоль; с отступами, дробное — вниз до целого). Генератор: yield {strip} — ширина лучшей найденной
    (пока нет — null); итог {L, box: [w, h]} или null. from — полоса, которую надо превзойти (найденная у́же неё); null — заказ ещё не лёг на один лист: все пробы на полной ширине.
    work — {n, max}, общий счётчик проверок; stop() — страховка по времени. Ширина: начать с меньшего из «from − 1» и «1,75 × нижний предел»;
-   нашли — следующая проба на 1 мм у́же найденного; SEARCH_MISS промахов подряд до первой находки — шире на 10 %, но у́же from; дошли до предела + 1 мм — конец */
+   нашли — следующая проба на 1 мм у́же найденного и снова с № 1: номер найденной пробы — сколько проб было на её ширине, столько же (не больше) пройдёт и обрезок; SEARCH_MISS промахов подряд до первой находки — шире на 10 %, но у́же from; дошли до предела + 1 мм — конец */
 function* searchGen(T,W,H,from,work,stop=()=>false){W=Math.floor(W+1e-6);H=Math.floor(H+1e-6);const M=T.margin,inH=H-2*M;if(!T.items.length||inH<=0)return null;
   let need=0;for(const o of T.items){let m=Infinity;for(const S of o.V)if(S.h<=inH+1e-6)m=Math.min(m,S.w);need=Math.max(need,m);}
   if(need===Infinity)return null;
-  const low=Math.ceil(Math.max(MIN_SHEET,2*M+need,2*M+T.area/inH)-1e-6),top=from==null?W:Math.min(W,from-1);if(top<low)return null;
+  const low=Math.ceil(Math.max(MIN_SHEET,2*M+need,2*M+T.area/inH)-1e-6),top=from==null?W:Math.min(W,from-1);if(top<low||from!=null&&from<=low+1)return null;
   let bw=from==null?top:Math.min(top,Math.ceil(1.75*low)),best=null,miss=0;
   for(let no=1;work.n<work.max&&!stop();no++){const r=searchProbe(T,no,bw,H,work);
-    if(r){best=searchTight(T,no,bw,H,r,work);bw=best.box[0]-1;if(best.box[0]<=low+1)break;}
+    if(r){best=searchTight(T,no,bw,H,r,work);bw=best.box[0]-1;no=0;if(best.box[0]<=low+1)break;}
     else if(!best&&from!=null&&++miss%SEARCH_MISS===0&&bw<top)bw=Math.min(top,Math.ceil(bw*1.1));
     yield {strip:best?best.box[0]:null};}
   return best;}

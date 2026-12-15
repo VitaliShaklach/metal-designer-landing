@@ -6,11 +6,11 @@
    4. Последний лист: его детали заново кладут rowsGen и stripGen, остаётся самая узкая полоса. Ряды умеют только полосу вдоль левого края;
       «вдоль нижнего» — та же полоса на листе, поставленном набок, повёрнутая layDown.
    5. Мелкий заказ (не больше SEARCH_FEW деталей, #262) — перебор на контурах searchGen: если заказ ещё не лёг на один лист — весь заказ на один лист (лёжа и стоя,
-      до двух третей бюджета), потом последний лист лучшей раскладки на остаток бюджета.
+      до трети бюджета), потом последний лист лучшей раскладки на остаток бюджета; «Занято» перебора проверяется повтором шага «всё на один лист» на обрезке.
    Что лучше — packBetter. «Занято» у рядов проверяется повтором rowsGen на листе точно по габариту: лёг — это «Занято», нет — весь лист; у перебора — повтором той же пробы (searchTight) */
 // пределы перебора: work — бюджет в проверках места (раскладка от него не зависит от скорости компьютера), ms — страховка по времени от начала расчёта, мс.
 // Страница шлёт их потоку вместе с заказом; тесты уменьшают work
-const LIMIT={work:3e9,ms:55000};
+const LIMIT={work:7e9,ms:55000};
 // a строго лучше b: меньше не поместившихся деталей → меньше листов → у́же полоса последнего листа → она же короче. При равенстве остаётся найденное раньше
 function packBetter(a,b,dir){const k=dir==='up'?0:1,box=(r,i)=>r.box?r.box[i]:0;
   for(const d of [b.too.length-a.too.length,b.sheets.length-a.sheets.length,box(b,k)-box(a,k),box(b,1-k)-box(a,1-k)])if(d)return d>0;return false;}
@@ -47,17 +47,22 @@ function* packGen(items,W,H,gap,margin,dir='up',lim=LIMIT){const t0=Date.now(),k
   const seek=function*(L,a,b,from,max,one){if(stop()||work.n>=max)return null;work.max=max;const lo=dir==='low',g=searchGen(searchSet(L,gap,margin),lo?b:a,lo?a:b,from,work,stop);let v;
     while(!(v=g.next()).done){const s=v.value.strip,o=best.box?best.box[k]:null;yield s==null?{sheets:best.sheets.length,strip:o}:one?{sheets:1,strip:s}:{sheets:best.sheets.length,strip:o==null?s:Math.min(o,s)};}
     const r=v.value;return r&&(lo?{L:layDown(r.L,margin),box:[r.box[1],r.box[0]]}:r);};
-  // всё на один лист, если по площади может лечь: до двух третей бюджета. Сначала лист, у которого поперёк полосы короткая сторона (так стоит обрезок «в обрез»), потом другой
-  const cap=Math.floor(lim.work*2/3),sides=(w,h)=>dir==='low'?[[w,h],[h,w]]:[[h,w],[w,h]],prev=best;
+  // всё на один лист, если по площади может лечь: до трети бюджета (столько же потом стоит проверка обрезка, а весь расчёт — не дольше 50 с). Сначала лист, у которого поперёк полосы короткая сторона (так стоит обрезок «в обрез»), потом другой
+  const cap=Math.floor(lim.work/3),sides=(w,h)=>dir==='low'?[[w,h],[h,w]]:[[h,w],[w,h]],prev=best;
   if((best.sheets.length>1||best.too.length)&&items.reduce((a,o)=>a+Math.abs(areaS(o.pts)),0)<=(W-2*margin)*(H-2*margin))
     for(const [a,b] of sides(W,H)){const r=yield* seek(items,a,b,null,cap,true);if(r)take({sheets:[sheet(r.L,a,b)],too:[],W:a,H:b,box:r.box});}
+  const got3=best!==prev?best:null;   // заказ лёг на этот лист целиком только перебором
   // последний лист лучшей раскладки — перебором, на весь остаток бюджета; найденная полоса у́же прежней
   if(!best.too.length){const S=best.sheets,L=S[S.length-1].items.map(i=>byId.get(i.id)),r=yield* seek(L,best.W,best.H,best.box[k],lim.work,false);
     if(r)take({...best,sheets:[...S.slice(0,-1),sheet(r.L,best.W,best.H)],box:r.box});}
-  // «Занято» перебора обещает обрезок: заказ на одном листе — повторить то, что на обрезке такого размера сделает шаг «всё на один лист» (пробы с № 1 на полной ширине,
-  // тот же бюджет), до первой находки. Не нашлось — остаётся раскладка без перебора: обещать можно только проверенное
-  if(best!==prev&&best.sheets.length===1){const [w2,h2]=[Math.max(...best.box),Math.min(...best.box)],T=searchSet(items,gap,margin),sim={n:0,max:cap};let hit=false;
-    for(const [a,b] of sides(w2,h2)){if(hit)break;const lo=dir==='low',g=searchGen(T,lo?b:a,lo?a:b,null,sim,stop);let v;
-      while(!(v=g.next()).done){if(v.value.strip!=null){hit=true;break;}yield {sheets:1,strip:best.box[k]};}if(!hit&&v.done&&v.value)hit=true;}
-    if(!hit)best=prev;}
+  /* «Занято» перебора обещает обрезок, если заказ на одном листе. Обрезок размером с этот лист примет заказ: шаг «всё на один лист» на нём уже нашёл раскладку (got3).
+     Обрезок меньше — повторить, что на нём сделает шаг «всё на один лист» (пробы с № 1 на полной ширине, тот же бюджет), до первой находки.
+     Не нашлось — раскладка шага «всё на один лист» с «Занято» во весь этот лист (он проверен), а без неё — раскладка без перебора: обещать можно только проверенное */
+  const fits=function*(c){if(c===prev||c.sheets.length>1)return true;
+    if(got3&&[...c.box].sort((p,q)=>p-q).join()===[W,H].map(v=>Math.floor(v+1e-6)).sort((p,q)=>p-q).join())return true;
+    const [w2,h2]=[Math.max(...c.box),Math.min(...c.box)],T=searchSet(items,gap,margin),sim={n:0,max:cap},lo=dir==='low';
+    for(const [a,b] of sides(w2,h2)){const g=searchGen(T,lo?b:a,lo?a:b,null,sim,stop);let v;
+      while(!(v=g.next()).done){if(v.value.strip!=null)return true;yield {sheets:1,strip:c.box[k]};}if(v.value)return true;}
+    return false;};
+  if(!(yield* fits(best)))best=got3?{...got3,box:[got3.W,got3.H].map(v=>Math.floor(v+1e-6))}:prev;
   return best;}
