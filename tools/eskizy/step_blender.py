@@ -136,6 +136,9 @@ for nm,(k_,t0_,t1_) in C.get('ach',{}).items():                  # голень 
 for nm,h_ in C.get('tipheel',{}).items():
     sd=-1 if '_бл_' in nm else 1;T=[np.array(t,float) for t in C['legs'][nm]];c=T[2];e=-((T[1]-c)/np.linalg.norm(T[1]-c)+(T[4]-c)/np.linalg.norm(T[4]-c));e/=np.linalg.norm(e);t=np.where(leg[sd]&(abs(P[:,1]-c[1])<60),(P[:,[2,1]]-c)@e,-1e9)
     i_=int(np.argmax(t));g=leg[sd]*np.exp(-((P-P[i_])**2).sum(1)/22**2);print('пятка',nm,P[i_].round().tolist());P[:,2]+=g*h_*e[0];P[:,1]+=g*h_*e[1]
+if 'slim' in C:                                                   # «Боня»: грудь уже, передние ноги идут за ней; голова и круп на месте
+    q=C['slim'];P[:,0]*=1-q['w']*ss(800,640,y)*ss(-260,60,z)*ss(540,470,z)
+    P[:,2]-=q['prow']*ss(330,420,z)*ss(330,400,y)*ss(720,600,y)*ss(540,470,z)
 # --- лапы на землю; ноги не трогали — и лапы как в исходной сетке (задние у неё на 6 мм выше)
 for s in (-1,1) if C['legs'] else ():
     for f,c in ((1,z>150),(0,z<-380)):

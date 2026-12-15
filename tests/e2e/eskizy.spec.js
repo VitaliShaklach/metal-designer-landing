@@ -8,13 +8,14 @@ const LIST = json('list.json');
 const mix = (...parts) => parts.reduce((a, p) => a.flatMap(x => p.map(y => x ? x + '-' + y : y)), ['']);
 const LEGS = ['asis', 'step2', 'step', 'show', 'stand'], START = 'was-asis-down-orig';
 const OLD = mix(['step2', 'step', 'show', 'stand'], ['down', 'out', 'sabre'], ['orig', 'deep']);      // прежние модели
-const NEW = mix(['was'], LEGS, ['down'], ['orig', 'deep']);                                          // «Было»: остальные хвосты ещё не собраны
+const WAS = mix(['was'], LEGS, ['down'], ['orig', 'deep']), BONYA = mix(['bonya'], LEGS, ['down'], ['orig', 'deep']);      // остальные хвосты ещё не собраны
+const NEW = [...WAS, ...BONYA];
 const IDS = [...OLD, ...NEW];
 
 test('данные: каждое готовое сочетание лежит файлом', () => {
   expect([...LIST.ready].sort()).toEqual([...IDS].sort());
   expect(fs.readdirSync(DIR + '/models').map(f => f.replace('.json', '')).sort()).toEqual([...IDS].sort());
-  expect(LIST.models.map(m => m.name)).toEqual(['Было', 'Шаг, как на фото', 'Шаг', 'Выставочная', 'Стойка как на фото']);
+  expect(LIST.models.map(m => m.name)).toEqual(['Было', 'Боня', 'Шаг, как на фото', 'Шаг', 'Выставочная', 'Стойка как на фото']);
   expect(LIST.start).toBe(START);
 });
 
@@ -28,6 +29,12 @@ test('выбор: ссылка, подпись, серое и ближайшее
   for (const bad of ['', '#e', '#was', '#was-step2', '#step-asis-out-orig', '#was-down-orig', '#bonya', '#step2-bonya-orig', '#step2-xxx-orig', '#%E0%A4%A']) expect(id(LIST, at(bad)), bad).toBe(START);
   expect(Pick.title(LIST, at('#step2-sabre-orig'))).toBe('Шаг, как на фото · хвост саблей · морда как была');
   expect(Pick.title(LIST, at('#was-step2-down-deep'))).toBe('Было · ноги: шаг, как на фото · хвост опущен · морда глубже');
+  expect(Pick.title(LIST, at('#bonya-asis-down-orig'))).toBe('Боня · ноги: как была · хвост опущен · морда как была');
+  // «Было» ↔ «Боня»: ноги, хвост и морда те же
+  for (const [a, b] of [['was-show-down-deep', 'bonya-show-down-deep'], ['bonya-step2-down-orig', 'was-step2-down-orig']]) {
+    const r = Pick.choose(LIST, at('#' + a), 'model', b.split('-')[0]);
+    expect([id(LIST, r.st), r.note]).toEqual([b, '']);
+  }
   // меняем одно — остальное на месте, исходное состояние не портится
   const from = at('#step2-sabre-deep');
   let r = Pick.choose(LIST, from, 'model', 'show');
@@ -43,16 +50,18 @@ test('выбор: ссылка, подпись, серое и ближайшее
 });
 
 // список, где у «Было» собраны все хвосты
-const FULL = {...LIST, ready: [...OLD, ...mix(['was'], LEGS, ['down', 'out', 'sabre', 'bonya'], ['orig', 'deep'])]};
+const FULL = {...LIST, ready: [...OLD, ...mix(['was', 'bonya'], LEGS, ['down', 'out', 'sabre', 'bonya'], ['orig', 'deep'])]};
 
 test('выбор: прежняя модель не знает ног и «Хвоста Бони», но возвращает их', () => {
   const Pick = require('../../eskizy-t8w2k/pick.js');
   const at = h => Pick.parse(FULL, h), id = s => Pick.id(FULL, s), go = (s, k, v) => Pick.choose(FULL, s, k, v);
   expect(Pick.title(FULL, at('#was-step2-bonya-orig'))).toBe('Было · ноги: шаг, как на фото · хвост Бони · морда как была');
   const r = go(at('#was-stand-bonya-deep'), 'model', 'step');
-  expect([id(r.st), r.note]).toEqual(['step-down-deep', '«Хвост Бони» — только для «Было», показан «опущен».']);
+  expect([id(r.st), r.note]).toEqual(['step-down-deep', '«Хвост Бони» — только для «Было» и «Боня», показан «опущен».']);
   expect(id(go(r.st, 'model', 'was').st)).toBe('was-stand-bonya-deep');
   expect(id(go(go(r.st, 'model', 'show').st, 'model', 'was').st)).toBe('was-stand-bonya-deep');      // через вторую прежнюю
+  expect(id(go(r.st, 'model', 'bonya').st)).toBe('bonya-stand-bonya-deep');
+  expect(id(go(at('#was-stand-bonya-deep'), 'model', 'bonya').st)).toBe('bonya-stand-bonya-deep');
   // на прежней модели сам выбрал хвост — он и остаётся, ноги возвращаются
   expect(id(go(go(r.st, 'tail', 'out').st, 'model', 'was').st)).toBe('was-stand-out-deep');
   expect(id(go(go(r.st, 'muzzle', 'orig').st, 'model', 'was').st)).toBe('was-stand-bonya-orig');
@@ -67,11 +76,12 @@ test('выбор: что есть у модели и что грузить за�
   const Pick = require('../../eskizy-t8w2k/pick.js');
   expect(Pick.groups(LIST, 'was').map(g => g.id)).toEqual(['legs', 'tail', 'muzzle']);
   expect(Pick.groups(LIST, 'was')[1].items.map(i => i.id)).toEqual(['down', 'out', 'sabre', 'bonya']);
+  expect(Pick.groups(LIST, 'bonya').map(g => g.items.map(i => i.id))).toEqual(Pick.groups(LIST, 'was').map(g => g.items.map(i => i.id)));
   expect(Pick.groups(LIST, 'show').map(g => g.id)).toEqual(['tail', 'muzzle']);
   expect(Pick.groups(LIST, 'show')[0].items.map(i => i.id)).toEqual(['down', 'out', 'sabre']);
-  expect(Pick.near(LIST, Pick.parse(LIST, '')).sort()).toEqual(['was-asis-down-deep', ...['show', 'stand', 'step', 'step2'].map(l => `was-${l}-down-orig`)]);
-  expect(Pick.near(FULL, Pick.parse(FULL, ''))).toHaveLength(8);      // 4 ног + 3 хвоста + 1 морда, прежних моделей нет
-  expect(Pick.near(LIST, Pick.parse(LIST, '#step-out-orig')).sort()).toEqual(['show-out-orig', 'stand-out-orig', 'step-down-orig', 'step-out-deep', 'step-sabre-orig', 'step2-out-orig', START]);
+  expect(Pick.near(LIST, Pick.parse(LIST, '')).sort()).toEqual(['bonya-asis-down-orig', 'was-asis-down-deep', ...['show', 'stand', 'step', 'step2'].map(l => `was-${l}-down-orig`)]);
+  expect(Pick.near(FULL, Pick.parse(FULL, ''))).toHaveLength(9);      // 1 модель + 4 ног + 3 хвоста + 1 морда, прежних моделей нет
+  expect(Pick.near(LIST, Pick.parse(LIST, '#step-out-orig')).sort()).toEqual(['bonya-asis-down-orig', 'show-out-orig', 'stand-out-orig', 'step-down-orig', 'step-out-deep', 'step-sabre-orig', 'step2-out-orig', START]);
 });
 
 // ---------- страница
@@ -126,10 +136,10 @@ test('4 прежние модели: у каждой хвост и морда, �
   expect(errs).toEqual([]);
 });
 
-test('«Было»: все кнопки видны, прежние варианты свёрнуты', async ({page, isMobile}) => {
+test('главные модели: все кнопки видны, прежние варианты свёрнуты', async ({page, isMobile}) => {
   const errs = await open(page, '', START);
   const vis = page.locator('#pick button:visible');
-  expect(await vis.evaluateAll(b => b.map(x => x.firstChild.textContent))).toEqual(['Было', 'как была', 'шаг, как на фото', 'шаг', 'выставочная', 'стойка как на фото', 'опущен', 'вытянут', 'саблей', 'Хвост Бони', 'как была', 'глубже']);
+  expect(await vis.evaluateAll(b => b.map(x => x.firstChild.textContent))).toEqual(['Было', 'Боня', 'как была', 'шаг, как на фото', 'шаг', 'выставочная', 'стойка как на фото', 'опущен', 'вытянут', 'саблей', 'Хвост Бони', 'как была', 'глубже']);
   expect(await page.locator('#pick section h2').allTextContents()).toEqual(['Модель', 'Ноги', 'Хвост', 'Морда']);
   expect(await pressed(page)).toEqual(['Было', 'как была', 'опущен', 'как была']);
   expect(await page.locator('#pick button:visible:disabled').evaluateAll(b => b.map(x => x.textContent))).toEqual(['вытянут', 'саблей', 'Хвост Бони'].map(t => t + 'в разработке'));
@@ -139,6 +149,10 @@ test('«Было»: все кнопки видны, прежние вариан�
   await noScroll(page);
   const box = (g, v) => page.locator(`[data-opt="${g}"][data-val="${v}"]`).boundingBox();
   const [a, b, last] = [await box('legs', 'asis'), await box('legs', 'step2'), await box('muzzle', 'deep')];
+  if (isMobile) {
+    const [p, q] = [await page.locator('[data-model="was"]').boundingBox(), await page.locator('[data-model="bonya"]').boundingBox()];
+    expect([q.y, q.x > p.x], 'модели').toEqual([p.y, true]);
+  }
   if (isMobile) for (const [g, l, r] of [['legs', 'asis', 'step2'], ['tail', 'down', 'out'], ['tail', 'sabre', 'bonya'], ['muzzle', 'orig', 'deep']]) {      // два столбца
     const [p, q] = [await box(g, l), await box(g, r)];
     expect([q.y, q.x > p.x], g + ' ' + r).toEqual([p.y, true]);
@@ -157,7 +171,7 @@ const say = id => {
   const v = id.split('-'), m = v.shift(), z = v.pop(), t = v.pop();
   return LIST.models.find(x => x.id === m).name + (v[0] ? ` · ноги: ${NAMES.legs[v[0]]}` : '') + ` · хвост ${NAMES.tail[t]} · морда ${NAMES.muzzle[z]}`;
 };
-for (const [what, ids] of [['прежние модели', OLD], ['«Было»', NEW]]) test('каждая кнопка открывает свою сетку, остальное не сбивается: ' + what, async ({page}) => {
+for (const [what, ids] of [['прежние модели', OLD], ['«Было»', WAS], ['«Боня»', BONYA]]) test('каждая кнопка открывает свою сетку, остальное не сбивается: ' + what, async ({page}) => {
   test.setTimeout(180000);
   const errs = await open(page);
   await page.click('[data-c="tq"]');
@@ -186,7 +200,7 @@ test('прежняя модель: ног и «Хвоста Бони» нет, �
   await shown(page, 'step-down-deep');
   await expect(legs).toBeHidden();
   await expect(bonya).toBeHidden();
-  await expect(page.locator('#note')).toHaveText('«Хвост Бони» — только для «Было», показан «опущен».');
+  await expect(page.locator('#note')).toHaveText('«Хвост Бони» — только для «Было» и «Боня», показан «опущен».');
   await model(page, 'was');
   await shown(page, tail);
   await expect(legs).toBeVisible();
@@ -225,7 +239,38 @@ test('заранее грузятся только сетки в одном кл
   page.on('request', r => { const m = r.url().match(/models\/(.+)\.json/); if (m) asked.push(m[1]); });
   await open(page, '', START);
   await page.waitForTimeout(1500);
-  expect(asked.sort()).toEqual([START, 'was-asis-down-deep', ...LEGS.slice(1).map(l => `was-${l}-down-orig`)].sort());
+  expect(asked.sort()).toEqual([START, 'bonya-asis-down-orig', 'was-asis-down-deep', ...LEGS.slice(1).map(l => `was-${l}-down-orig`)].sort());
+});
+
+test('«Было» ↔ «Боня»: ноги, хвост, морда и ракурс на месте', async ({page}) => {
+  const errs = await open(page, '#was-show-down-deep');
+  await page.click('[data-c="tq"]');
+  const at = await eye(page);
+  for (const [m, id] of [['bonya', 'bonya-show-down-deep'], ['was', 'was-show-down-deep'], ['bonya', 'bonya-show-down-deep']]) {
+    await model(page, m);
+    await shown(page, id);
+    expect(await pressed(page), id).toEqual([m === 'was' ? 'Было' : 'Боня', 'выставочная', 'опущен', 'глубже']);
+    expect(await eye(page), id).toEqual(at);
+  }
+  await expect(page.locator('#title')).toHaveText('Боня · ноги: выставочная · хвост опущен · морда глубже');
+  await opt(page, 'legs', 'asis');
+  await opt(page, 'muzzle', 'orig');
+  await shown(page, 'bonya-asis-down-orig');
+  await expect(page.locator('#title')).toHaveText('Боня · ноги: как была · хвост опущен · морда как была');
+  expect(errs).toEqual([]);
+});
+
+test('«Прежние варианты», раскрытые рукой, от выбора модели не закрываются', async ({page}) => {
+  await open(page, '', START);
+  await page.click('#old summary');
+  const place = () => page.locator('#old').evaluate(d => [d.offsetTop, d.offsetHeight]);      // место в панели: клик сам прокручивает к кнопке, поэтому не по экрану
+  const top = await place();
+  for (const [m, id] of [['bonya', 'bonya-asis-down-orig'], ['was', START]]) {
+    await model(page, m);
+    await shown(page, id);
+    await expect(page.locator('#old')).toHaveAttribute('open', '');
+    expect(await place(), id).toEqual(top);
+  }
 });
 
 test('ссылка на вариант; битая открывает начальный', async ({page}) => {
@@ -338,7 +383,7 @@ test('наложение: каждая модель ложится на оба �
   for (const [v, min] of [['head', .85], ['side', .6]]) {
     await look(page, v);
     if (v === 'head') await page.click('#df');
-    for (const id of IDS) {
+    for (const id of IDS.filter(i => !i.startsWith('bonya-'))) {      // у «Бони» наложения нет
       await pick(page, id);
       await page.waitForFunction(k => document.body.dataset.diff === k, v + ':' + id);
       expect(await page.evaluate(() => match), v + ' ' + id).toBeGreaterThan(min);
@@ -391,6 +436,60 @@ test('режим не сбивается, «Выключено» возвращ�
   expect(errs).toEqual([]);
 });
 
+test('у «Бони» нет наложения, «Было» возвращает режим и ползунок', async ({page}) => {
+  const errs = await open(page, '', START);
+  await look(page, 'side');
+  await onPhoto(page);
+  await slide(page, 30);
+  await page.click('#df');
+  await page.waitForFunction(k => document.body.dataset.diff === k, 'side:' + START);
+  await page.click('#df');
+  await page.waitForFunction(() => !document.body.dataset.diff);
+  const none = async what => {
+    await expect(page.locator('#overlay'), what).toBeHidden();
+    expect(await page.evaluate(() => document.body.dataset.view), what).toBe('free');
+    expect(await layers(page), what).toEqual({photo: 0, model: 1});
+    await expect(page.locator('#turn'), what).toBeVisible();
+  };
+  await model(page, 'bonya');
+  await shown(page, 'bonya-asis-down-orig');
+  await none('Боня');
+  for (const [width, height] of [[844, 390], [390, 844]]) {   // повернули экран
+    await page.setViewportSize({width, height});
+    await page.waitForTimeout(100);
+    await none(width + '×' + height);
+  }
+  // крупные фото: «Совместить с моделью» нет ни у одного
+  await thumb(page, 1).click();
+  for (let i = 1; i <= 7; i++) {
+    await expect.poll(() => page.locator('#shot').evaluate(i => i.complete && i.naturalWidth > 0)).toBe(true);
+    await expect(page.locator('#match'), 'фото ' + i).toBeHidden();
+    await page.click('#next');
+  }
+  await page.click('#close');
+  await model(page, 'was');
+  await shown(page, START);
+  await expect(page.locator('#overlay')).toBeVisible();
+  expect(await page.evaluate(() => document.body.dataset.view)).toBe('side');
+  await expect(page.locator('button[data-view="side"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#op')).toHaveValue('30');
+  await onPhoto(page);
+  expect((await layers(page)).model).toBe(.3);
+  // «Разница цветом» на «Боне» включить нельзя, у «Было» она снова считается
+  await page.click('#df');
+  await page.waitForFunction(k => document.body.dataset.diff === k, 'side:' + START);
+  await model(page, 'bonya');
+  await shown(page, 'bonya-asis-down-orig');
+  expect(await page.evaluate(() => [document.body.dataset.view, document.body.dataset.diff, document.getElementById('dc').hidden])).toEqual(['free', undefined, true]);
+  await model(page, 'was');
+  await page.waitForFunction(k => document.body.dataset.diff === k, 'side:' + START);
+  await expect(page.locator('#df')).toHaveAttribute('aria-pressed', 'true');
+  await page.click('#df');
+  await thumb(page, 1).click();
+  await expect(page.locator('#match')).toBeVisible();
+  expect(errs).toEqual([]);
+});
+
 test('сменили хвост, ноги или морду — собака на снимке не прыгает', async ({page}) => {
   await open(page, '#step2-down-orig');
   await look(page, 'side');
@@ -404,7 +503,7 @@ test('сменили хвост, ноги или морду — собака н�
   await pick(page, START);
   await shown(page, START);
   const first = await lens();
-  for (const id of NEW) {
+  for (const id of WAS) {
     await pick(page, id);
     await shown(page, id);
     expect(await lens(), id).toEqual(first);

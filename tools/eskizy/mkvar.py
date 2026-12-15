@@ -1,4 +1,4 @@
-# формулы вариантов: python mkvar.py папка [id …] → var-<id>.json; id — как на странице (list.json): <модель>-<хвост>-<морда>, у «Было» ещё ноги: was-<ноги>-<хвост>-<морда>
+# формулы вариантов: python mkvar.py папка [id …] → var-<id>.json; id — как на странице (list.json): <модель>-<хвост>-<морда>, у «Было» и «Бони» ещё ноги: was|bonya-<ноги>-<хвост>-<морда>
 import json,sys
 P=lambda p:[p[0]+68,15]   # носок: лапа плоско на земле
 def hind(H,K,C,Pn): M=[C[0]+(Pn[0]-C[0])*.6,C[1]+(Pn[1]-C[1])*.6];return [H,K,C,M,Pn,P(Pn)]
@@ -56,7 +56,8 @@ MUZZLE={'orig':{},'deep':{'muz':.16}}
 LEGKEYS=('legs','thick','thickF','heel','ach','crease','tipheel','prof','smooth','dec')
 LEGS={'asis':{'legs':{}},**{l:{q:w for q,w in V[k].items() if q in LEGKEYS} for l,k in MODEL.items()}}
 LEGS['step']=copy.deepcopy(LEGS['step']);LEGS['step']['legs']['зад_дал_'][1]=[-238,318]      # колено на 3 мм назад: иначе у корня хвоста лишнее пересечение граней
-BODY={'was':{}}
+BONYA={'slim':{'w':.07,'prow':10},'belly':[[-100,0],[0,-12],[165,-12],[235,0]]}       # «Боня»: грудь уже (w — доля ширины), перед груди ближе на prow мм, низ груди выше на 12 мм
+BODY={'was':{},'bonya':BONYA}
 TAILS={'down':{},'out':{'tail2':E1['tail2']},'sabre':{'tail2':E2['tail2']}}                             # опущен — собственный хвост «Было»
 only=sys.argv[2:];ids=[]
 def put(i,*parts):

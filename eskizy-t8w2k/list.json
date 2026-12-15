@@ -4,16 +4,17 @@
  "alias": {"was": "was-asis-down-orig"},
  "models": [
   {"id": "was", "name": "Было"},
+  {"id": "bonya", "name": "Боня", "overlay": false},
   {"id": "step2", "name": "Шаг, как на фото", "old": true},
   {"id": "step", "name": "Шаг", "old": true},
   {"id": "show", "name": "Выставочная", "old": true},
   {"id": "stand", "name": "Стойка как на фото", "old": true}
  ],
  "options": [
-  {"id": "legs", "name": "Ноги", "say": "ноги:", "shown": "показаны", "for": ["was"], "items": [
+  {"id": "legs", "name": "Ноги", "say": "ноги:", "shown": "показаны", "for": ["was", "bonya"], "items": [
    {"id": "asis", "name": "как была"}, {"id": "step2", "name": "шаг, как на фото"}, {"id": "step", "name": "шаг"}, {"id": "show", "name": "выставочная"}, {"id": "stand", "name": "стойка как на фото"}]},
   {"id": "tail", "name": "Хвост", "shown": "показан", "items": [
-   {"id": "down", "name": "опущен"}, {"id": "out", "name": "вытянут"}, {"id": "sabre", "name": "саблей"}, {"id": "bonya", "name": "Хвост Бони", "say": "Бони", "for": ["was"]}]},
+   {"id": "down", "name": "опущен"}, {"id": "out", "name": "вытянут"}, {"id": "sabre", "name": "саблей"}, {"id": "bonya", "name": "Хвост Бони", "say": "Бони", "for": ["was", "bonya"]}]},
   {"id": "muzzle", "name": "Морда", "shown": "показана", "items": [{"id": "orig", "name": "как была"}, {"id": "deep", "name": "глубже"}]}
  ],
  "ready": [
@@ -50,7 +51,17 @@
   "was-show-down-orig",
   "was-show-down-deep",
   "was-stand-down-orig",
-  "was-stand-down-deep"
+  "was-stand-down-deep",
+  "bonya-asis-down-orig",
+  "bonya-asis-down-deep",
+  "bonya-step2-down-orig",
+  "bonya-step2-down-deep",
+  "bonya-step-down-orig",
+  "bonya-step-down-deep",
+  "bonya-show-down-orig",
+  "bonya-show-down-deep",
+  "bonya-stand-down-orig",
+  "bonya-stand-down-deep"
  ],
  "photos": [{"id": "9902", "view": "side"}, {"id": "9901"}, {"id": "9921"}, {"id": "0345", "view": "head"}, {"id": "0346"}, {"id": "0347"}, {"id": "0367"}]
 }
