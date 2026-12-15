@@ -17,6 +17,21 @@ h2{margin:0 0 6px;font-size:13px;font-weight:600;color:var(--muted)}
 .btns.col{flex-direction:column;gap:4px}
 .btns.col button{flex:none;padding-inline:12px;text-align:left}
 
+#ph{display:block;width:132px;min-height:0;padding:0;margin:0 0 10px;overflow:hidden}
+#ph img{display:block;width:100%;height:auto}
+.srow{padding:2px 0 6px}
+.srow label{display:flex;justify-content:space-between;font-size:13px}
+.srow output{font-variant-numeric:tabular-nums;font-weight:600}
+.srow input{display:block;width:100%;height:32px;margin:0;accent-color:var(--accent);touch-action:pan-y}
+dl{margin:0;display:grid;grid-template-columns:1fr auto;gap:3px 10px;font-size:14px}
+dt{color:var(--muted)}dd{margin:0;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+dd.neg{color:#c0211a}
+.acts{display:flex;flex-wrap:wrap;gap:6px}.acts button{flex:1 1 auto}
+#note{flex:0 0 100%;margin:0;min-height:1.4em;font-size:13px;color:var(--muted)}
+#big{position:fixed;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;background:rgba(20,22,24,.86)}
+#big img{max-width:96vw;max-height:92dvh;object-fit:contain}
+#bigx{position:absolute;right:10px;top:10px;width:44px;min-height:44px;font-size:26px;line-height:1;padding:0}
+
 /* сцена */
 main{grid-area:1/2;display:flex;flex-direction:column;min-width:0;min-height:0}
 .bar{display:flex;flex-wrap:wrap;gap:6px;padding:10px 12px}
@@ -28,9 +43,11 @@ main{grid-area:1/2;display:flex;flex-direction:column;min-width:0;min-height:0}
 /* телефон стоя; лёжа экран низкий, там удобнее панель сбоку, как на компьютере */
 @media (max-width:800px) and (orientation:portrait){
  body{height:auto;display:block}
- main{position:sticky;top:0;z-index:2;height:56dvh;background:var(--bg);border-bottom:1px solid var(--line)}
+ main{position:sticky;top:0;z-index:2;height:60dvh;background:var(--bg);border-bottom:1px solid var(--line)}
  .bar{padding:6px;gap:4px}#turn button{flex:1 1 auto;padding:5px 6px;font-size:12px}
  #list{border:0}
  .btns button{min-height:44px}
+ .srow input{height:44px}.acts button{min-height:44px}
+ #ph{width:112px}
  .btns.col{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 }

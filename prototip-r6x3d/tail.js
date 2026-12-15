@@ -92,5 +92,63 @@
     return out;
   };
 
-  root.Tail = {mesh, curve};
+
+  // ---------- ползунки → ось
+  // [мин, макс, по умолчанию]; L, r, t, w — проценты, top, bot, up — градусы
+  const LIMITS = {L: [70, 160, 100], top: [-40, 40, 0], bot: [-40, 40, 0], up: [0, 45, 0], r: [40, 130, 100], t: [40, 130, 100], w: [50, 130, 100]};
+  const LEGS = ['asis', 'step2', 'step', 'show', 'stand'], MUZ = ['orig', 'deep'];
+  const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+  const smooth = s => s * s * (3 - 2 * s);
+  const defaults = () => { const p = {}; for (const k in LIMITS) p[k] = LIMITS[k][2]; return p; };
+  const num = (v, k) => { const [a, b, d] = LIMITS[k]; if (typeof v !== 'number' || !isFinite(v)) return d; return clamp(v, a, b); };
+
+  // Ось из ползунков. Точки оси и кончик — ломаная из 10 точек; у каждого отрезка берём длину и угол вниз от горизонтали (назад),
+  // меняем угол и длину и собираем ломаную заново от корня. По умолчанию углы и длины — свои, ось не меняется.
+  const shape = (base, q) => {
+    const p = {}; for (const k in LIMITS) p[k] = num(q && q[k], k);
+    const pts = base.ax.map(a => [a[0], a[1]]).concat([base.tip.slice(0, 2)]);
+    const n = pts.length - 1, len = [], ang = [];
+    for (let i = 0; i < n; i++) {
+      const dz = pts[i + 1][0] - pts[i][0], dy = pts[i + 1][1] - pts[i][1];
+      len.push(Math.hypot(dz, dy)); ang.push(Math.atan2(-dy, -dz) * 180 / Math.PI);
+    }
+    const total = len.reduce((a, b) => a + b, 0), cum = [0];
+    len.forEach((l, i) => cum.push(cum[i] + l));
+    const P = [pts[0].slice()];
+    for (let i = 0; i < n; i++) {
+      const s = (cum[i] + len[i] / 2) / total, wb = smooth(s), ramp = clamp((s - .8) / .2, 0, 1);
+      const a = clamp(ang[i] + p.top * (1 - wb) - p.bot * wb - p.up * ramp, -60, 89) * Math.PI / 180;
+      P.push([P[i][0] - Math.cos(a) * len[i] * p.L / 100, P[i][1] - Math.sin(a) * len[i] * p.L / 100]);
+    }
+    const f = [1, 7].map(i => cum[i] / total), q1 = f[0], q7 = f[1];     // сечения: у корня — точка 1, у кончика — точка 7
+    const ax = base.ax.map((a, j) => {
+      const u = clamp((cum[j] / total - q1) / (q7 - q1), 0, 1), k = (p.r + (p.t - p.r) * u) / 100;
+      return [P[j][0], P[j][1], a[2] * k, a[3] * p.w / 100];
+    });
+    return {ax, tip: P[n]};
+  };
+
+  // размеры в мм
+  const sizes = sh => {
+    let arc = 0; const pts = sh.ax.map(a => a.slice(0, 2)).concat([sh.tip]);
+    for (let i = 1; i < pts.length; i++) arc += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+    return {arc: Math.round(arc), rootH: Math.round(2 * sh.ax[1][2]), tipH: Math.round(2 * sh.ax[7][2]), rootW: Math.round(2 * sh.ax[1][3]), tipY: Math.round(sh.tip[1])};
+  };
+
+  // адрес: #legs=asis&muz=orig&L=100&…; неверное — по умолчанию
+  const read = hash => {
+    const q = new URLSearchParams(String(hash || '').replace(/^#/, '')), out = {legs: 'asis', muz: 'orig', p: defaults()};
+    if (LEGS.includes(q.get('legs'))) out.legs = q.get('legs');
+    if (MUZ.includes(q.get('muz'))) out.muz = q.get('muz');
+    for (const k in LIMITS) {
+      const v = q.get(k);
+      if (v === null || !/^-?\d+$/.test(v)) continue;
+      const x = +v;
+      if (x >= LIMITS[k][0] && x <= LIMITS[k][1]) out.p[k] = x;
+    }
+    return out;
+  };
+  const write = st => '#legs=' + st.legs + '&muz=' + st.muz + Object.keys(LIMITS).map(k => '&' + k + '=' + Math.round(num(st.p && st.p[k], k))).join('');
+
+  root.Tail = {mesh, curve, LIMITS, LEGS, MUZ, shape, sizes, read, write};
 })(typeof window !== 'undefined' ? window : globalThis);

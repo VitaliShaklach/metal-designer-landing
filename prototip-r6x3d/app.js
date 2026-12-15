@@ -24,7 +24,7 @@ const load = id => bodies[id] = bodies[id] || get('body/' + id + '.json').then(M
   const P = []; M.F.forEach(i => P.push(M.V[3 * i], M.V[3 * i + 1], M.V[3 * i + 2])); return solid(P);
 }).catch(e => { delete bodies[id]; throw e; });             // в следующий раз пробуем снова
 
-let base = null, legs = 'asis', muz = 'orig', body = null, tail = null, last = 0;
+let base = null, legs = 'asis', muz = 'orig', body = null, tail = null, last = 0, P = Tail.read('').p;
 const say = t => { $('err').textContent = t; $('err').hidden = !t; };
 const press = () => document.querySelectorAll('[data-k]').forEach(b => b.setAttribute('aria-pressed', (b.dataset.k === 'legs' ? legs : muz) === b.dataset.v));
 
@@ -39,7 +39,7 @@ const show = async () => {
     s.add(body = q); say(''); document.body.dataset.shown = id; draw();
   } catch (e) { if (n === last) say('Не загрузилось. Нажмите ещё раз.'); }
 };
-const pick = (k, v) => { if (k === 'legs') legs = v; else muz = v; show(); };
+const pick = (k, v) => { if (k === 'legs') legs = v; else muz = v; sync(); show(); };
 for (const [k, list, box] of [['legs', LEGS, 'legs'], ['muz', MUZ, 'muz']]) $(box).append(...list.map(([v, name]) => {
   const b = el('button', {type: 'button', textContent: name, onclick: () => pick(k, v)}); b.dataset.k = k; b.dataset.v = v; return b;
 }));
@@ -65,12 +65,49 @@ const view = n => {
 oc.addEventListener('change', draw); addEventListener('resize', draw);
 document.querySelectorAll('[data-c]').forEach(b => b.onclick = () => view(b.dataset.c));
 
+// ---------- ползунки, размеры, адрес
+const SL = [['L', 'Длина', '%'], ['top', 'Отвес сверху', '°'], ['bot', 'Назад внизу', '°'], ['up', 'Загиб кончика', '°'], ['r', 'Толщина у корня', '%'], ['t', 'Толщина на кончике', '%'], ['w', 'Ширина', '%']];
+const SZ = [['arc', 'Длина по дуге'], ['rootH', 'Толщина у корня'], ['tipH', 'Толщина на кончике'], ['rootW', 'Ширина у корня'], ['tipY', 'Кончик над землёй']];
+const note = t => $('note').textContent = t;
+SL.forEach(([k, name, u]) => {
+  const [a, b] = Tail.LIMITS[k], inp = el('input', {type: 'range', id: 's-' + k, min: a, max: b, step: 1, value: P[k]}), out = el('output', {id: 'o-' + k});
+  inp.oninput = () => { P[k] = +inp.value; rebuild(); };
+  $('sliders').append(el('div', {className: 'srow'}, el('label', {htmlFor: 's-' + k}, name, out), inp));
+});
+SZ.forEach(([k, name]) => $('sizes').append(el('dt', {textContent: name}), el('dd', {id: 'z-' + k})));
+const sync = () => { history.replaceState(null, '', Tail.write({legs, muz, p: P})); };       // без новых записей в истории
+const rebuild = () => {
+  SL.forEach(([k, , u]) => { $('s-' + k).value = P[k]; $('o-' + k).textContent = P[k] + ' ' + u; });
+  sync(); if (!base) return;
+  const sh = Tail.shape(base, P), z = Tail.sizes(sh);
+  SZ.forEach(([k]) => { $('z-' + k).textContent = z[k]; });
+  $('z-tipY').className = z.tipY < 0 ? 'neg' : '';
+  const old = tail; tail = solid(Tail.mesh(base, sh)); s.add(tail);
+  if (old) { s.remove(old); old.traverse(o => o.geometry && o.geometry.dispose()); }
+  window.__proto = {tail: tail.geometry, base, shape: sh, sizes: z}; draw();
+};
+const apply = h => { const st = Tail.read(h); legs = st.legs; muz = st.muz; P = st.p; rebuild(); show(); };
+$('reset').onclick = () => { P = Tail.read('').p; note(''); rebuild(); };
+$('copy').onclick = async () => {
+  sync();
+  try { await navigator.clipboard.writeText(location.href); note('Скопировано'); }
+  catch (e) { note('Скопируйте адрес из строки браузера'); }
+};
+addEventListener('hashchange', () => apply(location.hash));
+
+// фото: миниатюра → крупно; Esc, крестик и щелчок мимо закрывают, фокус возвращается
+const shut = () => { $('big').hidden = true; $('ph').focus(); };
+$('ph').onclick = () => { $('big').hidden = false; $('bigx').focus(); };
+$('bigx').onclick = shut;
+$('big').onclick = e => { if (e.target === $('big')) shut(); };
+addEventListener('keydown', e => { if (e.key === 'Escape' && !$('big').hidden) shut(); });
+
 (async () => {
-  view('side'); press();
+  const st = Tail.read(location.hash); legs = st.legs; muz = st.muz; P = st.p;
+  view('side'); press(); rebuild();
   try {
     base = await get('tail.json');
-    tail = solid(Tail.mesh(base)); s.add(tail);
-    window.__proto = {tail: tail.geometry, base};              // для тестов
+    rebuild();                                                // сам кладёт хвост на сцену; window.__proto — для тестов
   } catch (e) { say('Хвост не загрузился, обновите страницу.'); return; }
   await show();
 })();
