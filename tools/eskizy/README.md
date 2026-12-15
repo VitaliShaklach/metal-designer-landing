@@ -6,7 +6,7 @@
 
 Поправить грудь «Бони»: числа `BONYA` в `mkvar.py`, затем пересобрать 40 файлов `bonya-*` (`bash tools/eskizy/build.sh bonya-…` по одному или все подряд, ~4 мин), положить на страницу через `add.py`, проверить `body.py`. Поправить «Хвост Бони»: линия `TAIL_BONYA` в `mkvar.py`, пересобрать все `*-bonya-*` (у «Было» и «Бони»), проверить `body.py` и `same.py`.
 
-Фото Бони (4 крупных `g-b1…b4.jpg` и 4 миниатюры `s-b1…b4.jpg`): `python tools/eskizy/photos.py bonya`.
+Фото Бони (6 крупных `g-b1…b6.jpg` и 6 миниатюр `s-b1…b6.jpg`): `python tools/eskizy/photos.py bonya`.
 
 Python — с библиотеками из `.superpowers/py`: `export PYTHONPATH="$PWD/.superpowers/py"`. Поставить их один раз: `python -m pip install --target .superpowers/py numpy scipy opencv-python-headless`.
 

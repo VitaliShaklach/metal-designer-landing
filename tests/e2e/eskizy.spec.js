@@ -636,28 +636,28 @@ test('фото крупно: снимок и кнопки целиком на э
   }
 });
 
-test('фото Бони: 4 снимка, листаются только между собой', async ({page}) => {
+test('фото Бони: 6 снимков, листаются только между собой', async ({page}) => {
   const errs = await open(page, '#was-step2-down-orig');
   await page.locator('#bonya').scrollIntoViewIfNeeded();
   const pics = page.locator('#bonya [data-photo] img');
-  await expect(pics).toHaveCount(4);
+  await expect(pics).toHaveCount(6);
   await noScroll(page);
-  expect(await pics.evaluateAll(a => a.map(i => i.alt))).toEqual([1, 2, 3, 4].map(n => `Фото Бони, ${n} из 4`));
+  expect(await pics.evaluateAll(a => a.map(i => i.alt))).toEqual([1, 2, 3, 4, 5, 6].map(n => `Фото Бони, ${n} из 6`));
   await expect.poll(() => pics.evaluateAll(a => a.every(i => i.complete && i.naturalWidth > 0))).toBe(true);
   await bthumb(page, 2).click();
-  await expect(page.locator('#count')).toHaveText('2 из 4');
+  await expect(page.locator('#count')).toHaveText('2 из 6');
   const seen = [];
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < 6; i++) {
     await page.click('#next');
     await expect.poll(() => page.locator('#shot').evaluate(i => i.complete && i.naturalWidth > 0)).toBe(true);
     seen.push(await page.locator('#shot').getAttribute('src'));
     await expect(page.locator('#match')).toBeHidden();
   }
-  await expect(page.locator('#count')).toHaveText('2 из 4');
-  expect(seen.every(u => /\/g-b[1-4]\.jpg/.test(u))).toBe(true);
-  expect(new Set(seen).size).toBe(4);
+  await expect(page.locator('#count')).toHaveText('2 из 6');
+  expect(seen.every(u => /\/g-b[1-6]\.jpg/.test(u))).toBe(true);
+  expect(new Set(seen).size).toBe(6);
   await page.keyboard.press('ArrowLeft');
-  await expect(page.locator('#count')).toHaveText('1 из 4');
+  await expect(page.locator('#count')).toHaveText('1 из 6');
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('Escape');
   await expect(big(page)).toBeHidden();
@@ -690,7 +690,7 @@ test('подпись об авторе относится к прежним сн
 
 test('фото Бони крупно не растягиваются сверх исходного размера', async ({page}) => {
   await open(page);
-  for (const n of [1, 2, 3, 4]) {
+  for (const n of [1, 2, 3, 4, 5, 6]) {
     await bthumb(page, n).click();
     await expect.poll(() => page.locator('#shot').evaluate(i => i.complete && i.naturalWidth > 0)).toBe(true);
     const [w, nat] = await page.locator('#shot').evaluate(i => [i.getBoundingClientRect().width, i.naturalWidth]);
