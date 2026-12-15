@@ -2,7 +2,7 @@
 // Файлы js/ склеиваются и исполняются в области одной функции (не в vm, как у коня: в vm каждое обращение к глобальной функции
 // идёт через перехватчик контекста, раскладка там в ~17 раз медленнее, чем в браузере). run(s) — прямой eval в этой области
 const fs=require('fs'),path=require('path'),P=__dirname+'/../js/';
-const FILES=['geom','logo','engrave','nest','columns','strip','turn','dxf','order','calc-run','view','drawing','joint','tips'].filter(f=>fs.existsSync(P+f+'.js'));
+const FILES=['geom','logo','engrave','nest','columns','strip','turn','rows','pack','dxf','order','calc-run','view','drawing','joint','tips'].filter(f=>fs.existsSync(P+f+'.js'));
 const run=new Function(FILES.map(f=>fs.readFileSync(P+f+'.js','utf8')).join('\n;\n')+'\n;return s=>eval(s);')();
 const c=new Proxy({},{get:(_,k)=>run(String(k))});let bad=0;
 const ok=(b,t)=>{console.log((b?'ok  ':'FAIL')+' '+t);if(!b)bad++;};
@@ -18,8 +18,10 @@ const bbox=P=>{const xs=P.map(p=>p[0]),ys=P.map(p=>p[1]);return [Math.min(...xs)
 // детали не внахлёст (зазор ≥ gap) и не за краем с отступом
 // лист стоймя (#259): у результата W и H свои, но стороны — те же, что в заказе
 const layoutOK=(res,o)=>{const S=run(`sheetWH(${JSON.stringify(o)})`),[W,H]=res.W?[res.W,res.H]:S;let good=Math.max(W,H)===S[0]&&Math.min(W,H)===S[1];
-  res.sheets.forEach(s=>{s.items.forEach((a,i)=>{const [x0,y0,x1,y1]=bbox(a.pts);if(x0<o.margin-.01||y0<o.margin-.01||x1>W-o.margin+.01||y1>H-o.margin+.01)good=false;
-    s.items.forEach((b,j)=>{if(j>i&&c.polyGap(a.pts,b.pts)<o.gap-.01)good=false;});
+  // габариты сначала: дальше зазора друг от друга — контуры можно не сверять (иначе серия в 300 деталей проверяется минутами)
+  res.sheets.forEach(s=>{const B=s.items.map(a=>bbox(a.pts)),far=(p,q)=>p[0]>=q[2]+o.gap||q[0]>=p[2]+o.gap||p[1]>=q[3]+o.gap||q[1]>=p[3]+o.gap;
+    s.items.forEach((a,i)=>{const [x0,y0,x1,y1]=B[i];if(x0<o.margin-.01||y0<o.margin-.01||x1>W-o.margin+.01||y1>H-o.margin+.01)good=false;
+    s.items.forEach((b,j)=>{if(j>i&&!far(B[i],B[j])&&c.polyGap(a.pts,b.pts)<o.gap-.01)good=false;});
     if(!a.holes.every(h=>c.inPoly([h[0],h[1]],a.pts)))good=false;});});return good;};
 run("FULL={...ORDER_DEFAULT,struts:2,handles:[{type:'A',prof:1,len:60,form:'t',n:1}]}");   // полный комплект для проверок поведения: по умолчанию распорок нет, ручка без сужения
 /* ---------- пластина ---------- */
@@ -267,6 +269,17 @@ for(const p of ['left','right','bottom','top'])for(const [t,o] of [['1500 × 300
   ok(T.length===r.sheets[0].items.length&&T.every(([,x,y,fs,n])=>{const h=n.length*.6*fs/2;return +x-h>=-10.1&&+x+h<=r.W+10.1&&+y-fs/2>=-10.1&&+y+fs/2<=r.H+10.1;}),`подписи деталей целиком на картинке, ${t}, «${p}»`);}
 ok(['left','right','bottom','top'].map(p=>run(`dxfName({t:5,place:'${p}'},new Date(2026,10,25))`).slice(23)).join()==='.dxf,-sprava.dxf,-snizu.dxf,-sverhu.dxf','DXF: край виден в имени файла');
 ok(run('ORDER_DEFAULT.place')==='left'&&['right','bottom','top'].every(p=>run(`normOrder({...FULL,place:'${p}'}).place`)===p)&&['up','',null,7,'{}'].every(p=>run(`normOrder({...FULL,place:${JSON.stringify(p)}}).place`)==='left'),'заказ: четыре края, по умолчанию левый, мусор — левый');
+
+/* ---------- серия: ряды до самого верха листа (#261) ---------- */
+{const big={platesL:100,platesR:100,ears:0,handles:HS(100)};
+  for(const [p,a,w] of [['left',0,495],['bottom',1,290]]){const q=placed(big,p,'200 пластин и 100 ручек');ok(q.r.sheets.length===4&&q.box[a]<=w,`200 + 100, «${p}»: 4 листа, полоса ${q.box[a]} ≤ ${w}`);}
+  const r=run(`(g=>{let v;do{v=g.next();}while(!v.done);return v.value;})(rowsGen(orderItems(ORD(${JSON.stringify(big)},'left')),2500,1250,5,10))`),s=r.sheets[1].items;
+  ok(s.some(i=>Math.abs(i.tr.c)<1e-6)&&Math.max(...s.map(i=>i.bb[3]))>1200,'ряды: лежачие пары до самого верха листа');}
+for(const [t,o] of [['7 левых пластин без правых',{platesL:7,platesR:0,ears:3,handles:HS(1)}],['ручки трёх длин вперемешку',{platesL:6,platesR:6,ears:4,struts:2,handles:[...HS(2,'A',1,60),...HS(2,'B',2,70,'t'),...HS(2,'A',3,80)]}],
+  ['серия рядами, зазор 1',{platesL:30,platesR:30,ears:6,handles:HS(10),gap:1,sheet:'1000x2000'}],['серия рядами, зазор 20',{platesL:30,platesR:30,ears:6,handles:HS(10),gap:20,sheet:'1000x2000'}]])
+  for(const p of ['left','bottom']){const q=placed(o,p,t),old=before(o);ok(q.r.sheets.length<=old.n,`${t}, «${p}»: листов не больше, чем сейчас (${q.r.sheets.length} ≤ ${old.n})`);}
+ok(run("(()=>{const L=[{bb:[10,10,30,110],pts:[[10,10],[30,10],[30,110],[10,110]],tr:{f:false,c:1,s:0,x:10,y:10}}],D=layDown(L,10)[0];return D.bb.map(Math.round).join()+'|'+D.tr.c+','+D.tr.s;})()")==='10,10,110,30|0,1','layDown: полоса вдоль левого края встаёт вдоль нижнего, в левый нижний угол');
+ok(run("packBetter({too:[],sheets:[1],box:[200,900]},{too:[],sheets:[1,2],box:[100,100]},'up')&&packBetter({too:[],sheets:[1],box:[140,900]},{too:[],sheets:[1],box:[150,100]},'up')&&packBetter({too:[],sheets:[1],box:[900,120]},{too:[],sheets:[1],box:[150,130]},'low')&&!packBetter({too:[],sheets:[1],box:[150,900]},{too:[],sheets:[1],box:[150,900]},'up')&&packBetter({too:[],sheets:[1],box:[150,800]},{too:[],sheets:[1],box:[150,900]},'up')"),'packBetter: меньше листов, потом у́же полоса, потом короче; равные — не лучше');
 
 /* ---------- DXF ---------- */
 const cutCount=d=>{const e=d.split('ENTITIES')[1];return {poly:(e.match(/POLYLINE\r\n8\r\nCUT/g)||[]).length,circ:(e.match(/CIRCLE\r\n8\r\nCUT/g)||[]).length,sheet:(e.match(/POLYLINE\r\n8\r\nSHEET/g)||[]).length};};

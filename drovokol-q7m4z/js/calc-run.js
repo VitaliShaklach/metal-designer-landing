@@ -13,7 +13,7 @@ function labelPt(p){const d=polyDist(p.pts),C=p.cuts||[],D=C.map(polyDist),xs=p.
 function orderItems(o){const items=[];orderParts(o).forEach(({part,n,flip})=>{for(let i=0;i<n;i++)items.push({id:items.length,no:part.name,pts:part.pts,flip,shape:part.name,kind:part.kind,side:part.side,part});});return items;}
 function* runOrderGen(o){const [W0,H0]=sheetWH(o),items=orderItems(o),labs=new Map(),byId=items.map(({part})=>{if(!labs.has(part))labs.set(part,labelPt(part));return {part,lab:labs.get(part)};});
   const empty=!items.length;
-  const {dir,half}=PLACE_OF[o.place],N=empty?{sheets:[],too:[],W:W0,H:H0,box:null}:yield* quiet(placeGen(items,W0,H0,o.gap,o.margin,dir)),{W,H}=N;
+  const {dir,half}=PLACE_OF[o.place],N=empty?{sheets:[],too:[],W:W0,H:H0,box:null}:yield* packGen(items,W0,H0,o.gap,o.margin,dir),{W,H}=N;
   const sheets=N.sheets.map(s=>({used:s.used,len:s.len,items:s.items.map(i=>half?turnItem(i,2,W,H):i).map(it=>{const {part,lab}=byId[it.id],T=q=>trPt(it.tr,q);
     return {id:it.id,name:part.name,pts:it.pts,holes:part.holes.map(h=>[...T(h),h[2]]),cuts:(part.cuts||[]).map(c=>c.map(T)),engr:(part.engr||[]).map(z=>[...T([z[0],z[1]]),...T([z[2],z[3]])]),lab:T(lab),tr:it.tr};})}));
   const placed=sheets.flatMap(s=>s.items.map(it=>byId[it.id].part)),byKind={};
@@ -22,8 +22,6 @@ function* runOrderGen(o){const [W0,H0]=sheetWH(o),items=orderItems(o),labs=new M
     cutLen:placed.reduce((a,p)=>a+partCut(p),0),pierces:placed.reduce((a,p)=>a+1+p.holes.length+(p.cuts||[]).length,0),
     mass:placed.reduce((a,p)=>a+partArea(p),0)*o.t*1e-9*STEEL,byKind,box:N.box};
   return {sheets,too:N.too.map(t=>byId[t.id].part.name),W,H,stats,empty};}
-// шаги запасной раскладки: листов и полосы ещё нет
-function* quiet(g){let v;while(!(v=g.next()).done)yield {sheets:0,strip:null};return v.value;}
 function runOrder(o){const g=runOrderGen(o);let v;do{v=g.next();}while(!v.done);return v.value;}
 // DXF всего заказа: листы рядом по X через 100 мм; SHEET — контур листа, CUT — контуры и прорези (POLYLINE) и отверстия (CIRCLE), ENGRAVE — гравировка (LINE)
 const SHEET_STEP=100;
