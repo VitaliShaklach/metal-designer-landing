@@ -14,13 +14,16 @@ function partSVG(p,o={}){const xs=p.pts.map(q=>q[0]),ys=p.pts.map(q=>q[1]),x0=Ma
     +(o.dims?`<text x="${f1(X((x0+x1)/2))}" y="${f1(Y(y0)+18)}" class="dim" text-anchor="middle">${f1(x1-x0)}</text><text x="${f1(X(x1)+6)}" y="${f1(Y((y0+y1)/2))}" class="dim">${f1(y1-y0)}</text>`:'')
     +`</svg>`;}
 // лист раскладки: контур листа, детали с отверстиями и гравировкой, подписи деталей (только на странице, в DXF их нет)
-function sheetSVG(s,W,H){const X=x=>x,Y=y=>H-y,fs=Math.max(18,Math.min(40,H/40));
+function sheetSVG(s,W,H){const X=x=>x,Y=y=>H-y,fs0=Math.max(18,Math.min(40,H/40));
+  // подпись — внутри картинки (лист и поле 10 мм вокруг): буква шрифта — 0,6 кегля; шире узкого листа — мельче
+  const label=it=>{const n=it.name.length*.6,fs=Math.min(fs0,(W+20)/n),w=n*fs/2,h=fs/2,x=Math.max(w-10,Math.min(W+10-w,it.lab[0])),y=Math.max(h-10,Math.min(H+10-h,Y(it.lab[1])));
+    return `<text x="${f1(x)}" y="${f1(y)}" class="lab" font-size="${f1(fs)}" text-anchor="middle" dominant-baseline="middle">${escH(it.name)}</text>`;};
   return `<svg class="nestsvg${W<H?` tall" width="${2*(W+20)}" height="${2*(H+20)}`:''}" xmlns="http://www.w3.org/2000/svg" viewBox="-10 -10 ${W+20} ${H+20}" role="img" aria-label="Лист ${W} × ${H}">`
     +`<rect x="0" y="0" width="${W}" height="${H}" class="sheetbox"/>`
     +s.items.map(it=>`<polygon points="${svgPts(it.pts,X,Y)}" class="metal"/>`
       +it.holes.map(q=>`<circle cx="${f1(q[0])}" cy="${f1(Y(q[1]))}" r="${f1(q[2]/2)}" class="hole"/>`).join('')+cutsSVG(it.cuts,X,Y)
       +(it.engr.length?`<path class="engr" d="${it.engr.map(z=>`M${f1(z[0])} ${f1(Y(z[1]))}L${f1(z[2])} ${f1(Y(z[3]))}`).join('')}"/>`:'')
-      +`<text x="${f1(it.lab[0])}" y="${f1(Y(it.lab[1]))}" class="lab" font-size="${f1(fs)}" text-anchor="middle" dominant-baseline="middle">${escH(it.name)}</text>`).join('')
+      +label(it)).join('')
     +`</svg>`;}
 
 /* ---------- картинка сборки: пластина у стены, ручка прижата (как draw_assembly в plate.py) ----------

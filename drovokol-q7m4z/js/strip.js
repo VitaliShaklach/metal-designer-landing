@@ -1,7 +1,7 @@
 /* ---------- раскладка полосой: «вверх по левому краю» и «вдоль нижнего края» (#259, план 2026-12-14-drovokol-v2-1.md, шаги 3 и 4) ----------
    Детали начинают с левого нижнего угла и занимают самую узкую полосу, в которую все помещаются:
    'up' — полоса вдоль левого края, ищем самую узкую; внутри сначала ниже, потом левее;
-   'right' — полоса вдоль нижнего края, ищем самую низкую; внутри сначала левее, потом ниже.
+   'low' — полоса вдоль нижнего края, ищем самую низкую; внутри сначала левее, потом ниже.
    Ось m — вдоль полосы (0 — X, 1 — Y), k = 1 − m — поперёк. Ручки и пластины стоят вдоль Y, ручки не зеркалятся.
    Место ищется по самим контурам, без сетки nestGen: у той вокруг детали до 10 мм запаса, и обрезок «в обрез» она бы не приняла.
    Укладка зависит только от размеров угла листа (end): в такой же угол те же детали лягут так же — на этом держится «Занято» */
@@ -45,7 +45,7 @@ function markCells(C,it,r){const P=it.pts,b=it.bb,cell=MINI_CELL,y0=Math.max(0,M
   for(let Y=y0;Y<=y1;Y++){const yc=(Y+.5)*cell;for(const y of [yc-r,yc,yc+r]){const xs=[];P.forEach((a,i)=>{const q=P[(i+1)%P.length];if((a[1]>y)!==(q[1]>y))xs.push(a[0]+(y-a[1])*(q[0]-a[0])/(q[1]-a[1]));});xs.sort((p,q)=>p-q);
     for(let i=0;i+1<xs.length;i+=2)C.a.fill(1,Y*C.w+Math.max(0,Math.ceil((xs[i]-r)/cell-.5)),Y*C.w+Math.max(0,Math.min(C.w-1,Math.floor((xs[i+1]+r)/cell-.5))+1));}}}
 // уложить всё в угол листа до end = [x, y] (уже без отступа); не помещается — null, иначе [детали]
-function* stripFill(T,end,gap,margin,place){const m=place==='up'?1:0,k=1-m,e=1e-6,S=[];
+function* stripFill(T,end,gap,margin,dir){const m=dir==='up'?1:0,k=1-m,e=1e-6,S=[];
   for(const b of T.blocks){yield;let best=null;const rows=[...new Set([margin,...S.map(i=>r3(i.bb[m+2]+gap))])].sort((p,q)=>p-q);
     for(const v of b.variants){const z=end[k]-v.size[k];if(z<margin-e)continue;const at=new Set([margin,z]);
       // места поперёк полосы: у краёв, по кромкам лежащих и вплотную к ним на той же высоте
@@ -80,11 +80,11 @@ const STRIP_TIE=2;   // разница вдоль полосы, мм, котор
 const STRIP_FEW=30,STRIP_TRIES=40;   // «мелкий» заказ, деталей; проб ширины подряд
 /* самая узкая полоса для items в углу листа W × H; top — шире не ищем. Итог {L, box} или null.
    box — «Занято»: угол, в который эти детали ложатся той же укладкой, поэтому обрезок такого размера их примет */
-function* stripGen(items,W,H,gap,margin,place,top=Infinity){const k=place==='up'?0:1,big=i=>i.kind==='handle'||i.kind==='plate',hs=items.filter(i=>i.kind==='handle'),
+function* stripGen(items,W,H,gap,margin,dir,top=Infinity){const k=dir==='up'?0:1,big=i=>i.kind==='handle'||i.kind==='plate',hs=items.filter(i=>i.kind==='handle'),
     small=items.filter(i=>!big(i)).sort((a,b)=>Math.abs(areaS(b.pts))-Math.abs(areaS(a.pts))),T={blocks:yield* stripBlocks(items.filter(big),gap),small,mini:miniShapes(small,hs),sepK:new Map(),sepM:new Map()};
   const full=[W,H]=[W,H].map(Math.floor),hi=Math.min(full[k],top),area=items.reduce((a,i)=>a+Math.abs(areaS(i.pts)),0),
     lo=Math.max(MIN_SHEET,2*margin+Math.max(0,...T.blocks.map(b=>Math.min(...b.variants.map(v=>v.size[k]))),...small.map(i=>{const b=bbOf(i.pts);return Math.min(b[2]-b[0],b[3]-b[1]);})),2*margin+area/Math.max(1,full[1-k]-2*margin));
-  const fill=B=>stripFill(T,[B[0]-margin,B[1]-margin],gap,margin,place);
+  const fill=B=>stripFill(T,[B[0]-margin,B[1]-margin],gap,margin,dir);
   // B — угол, в который всё легло (итог L); сжимаем его до габарита деталей. В сам габарит те же детали изредка не ложатся (другие места у дальнего края) —
   // тогда берём самый тесный угол между ними, в который ложатся: «Занято» не обещает меньше, чем обрезку нужно
   const tight=function*(lim){let B=[W,H],L;B[k]=lim;if(!(L=yield* fill(B)))return null;
@@ -99,23 +99,23 @@ function* stripGen(items,W,H,gap,margin,place,top=Infinity){const k=place==='up'
 /* раскладка заказа. Полные листы — layoutGen (столбцы или прежний поиск), выбранным способом перекладывается последний: листов не больше, чем было.
    Ручка или пластина не встаёт по короткой стороне листа, а по длинной встаёт (узкий обрезок) — лист ставится стоймя: W < H.
    yield {done, of}, done только растёт; итог — как у nestGen, с W, H и box («Занято» на последнем листе) */
-function* placeGen(items,W,H,gap,margin,place='up',check=true){const N=items.length;let done=0;const tick=n=>({done:done=Math.max(done,n),of:N});
+function* placeGen(items,W,H,gap,margin,dir='up',check=true){const N=items.length;let done=0;const tick=n=>({done:done=Math.max(done,n),of:N});
   const tall=Math.max(0,...items.filter(i=>i.kind==='handle'||i.kind==='plate').map(i=>{const b=bbOf(i.pts);return (i.kind==='handle'?b[2]-b[0]:b[3]-b[1])+2*margin;}).filter(v=>v<=W)),sides=tall>H?[[H,W],[W,H]]:[[W,H],[H,W]];
   const all=function*(g){let v;while(!(v=g.next()).done)yield tick(v.value?v.value.done:0);return v.value;};
   const sheet=(L,w,h)=>{const a=L.reduce((q,o)=>q+o.area,0);return {items:L,len:Math.max(...L.map(i=>i.bb[2])),used:a/(w*h)};};
   let [w,h]=sides[0];
   // столбцами на один лист не вышло, а по площади мог бы (обрезок в обрез) — пробуем полосой на весь лист: это быстрее прежнего поиска
   if(items.reduce((a,o)=>a+Math.abs(areaS(o.pts)),0)<(W-2*margin)*(H-2*margin)){const C=yield* all(columnsGen(items,w,h,gap,margin));
-    if(C.too.length||C.sheets.length>1)for(const [a,b] of sides){const q=yield* all(stripGen(items,a,b,gap,margin,place));if(q)return {...C,W:a,H:b,sheets:[sheet(q.L,a,b)],too:[],box:q.box};}}
+    if(C.too.length||C.sheets.length>1)for(const [a,b] of sides){const q=yield* all(stripGen(items,a,b,gap,margin,dir));if(q)return {...C,W:a,H:b,sheets:[sheet(q.L,a,b)],too:[],box:q.box};}}
   let R=yield* all(layoutGen(items,w,h,gap,margin));
   // стоймя листов вышло больше, чем лёжа, — лист кладём, как раньше
   if(tall>H&&(R.too.length||R.sheets.length>1)){const q=yield* all(layoutGen(items,W,H,gap,margin));if(q.too.length<R.too.length||q.too.length===R.too.length&&q.sheets.length<R.sheets.length){R=q;[w,h]=[W,H];}}
   if(!R.sheets.length)return {...R,W:w,H:h,box:null};
-  const end=R.sheets[R.sheets.length-1].items,ids=new Set(end.map(i=>i.id)),L=items.filter(i=>ids.has(i.id)),now=usedBox(end,margin);let q=yield* all(stripGen(L,w,h,gap,margin,place,place==='up'?now[0]:Infinity));
+  const end=R.sheets[R.sheets.length-1].items,ids=new Set(end.map(i=>i.id)),L=items.filter(i=>ids.has(i.id)),now=usedBox(end,margin);let q=yield* all(stripGen(L,w,h,gap,margin,dir,dir==='up'?now[0]:Infinity));
   if(q||!check)return {...R,W:w,H:h,sheets:q?[...R.sheets.slice(0,-1),sheet(q.L,w,h)]:R.sheets,box:q?q.box:now};
   // изредка столбцы или прежний поиск плотнее полосы — остаётся их лист. Обещать можно только тот обрезок, который проверен повтором:
   // сам габарит, габарит вместе с углом полосы, если она встаёт шире, и наконец весь лист
-  const takes=function*(b){const t=yield* all(placeGen(L,Math.max(...b),Math.min(...b),gap,margin,place,false));return !t.too.length&&t.sheets.length===1;},all1=[w,h].map(Math.ceil);
+  const takes=function*(b){const t=yield* all(placeGen(L,Math.max(...b),Math.min(...b),gap,margin,dir,false));return !t.too.length&&t.sheets.length===1;},all1=[w,h].map(Math.ceil);
   if(yield* takes(now))return {...R,W:w,H:h,box:now};
-  q=yield* all(stripGen(L,w,h,gap,margin,place));const both=q&&now.map((v,a)=>Math.max(v,q.box[a]));
+  q=yield* all(stripGen(L,w,h,gap,margin,dir));const both=q&&now.map((v,a)=>Math.max(v,q.box[a]));
   return {...R,W:w,H:h,box:both&&(yield* takes(both))?both:all1};}

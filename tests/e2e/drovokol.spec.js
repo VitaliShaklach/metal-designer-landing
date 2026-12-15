@@ -247,7 +247,7 @@ test('drovokol: любая смена настройки убирает преж
     ['лого', () => page.selectOption('#oLogo', 'text')], ['где', () => page.selectOption('#oSide', 'R')],
     ['ход ножа', () => page.fill('#oPlay', '2')], ['правые', () => page.fill('#oPlatesR', '2')],
     ['уши', () => page.fill('#oEars', '4')], ['распорки', () => page.fill('#oStruts', '3')], ['металл', () => page.selectOption('#oT', '4')],
-    ['размещение', async () => { await page.click('#t-nest'); await page.selectOption('#oPlace', 'right'); }]];
+    ['размещение', async () => { await page.click('#t-nest'); await page.selectOption('#oPlace', 'bottom'); }]];
   for (const [name, change] of changes) {
     await calc(page);
     await page.click('#t-order');
@@ -658,20 +658,20 @@ test('drovokol: размещение — вверх узко, вдоль низ�
   test.slow();
   const r = await openEditor(page, URL);
   await page.click('#t-nest');
-  await expect(page.locator('#oPlace')).toHaveValue('up');
-  await expect(page.locator('#oPlace option')).toHaveText(['Вверх по левому краю', 'Вдоль нижнего края']);
+  await expect(page.locator('#oPlace')).toHaveValue('left');
+  await expect(page.locator('#oPlace option')).toHaveText(['Вверх по левому краю', 'Вверх по правому краю', 'Вдоль нижнего края', 'Вдоль верхнего края']);
   await calc(page);
   const up = await usedBox(page), cutUp = dxfSize(await dxf(page), 'CUT');
   expect(up[0]).toBeLessThan(200);
-  await page.selectOption('#oPlace', 'right');
+  await page.selectOption('#oPlace', 'bottom');
   await expect(page.locator('#nestBox')).toBeEmpty();
   await expect(page.locator('#bDxf')).toBeDisabled();
   await calc(page);
-  const right = await usedBox(page), cutRight = dxfSize(await dxf(page), 'CUT');
-  expect(right[1]).toBeLessThan(700);
-  expect(right[0]).toBeGreaterThan(up[0]);
+  const low = await usedBox(page), cutLow = dxfSize(await dxf(page), 'CUT');
+  expect(low[1]).toBeLessThan(700);
+  expect(low[0]).toBeGreaterThan(up[0]);
   // «Занято» = край деталей в DXF + отступ 10, вверх до целого
-  for (const [box, cut] of [[up, cutUp], [right, cutRight]]) for (const a of [0, 1]) expect(Math.abs(box[a] - cut[a] - 10 - 0.5)).toBeLessThanOrEqual(0.52);
+  for (const [box, cut] of [[up, cutUp], [low, cutLow]]) for (const a of [0, 1]) expect(Math.abs(box[a] - cut[a] - 10 - 0.5)).toBeLessThanOrEqual(0.52);
   expect(r.errors).toEqual([]);
 });
 
@@ -704,4 +704,78 @@ test('drovokol: несколько листов — «Занято на посл
   await calc(page);
   expect(await page.locator('#nestBox figure.sheet').count()).toBeGreaterThan(1);
   await expect(page.locator('#nestBox .stats')).toContainText('Занято на последнем листе');
+});
+
+/* ---------- четыре края листа (#260) ---------- */
+// крайние точки деталей в DXF: [x0, y0, x1, y1]
+const cutBox = txt => {
+  const P = [...txt.matchAll(/VERTEX\r\n8\r\nCUT\r\n10\r\n(\S+)\r\n20\r\n(\S+)/g)].map(m => [+m[1], +m[2]]);
+  return [0, 1].map(a => Math.min(...P.map(p => p[a]))).concat([0, 1].map(a => Math.max(...P.map(p => p[a]))));
+};
+
+test('drovokol: четыре края — полоса той же ширины у своего края, край в имени файла (#260)', async ({page}) => {
+  test.slow();
+  const r = await openEditor(page, URL), got = {};
+  await page.click('#t-nest');
+  for (const [p, tail] of [['left', ''], ['right', '-sprava'], ['bottom', '-snizu'], ['top', '-sverhu']]) {
+    await page.selectOption('#oPlace', p);
+    await expect(page.locator('#nestBox'), p).toBeEmpty();
+    await expect(page.locator('#bDxf'), p).toBeDisabled();
+    await calc(page);
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#bDxf')]);
+    expect(dl.suggestedFilename(), p).toMatch(new RegExp(`^drovokol-5mm-\\d{4}-\\d{2}-\\d{2}${tail}\\.dxf$`));
+    got[p] = {used: await usedBox(page), cut: cutBox(fs.readFileSync(await dl.path(), 'utf8'))};
+  }
+  expect(got.right.used).toEqual(got.left.used);
+  expect(got.top.used).toEqual(got.bottom.used);
+  // лист 2500 × 1250: у правого и верхнего края детали начинаются не ближе «сторона листа − Занято» от нуля и кончаются в 10 мм от края
+  for (const p of ['right', 'top']) [2500, 1250].forEach((side, a) => {
+    expect(got[p].cut[a], p).toBeGreaterThanOrEqual(side - got[p].used[a] - 0.01);
+    expect(Math.abs(side - 10 - got[p].cut[a + 2]), p).toBeLessThan(0.2);
+  });
+  for (const p of ['left', 'bottom']) for (const a of [0, 1]) expect(Math.abs(got[p].cut[a] - 10), p).toBeLessThan(0.2);
+  expect(r.errors).toEqual([]);
+});
+
+test('drovokol: выбранный край помнится после перезагрузки, остальной заказ — нет (#260)', async ({page}) => {
+  const r = await openEditor(page, URL);
+  await page.fill('#oPlatesL', '4');
+  await page.click('#t-nest');
+  await page.selectOption('#oPlace', 'top');
+  await page.reload();
+  await expect(page.locator('#oPlace')).toHaveValue('top');
+  await expect(page.locator('#oPlatesL')).toHaveValue('1');
+  await calc(page);
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#bDxf')]);
+  expect(dl.suggestedFilename()).toContain('-sverhu.dxf');   // не только список, но и расчёт
+  expect(r.errors).toEqual([]);
+});
+
+test('drovokol: мусор в памяти браузера или память закрыта — левый край, страница работает (#260)', async ({page}) => {
+  test.slow();
+  const r = await openEditor(page, URL);
+  for (const junk of ['{', '"up"', '42', 'null', '{"a":1}', '["top"]', '"toString"']) {
+    await page.evaluate(v => localStorage.setItem('md-drv-place', v), junk);
+    await page.reload();
+    await expect(page.locator('#oPlace'), junk).toHaveValue('left');
+  }
+  await page.addInitScript(() => Object.defineProperty(window, 'localStorage', {get() { throw new DOMException('закрыто', 'SecurityError'); }}));
+  await page.reload();
+  expect(await page.evaluate(() => { try { return !!localStorage; } catch (e) { return 'закрыто'; } })).toBe('закрыто');
+  await page.click('#t-nest');
+  await expect(page.locator('#oPlace')).toHaveValue('left');
+  await page.selectOption('#oPlace', 'right');
+  await calc(page);
+  await expect(page.locator('#bDxf')).toBeEnabled();
+  expect(r.errors).toEqual([]);
+});
+
+test('drovokol: подсказка «Размещение» — четыре схемы листа (#260)', async ({page}) => {
+  await openEditor(page, URL);
+  await page.click('#t-nest');
+  await page.click('.qm[data-tip="placement"]');
+  await expect(page.locator('#tipfig polygon.sheetbox')).toHaveCount(4);
+  await expect(page.locator('#tipfig polygon.hl')).toHaveCount(4);
+  await expect(page.locator('#tipfig text')).toHaveText(['слева', 'справа', 'снизу', 'сверху']);
+  await expect(page.locator('#tip')).toContainText('С какого края занимать лист');
 });

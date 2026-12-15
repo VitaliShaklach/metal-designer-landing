@@ -1,7 +1,11 @@
 /* ---------- страница дровокола: вкладки, панель заказа, «Рассчитать», DXF ---------- */
 const $=id=>document.getElementById(id);
 const fmt=(v,d=0)=>v.toLocaleString('ru-RU',{minimumFractionDigits:d,maximumFractionDigits:d});
-let ORDER=normOrder(ORDER_DEFAULT);   // заказ при открытии — по умолчанию, в браузере не запоминаем (решение грилинга 4)
+// память браузера — копия store из editor/mangal/js/ui.js: закрыта или в ней мусор — null
+const store=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage.getItem(k)||'null');localStorage.setItem(k,JSON.stringify(v));}catch(e){return null;}};
+// заказ при открытии — по умолчанию, в браузере не запоминаем (решение грилинга 4); помним только край листа, как в мангале (#260)
+const PLACE_KEY='md-drv-place';
+let ORDER=normOrder({...ORDER_DEFAULT,place:store(PLACE_KEY)});
 
 /* ---------- вкладки (как у мангала и коня): клик и стрелки ---------- */
 const TABS=[...document.querySelectorAll('.tabbar [role=tab]')];
@@ -29,7 +33,7 @@ function orderViews(){const o=ORDER,L=buyList(o);
   showAsm('A',SEL.A);showAsm('B',SEL.B);earPaint($('earSvg'),o,tipHL());tipsRefresh();
   $('buyBox').innerHTML=L.length?`<table class="buy"><thead><tr><th>Что</th><th>Размер</th><th>Штук</th></tr></thead><tbody>${L.map(r=>`<tr><td>${escH(r.name)}</td><td>${escH(r.size)}</td><td>${r.n}</td></tr>`).join('')}</tbody></table>`:'<p class="empty">Покупать нечего: в заказе нет деталей</p>';}
 $('panel').addEventListener('input',onOrderChange);
-$('oPlace').addEventListener('change',onOrderChange);   // «Размещение» — не в панели, а рядом с «Рассчитать»
+$('oPlace').addEventListener('change',()=>{onOrderChange();store(PLACE_KEY,ORDER.place);});   // «Размещение» — не в панели, а рядом с «Рассчитать»
 $('panel').addEventListener('change',()=>{onOrderChange();writeOrder();});
 
 /* ---------- ручки: картинки сборки, миниатюры A1–B5, строки заказа ---------- */

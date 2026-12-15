@@ -2,7 +2,7 @@
 // Файлы js/ склеиваются и исполняются в области одной функции (не в vm, как у коня: в vm каждое обращение к глобальной функции
 // идёт через перехватчик контекста, раскладка там в ~17 раз медленнее, чем в браузере). run(s) — прямой eval в этой области
 const fs=require('fs'),path=require('path'),P=__dirname+'/../js/';
-const FILES=['geom','logo','engrave','nest','columns','strip','dxf','order','calc-run','view','drawing','joint','tips'].filter(f=>fs.existsSync(P+f+'.js'));
+const FILES=['geom','logo','engrave','nest','columns','strip','turn','dxf','order','calc-run','view','drawing','joint','tips'].filter(f=>fs.existsSync(P+f+'.js'));
 const run=new Function(FILES.map(f=>fs.readFileSync(P+f+'.js','utf8')).join('\n;\n')+'\n;return s=>eval(s);')();
 const c=new Proxy({},{get:(_,k)=>run(String(k))});let bad=0;
 const ok=(b,t)=>{console.log((b?'ok  ':'FAIL')+' '+t);if(!b)bad++;};
@@ -167,7 +167,7 @@ ok(run("normOrder({...FULL,play:'2.5'}).play")===2.5&&run("normOrder({...FULL,pl
   ok(near((b[1][0]+b[1][2]-b[0][0]-b[0][2])/2,10)&&near(q[3]-q[1],6),'заказ: металл и ход ножа доходят до пазов в ушах и ширины распорок');}
 ok(new Set(run("['all','text','icon','none'].map(logo=>orderKey({...FULL,logo}))")).size===4,'ключ меняется от состава лого');
 ok(new Set(run("['both','L','R'].map(side=>orderKey({...FULL,side}))")).size===3,'ключ меняется от стороны');
-{const same=['platesL:2','platesR:2','ears:4','struts:3','play:2','t:4','gap:6','margin:12',"place:'right'","sheet:'1500x3000'","handles:[{type:'A',prof:1,len:60,form:'s',n:1}]","handles:[{type:'A',prof:1,len:60,form:'t',n:2}]"].filter(d=>run(`orderKey(FULL)===orderKey({...FULL,${d}})`));
+{const same=['platesL:2','platesR:2','ears:4','struts:3','play:2','t:4','gap:6','margin:12',"place:'bottom'","sheet:'1500x3000'","handles:[{type:'A',prof:1,len:60,form:'s',n:1}]","handles:[{type:'A',prof:1,len:60,form:'t',n:2}]"].filter(d=>run(`orderKey(FULL)===orderKey({...FULL,${d}})`));
   ok(!same.length,'ключ меняется от каждой настройки заказа'+(same.length?' — не меняется от '+same.join('; '):''));}
 
 /* ---------- раскладка ---------- */
@@ -221,20 +221,43 @@ const placed=(o,place,t)=>{const q=`ORD(${JSON.stringify(o)},'${place}')`,f=run(
 const fitsBox=(o,place,box)=>{const r=run(`runOrder(ORD(${JSON.stringify({...o,sheet:'own',sw:box[0],sl:box[1]})},'${place}'))`);return r.sheets.length===1&&!r.too.length&&Math.min(r.W,r.H)===Math.min(...box)&&Math.max(r.W,r.H)===Math.max(...box);};
 const HS=(n,type='A',prof=1,len=60,form='s')=>[{type,prof,len,form,n}],two={platesL:1,platesR:1,ears:3,struts:2,handles:HS(2)},ser={platesL:20,platesR:20,ears:60,struts:40,handles:HS(20)};
 // ширина, которую занимает нынешняя раскладка (столбцы или прежний поиск) на последнем листе, и её число листов
-const before=o=>run(`(()=>{const o=ORD(${JSON.stringify(o)},'up'),[W,H]=sheetWH(o),g=layoutGen(orderItems(o),W,H,o.gap,o.margin);let v;do{v=g.next();}while(!v.done);const S=v.value.sheets,L=S[S.length-1].items;return {n:S.length,w:Math.max(...L.map(i=>i.bb[2]))+o.margin};})()`);
+const before=o=>run(`(()=>{const o=ORD(${JSON.stringify(o)},'left'),[W,H]=sheetWH(o),g=layoutGen(orderItems(o),W,H,o.gap,o.margin);let v;do{v=g.next();}while(!v.done);const S=v.value.sheets,L=S[S.length-1].items;return {n:S.length,w:Math.max(...L.map(i=>i.bb[2]))+o.margin};})()`);
 for(const [t,o] of [['заказ по умолчанию',{}],['2 ручки, пара, 3 уха, 2 распорки',two],['серия 40 / 20 / 60 / 40',ser],['разные ручки',{ears:6,struts:4,platesL:2,platesR:3,handles:[...HS(2,'A',1,80,'t'),...HS(1,'B',3,70),...HS(1,'B',5,60)]}],['только пластины',{platesL:2,platesR:2,ears:0,handles:[]}],['только мелочь',{platesL:0,platesR:0,ears:5,struts:3,handles:[]}],['зазор 1, отступ 0',{...two,gap:1,margin:0}],['зазор 20, металл 3',{...two,gap:20,t:3,play:1}]]){
-  const old=before(o),U=placed(o,'up',t),R=placed(o,'right',t);
+  const old=before(o),U=placed(o,'left',t),R=placed(o,'bottom',t);
   ok(U.r.sheets.length<=old.n&&R.r.sheets.length<=old.n,`${t}: листов не больше, чем сейчас (${U.r.sheets.length} и ${R.r.sheets.length} ≤ ${old.n})`);
   ok(U.box[0]<=Math.ceil(old.w)&&R.box[1]<=U.box[1],`${t}: вверх не шире, чем сейчас (${U.box.join(' × ')}, было ${old.w.toFixed(0)}), вдоль низа не выше, чем вверх (${R.box.join(' × ')})`);
-  for(const [p,q] of [['up',U],['right',R]]){const L=q.r.sheets[q.r.sheets.length-1].items,far=a=>Math.max(...L.flatMap(i=>i.pts.map(z=>z[a])))+q.o.margin;
+  for(const [p,q] of [['left',U],['bottom',R]]){const L=q.r.sheets[q.r.sheets.length-1].items,far=a=>Math.max(...L.flatMap(i=>i.pts.map(z=>z[a])))+q.o.margin;
     ok(q.box.every((v,a)=>Number.isInteger(v)&&v>=far(a)-1e-6),`${t}, «${p}»: «Занято» — целые мм вместе с отступом`);
     ok(fitsBox(o,p,q.box),`${t}, «${p}»: обрезок ${q.box.join(' × ')} принимает тот же заказ целиком`);}}
 
 // тесный обрезок и заказы, где столбцы плотнее полосы: «Занято» и там не обещает лишнего, а вверх не шире прежнего
-for(const [t,o,ps] of [['тесный лист 420 × 859',{platesL:2,platesR:2,ears:3,margin:5,sheet:'own',sw:420,sl:859,handles:HS(2,'B',1,70)},['up','right']],['тесный лист 280 × 1108',{t:4,platesL:0,platesR:2,ears:0,struts:2,margin:5,sheet:'own',sw:280,sl:1108,handles:HS(2,'B',2,70,'t')},['up','right']],
-  ['2 Пл, 16 Пп, 3 ручки B3-80',{platesL:2,platesR:16,ears:0,handles:HS(3,'B',3,80)},['up']]])for(const p of ps){const q=placed(o,p,t),old=before(o),wide=Math.max(...q.r.sheets[0].items.map(i=>Math.max(...i.pts.map(z=>z[0]))))+q.o.margin;
-  ok(q.r.sheets.length===1&&fitsBox(o,p,q.box),`${t}, «${p}»: «Занято» ${q.box.join(' × ')} принимает тот же заказ`);if(p==='up'&&q.r.W>q.r.H)ok(wide<=old.w+.01,`${t}: вверх не шире, чем сейчас (${wide.toFixed(0)} ≤ ${old.w.toFixed(0)})`);}
-{const q=placed({sheet:'own',sw:160.5,sl:1100.4},'up','дробный лист 160,5 × 1100,4');ok(q.box.every(Number.isInteger),`дробный лист: «Занято» — целые мм (${q.box.join(' × ')})`);}
+for(const [t,o,ps] of [['тесный лист 420 × 859',{platesL:2,platesR:2,ears:3,margin:5,sheet:'own',sw:420,sl:859,handles:HS(2,'B',1,70)},['left','bottom']],['тесный лист 280 × 1108',{t:4,platesL:0,platesR:2,ears:0,struts:2,margin:5,sheet:'own',sw:280,sl:1108,handles:HS(2,'B',2,70,'t')},['left','bottom']],
+  ['2 Пл, 16 Пп, 3 ручки B3-80',{platesL:2,platesR:16,ears:0,handles:HS(3,'B',3,80)},['left']]])for(const p of ps){const q=placed(o,p,t),old=before(o),wide=Math.max(...q.r.sheets[0].items.map(i=>Math.max(...i.pts.map(z=>z[0]))))+q.o.margin;
+  ok(q.r.sheets.length===1&&fitsBox(o,p,q.box),`${t}, «${p}»: «Занято» ${q.box.join(' × ')} принимает тот же заказ`);if(p==='left'&&q.r.W>q.r.H)ok(wide<=old.w+.01,`${t}: вверх не шире, чем сейчас (${wide.toFixed(0)} ≤ ${old.w.toFixed(0)})`);}
+{const q=placed({sheet:'own',sw:160.5,sl:1100.4},'left','дробный лист 160,5 × 1100,4');ok(q.box.every(Number.isInteger),`дробный лист: «Занято» — целые мм (${q.box.join(' × ')})`);}
+
+/* ---------- четыре края листа (#260) ---------- */
+// правый край — раскладка левого, верхний — нижнего, повёрнутые вместе с листом на 180°
+{const t={f:true,c:.6,s:.8,x:30,y:-7},q=[12,5],[x,y]=c.trPt(t,q),is=(a,b)=>near(a[0],b[0])&&near(a[1],b[1]),T=s=>c.trPt(run(`turnTr(${JSON.stringify(t)},${s})`),q);
+  ok(is(T('2,2500,1250'),[2500-x,1250-y])&&is(T('1,100,0'),[100-y,x]),'поворот раскладки: 180° и 90° против часовой');}
+// DXF и картинка листа — одно и то же числами: вершины контуров и прорезей, центры и радиусы отверстий, концы линий гравировки (в SVG Y вниз)
+const dxfEnts=d=>{const a=d.split('\r\nENTITIES\r\n')[1].split('\r\n'),E=[];for(let i=0;i+1<a.length;i+=2)if(a[i]==='0')E.push({t:a[i+1]});else E[E.length-1][a[i]]=a[i+1];return E;};
+const dxfAsPic=(r,o)=>{const E=dxfEnts(run('orderDxf')(r,o)),P=[],C=[],G=[];for(const e of E){if(e.t==='POLYLINE')P.push({lay:e[8],p:[]});if(e.t==='VERTEX')P[P.length-1].p.push([+e[10],+e[20]]);if(e.t==='CIRCLE')C.push([+e[10],+e[20],+e[40]]);if(e.t==='LINE')G.push([+e[10],+e[20],+e[11],+e[21]]);}
+  const X=r.sheets.map((s,i)=>run('sheetSVG')(s,r.W,r.H)).map((v,i)=>{const ox=i*(r.W+100),pt=([x,y])=>[x+ox,r.H-y];return {
+    p:[...v.matchAll(/<polygon points="([^"]+)"/g)].map(m=>m[1].split(' ').map(z=>pt(z.split(',').map(Number)))),c:[...v.matchAll(/<circle cx="([\d.-]+)" cy="([\d.-]+)" r="([\d.]+)"/g)].map(m=>[...pt([+m[1],+m[2]]),+m[3]]),
+    g:[...v.matchAll(/M([\d.-]+) ([\d.-]+)L([\d.-]+) ([\d.-]+)/g)].map(m=>[...pt([+m[1],+m[2]]),...pt([+m[3],+m[4]])])};});
+  const eq=(a,b)=>a.length===b.length&&a.every((v,i)=>v.length===b[i].length&&v.every((z,j)=>near(z,b[i][j],.06))),cut=P.filter(q=>q.lay==='CUT'),pics=X.flatMap(x=>x.p);
+  return cut.length>0&&cut.length===pics.length&&cut.every((q,i)=>eq(q.p,pics[i]))&&eq(C,X.flatMap(x=>x.c))&&eq(G,X.flatMap(x=>x.g));};
+for(const [t,o] of [['комплект',{}],['A1-60п и B3-70',{platesL:2,platesR:2,ears:6,struts:2,handles:[...HS(1),...HS(1,'B',3,70,'t')]}],['серия на двух листах',{...ser,sheet:'1000x2000'}],['лист стоймя 300 × 2000',{platesL:4,platesR:4,handles:[],sheet:'own',sw:300,sl:2000}]])
+  for(const [from,to] of [['left','right'],['bottom','top']]){const A=placed(o,from,t),B=placed(o,to,t),{W,H}=A.r,eq=(P,Q)=>P.length===Q.length&&P.every((p,i)=>near(W-p[0],Q[i][0])&&near(H-p[1],Q[i][1])),ends=z=>z.flatMap(e=>[[e[0],e[1]],[e[2],e[3]]]);
+    ok(A.box.join()===B.box.join()&&B.r.W===W&&B.r.H===H&&A.r.sheets.length===B.r.sheets.length&&A.r.sheets.every((s,i)=>s.items.every((a,j)=>{const b=B.r.sheets[i].items[j];return a.name===b.name&&a.tr.f===b.tr.f&&eq(a.pts,b.pts)&&eq(a.holes,b.holes)&&a.holes.every((h,k)=>h[2]===b.holes[k][2])&&a.cuts.every((z,k)=>eq(z,b.cuts[k]))&&eq(ends(a.engr),ends(b.engr));})),`${t}: «${to}» — раскладка «${from}», повёрнутая на 180° без зеркала`);
+    ok(dxfAsPic(A.r,A.o)&&dxfAsPic(B.r,B.o),`${t}: DXF совпадает с картинкой, «${from}» и «${to}»`);
+    if(t.startsWith('серия'))ok(A.r.sheets.length===2,'серия: листов два');if(t.startsWith('лист стоймя'))ok(W===300&&H===2000,'лист 300 × 2000 стоит стоймя');}
+// подпись целиком на картинке; буква шрифта страницы — 0,6 кегля
+for(const p of ['left','right','bottom','top'])for(const [t,o] of [['1500 × 3000',{sheet:'1500x3000'}],['узкий 130 × 1100, отступ 0',{sheet:'own',sw:130,sl:1100,margin:0,platesL:0,platesR:0,struts:2}]]){const r=run(`runOrder(ORD(${JSON.stringify(o)},'${p}'))`),svg=run('sheetSVG')(r.sheets[0],r.W,r.H),T=[...svg.matchAll(/<text x="([\d.-]+)" y="([\d.-]+)"[^>]*font-size="([\d.]+)"[^>]*>([^<]+)</g)];
+  ok(T.length===r.sheets[0].items.length&&T.every(([,x,y,fs,n])=>{const h=n.length*.6*fs/2;return +x-h>=-10.1&&+x+h<=r.W+10.1&&+y-fs/2>=-10.1&&+y+fs/2<=r.H+10.1;}),`подписи деталей целиком на картинке, ${t}, «${p}»`);}
+ok(['left','right','bottom','top'].map(p=>run(`dxfName({t:5,place:'${p}'},new Date(2026,10,25))`).slice(23)).join()==='.dxf,-sprava.dxf,-snizu.dxf,-sverhu.dxf','DXF: край виден в имени файла');
+ok(run('ORDER_DEFAULT.place')==='left'&&['right','bottom','top'].every(p=>run(`normOrder({...FULL,place:'${p}'}).place`)===p)&&['up','',null,7,'{}'].every(p=>run(`normOrder({...FULL,place:${JSON.stringify(p)}}).place`)==='left'),'заказ: четыре края, по умолчанию левый, мусор — левый');
 
 /* ---------- DXF ---------- */
 const cutCount=d=>{const e=d.split('ENTITIES')[1];return {poly:(e.match(/POLYLINE\r\n8\r\nCUT/g)||[]).length,circ:(e.match(/CIRCLE\r\n8\r\nCUT/g)||[]).length,sheet:(e.match(/POLYLINE\r\n8\r\nSHEET/g)||[]).length};};
@@ -247,7 +270,7 @@ const cutCount=d=>{const e=d.split('ENTITIES')[1];return {poly:(e.match(/POLYLIN
   const n=cutCount(d),want=8+6+cutsN('L')+cutsN('R');
   ok(n.poly===want&&n.circ===18&&n.sheet===1,`DXF: контуров CUT = 8 деталей + 6 пазов + прорези лого (${n.poly}), CIRCLE = отверстиям (${n.circ}), лист 1`);
   ok(d.trim().endsWith('EOF'),'DXF: кончается EOF');
-  ok(run("dxfName({t:5},new Date(2026,10,25))")==='drovokol-5mm-2026-11-25.dxf','DXF: имя drovokol-5mm-<дата>.dxf');}
+  ok(run("dxfName({t:5,place:'left'},new Date(2026,10,25))")==='drovokol-5mm-2026-11-25.dxf','DXF: имя drovokol-5mm-<дата>.dxf');}
 for(const [logo,side] of [['none','both'],['text','L'],['icon','R']]){
   const n=cutCount(run(`(o=>orderDxf(runOrder(o),o))({...FULL,logo:'${logo}',side:'${side}'})`)),extra=(side==='both'?['L','R']:[side]).reduce((a,s)=>a+cutsN(s,logo),0);
   ok(n.poly===14+extra,`DXF: лого ${logo} / ${side} — контуров CUT ${n.poly} = 14 + ${extra} прорезей`);}
@@ -341,6 +364,9 @@ for(const [logo,side] of [['none','both'],['text','L'],['icon','R']]){
   const g=t=>+run(`earMark({...ORDER_DEFAULT,play:${t}}).match(/data-gap="([\\d.]+)"/)[1]`);
   ok(g(3)===13&&g(4)===14,'подсказки: ход ножа 3 → 4 — паз-паз 13 → 14 мм, разошлись на 1');
   ok(/slot/.test(run('earMark(ORDER_DEFAULT)'))&&(run('earMark(ORDER_DEFAULT).match(/class="hole slot"/g)').length===2)&&/ear hl/.test(run('earMark(ORDER_DEFAULT,true)'))&&!/ear hl/.test(run('earMark(ORDER_DEFAULT)')),'подсказки: в ухе два паза, подсветка включается флагом');
+  // «Размещение»: четыре листа, у каждого полоса у своего края
+  const f=run("tipFig('placement',ORDER_DEFAULT)"),box=k=>[...f.matchAll(new RegExp('<polygon points="([^"]+)" class="'+k+'"','g'))].map(m=>bbox(m[1].split(' ').map(z=>z.split(',').map(Number)))),S=box('sheetbox'),B=box('hl'),side=S.map((q,i)=>B[i]&&q.map((v,a)=>near(v,B[i][a],.2)));
+  ok(S.length===4&&B.length===4&&JSON.stringify(side.map(q=>q[0]+','+q[1]+','+q[2]+','+q[3]))===JSON.stringify(['true,false,false,true','false,true,true,false','true,false,false,true','false,true,true,false'])&&B[0][3]-B[0][1]>B[0][2]-B[0][0]&&B[2][3]-B[2][1]<S[2][3]-S[2][1],'подсказка «Размещение»: четыре схемы — полоса слева, справа, снизу, сверху');
   const src=fs.readFileSync(P+'tips.js','utf8');ok(!/\.png|\.jpg|\.svg['"]/.test(src.replace(/\/\*[\s\S]*?\*\//g,'')),'подсказки: файлов-картинок нет');}
 
 console.log(bad?`\n${bad} FAIL`:'\nвсё ok');process.exit(bad?1:0);

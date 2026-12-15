@@ -13,8 +13,8 @@ function labelPt(p){const d=polyDist(p.pts),C=p.cuts||[],D=C.map(polyDist),xs=p.
 function orderItems(o){const items=[];orderParts(o).forEach(({part,n,flip})=>{for(let i=0;i<n;i++)items.push({id:items.length,no:part.name,pts:part.pts,flip,shape:part.name,kind:part.kind,side:part.side,part});});return items;}
 function* runOrderGen(o){const [W0,H0]=sheetWH(o),items=orderItems(o),labs=new Map(),byId=items.map(({part})=>{if(!labs.has(part))labs.set(part,labelPt(part));return {part,lab:labs.get(part)};});
   const empty=!items.length;
-  const N=empty?{sheets:[],too:[],W:W0,H:H0,box:null}:yield* placeGen(items,W0,H0,o.gap,o.margin,o.place),{W,H}=N;
-  const sheets=N.sheets.map(s=>({used:s.used,len:s.len,items:s.items.map(it=>{const {part,lab}=byId[it.id],T=q=>trPt(it.tr,q);
+  const {dir,half}=PLACE_OF[o.place],N=empty?{sheets:[],too:[],W:W0,H:H0,box:null}:yield* placeGen(items,W0,H0,o.gap,o.margin,dir),{W,H}=N;
+  const sheets=N.sheets.map(s=>({used:s.used,len:s.len,items:s.items.map(i=>half?turnItem(i,2,W,H):i).map(it=>{const {part,lab}=byId[it.id],T=q=>trPt(it.tr,q);
     return {id:it.id,name:part.name,pts:it.pts,holes:part.holes.map(h=>[...T(h),h[2]]),cuts:(part.cuts||[]).map(c=>c.map(T)),engr:(part.engr||[]).map(z=>[...T([z[0],z[1]]),...T([z[2],z[3]])]),lab:T(lab),tr:it.tr};})}));
   const placed=sheets.flatMap(s=>s.items.map(it=>byId[it.id].part)),byKind={};
   placed.forEach(p=>{byKind[p.name]=(byKind[p.name]||0)+1;});
@@ -31,4 +31,4 @@ function orderDxf(res){const e=[];
     s.items.forEach(it=>{dxfPoly(e,it.pts,'CUT',ox,0);it.holes.forEach(h=>dxfCircle(e,h[0],h[1],h[2],'CUT',ox,0));(it.cuts||[]).forEach(c=>dxfPoly(e,c,'CUT',ox,0));if(it.engr.length)dxfSegs(e,it.engr,'ENGRAVE',ox,0);});});
   return dxfDoc(e);}
 const ymd=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
-const dxfName=(o,d=new Date())=>`drovokol-${o.t}mm-${ymd(d)}.dxf`;
+const dxfName=(o,d=new Date())=>`drovokol-${o.t}mm-${ymd(d)}${PLACE_OF[o.place].tail}.dxf`;

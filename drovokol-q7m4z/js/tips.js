@@ -61,12 +61,12 @@ const TIP_FIG={
     return tipSVG([{...A},{...B,dy}],{pad:[3,1,1,1],title:`Ручки A и B, профиль ${p}, излом выделен`,
       extra:(X,Y,fs)=>[[A,0],[B,dy]].map(([q,k])=>tLine(X,Y,q.bladeEdge[0][0],q.bladeEdge[0][1]+k,q.bladeEdge[1][0],q.bladeEdge[1][1]+k,'blade')+`<circle cx="${f1(X(q.axis[1][0]))}" cy="${f1(Y(q.axis[1][1]+k))}" r="${f1(fs*.55)}" class="hl"/>`+tTxt(X,Y,q.axis[1][0],q.axis[1][1]+k+(q.type==='A'?1:-1)*(fs*2.4),ang)).join('')
         +tTxt(X,Y,-fs*1.2,(ay0+ay1)/2,'A','end')+tTxt(X,Y,-fs*1.2,(by0+by1)/2+dy,'B','end')});},
-  // два листа рядом: занятая полоса выделена, в ней ручка, уши и две пластины
-  placement:o=>{const W=760,H=1250,m=10,g=5,x2=W+160,h=handlePart('A',1,60,'s'),q=orientAt(h.pts,false,0,1,m,m),L=platePart('L','none',o.t),R=platePart('R','none',o.t),pw=PLATE.W+o.t-1,put=(p,x,y)=>{const b=bbOf(p.pts);return {pts:shiftPts(p.pts,x-b[0],y-b[1]),cls:'metal'};};
-    const one=(dx,sw,sh,px,py)=>[{pts:rectPts(0,0,W,H),cls:'sheetbox',dx},{pts:rectPts(0,0,sw,sh),cls:'hl',dx},{pts:q.pts,cls:'metal',dx},...[0,1,2].map(i=>({...put({pts:orientAt(earPart(o.t,o.play).pts,false,0,1).pts},m,m+i*(EAR.L+g)),dx})),{...put(L,px,py),dx},{...put(R,px+pw+g,py),dx}];
-    const up=q.bb[3]+g,rt=q.bb[2]+g;
-    return tipSVG([...one(0,2*m+2*pw+g,up+PLATE.H+m,m,up),...one(x2,rt+2*pw+g+m,q.bb[3]+m,rt,m)],{pad:[.6,.6,.6,2],title:'Два листа: полоса вверх по левому краю и полоса вдоль нижнего края',
-      extra:(X,Y,fs)=>tTxt(X,Y,W/2,-fs*1.4,'вверх')+tTxt(X,Y,x2+W/2,-fs*1.4,'вдоль низа')});}};
+  // четыре листа рядом, по краям из списка: занятая полоса выделена, в ней ручка, уши и две пластины; правый и верхний — левый и нижний, повёрнутые на 180°
+  placement:o=>{const W=760,H=1250,m=10,g=5,step=W+160,at=(P,x,y,c=1,s=0,cls='metal')=>({...orientAt(P,false,c,s,x,y),cls}),h=at(handlePart('A',1,60,'s').pts,m,m,0,1),ear=earPart(o.t,o.play).pts,L=platePart('L','none',o.t).pts,R=platePart('R','none',o.t).pts,pw=PLATE.W+o.t-1,up=h.bb[3]+g,rt=h.bb[2]+g;
+    const one=(sw,sh,px,py)=>[at(rectPts(0,0,W,H),0,0,1,0,'sheetbox'),at(rectPts(0,0,sw,sh),0,0,1,0,'hl'),h,...[0,1,2].map(i=>at(ear,m,m+i*(EAR.L+g),0,1)),at(L,px,py),at(R,px+pw+g,py)],half=A=>A.map(i=>turnItem(i,2,W,H));
+    const left=one(2*m+2*pw+g,up+PLATE.H+m,m,up),low=one(rt+2*pw+g+m,h.bb[3]+m,rt,m);
+    return tipSVG([left,half(left),low,half(low)].flatMap((A,i)=>A.map(q=>({...q,dx:i*step}))),{pad:[.3,.3,.3,1.5],title:'Четыре листа: полоса вверх по левому краю, вверх по правому, вдоль нижнего и вдоль верхнего',
+      extra:(X,Y,fs)=>['слева','справа','снизу','сверху'].map((s,i)=>tTxt(X,Y,i*step+W/2,-fs*1.1,s)).join('')});}};
 TIP_FIG.platesL=TIP_FIG.plate('L');TIP_FIG.platesR=TIP_FIG.plate('R');TIP_FIG.own=TIP_FIG.sheet;
 const TIPS={
   metal:{name:'Металл',text:'Толщина листа, одна на весь заказ. От неё зависят длина шипов, ширина пазов в ухе и щель под нож'},
@@ -82,7 +82,7 @@ const TIPS={
   struts:{name:'Распорки',text:'Полоски между пластинами сзади. Держат щель, чтобы пластины не гнулись внутрь. Можно не ставить; если ставить, то две на дровокол'},
   play:{name:'Ход ножа',text:'Зазор, с которым нож ходит между пластинами. Щель = металл + ход. <b>Двигает пазы в ухе:</b> больше ход — пазы дальше друг от друга. Вместе с ними меняется ширина распорки'},
   handles:{name:'Ручки',text:'Тип: A — излом к лезвию, B — от лезвия. Профиль 1–5: угол излома, от 160° до 178°. Длина 60, 70 или 80 см: прибавка уходит в рукоять. С сужением — конец под трубу, без сужения — под накладки'},
-  placement:{name:'Размещение',text:'Как занимать лист: узкой полосой вверх или низкой полосой вдоль низа. Выбирайте под свой обрезок'}};
+  placement:{name:'Размещение',text:'С какого края занимать лист: узкой полосой вверх или низкой полосой вдоль. Правый и верхний край — если лист лежит к вам другой стороной'}};
 const tipFig=(k,o)=>TIP_FIG[k]?TIP_FIG[k](o):'';
 
 /* ---------- поведение: одна подсказка на странице, подсветка пазов ---------- */
