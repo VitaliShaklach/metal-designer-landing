@@ -1,11 +1,11 @@
 /* ---------- раскладка заказа: порядок способов и выбор лучшего (#261, план 2026-12-15-drovokol-raskroy.md, «Как устроен расчёт») ----------
    1. Запасная — placeGen, как раньше: хуже неё не бывает.
    2. Ряды до самого верха листа — rowsGen на весь заказ.
-   3. Всё на один лист — только если листов до сих пор больше одного, а площадь деталей не больше PACK_ONE листа без отступов: rowsGen на лежачем и на стоячем листе.
+   3. Всё на один лист рядами с выбранным краем (rowsFit) — если по площади может лечь: на листе, как его положила запасная, а если листов до сих пор больше одного
+      или не всё легло — ещё и на повёрнутом. Это тот же вызов, которым проверяется «Занято», поэтому обрезок такого размера примет заказ, как бы его ни положил sheetWH.
    4. Последний лист: его детали заново кладут rowsGen и stripGen, остаётся самая узкая полоса. Ряды умеют только полосу вдоль левого края;
       «вдоль нижнего» — та же полоса на листе, поставленном набок, повёрнутая layDown.
    Что лучше — packBetter. «Занято» у рядов проверяется повтором rowsGen на листе точно по габариту: лёг — это «Занято», нет — весь лист */
-const PACK_ONE=.85;
 // a строго лучше b: меньше не поместившихся деталей → меньше листов → у́же полоса последнего листа → она же короче. При равенстве остаётся найденное раньше
 function packBetter(a,b,dir){const k=dir==='up'?0:1,box=(r,i)=>r.box?r.box[i]:0;
   for(const d of [b.too.length-a.too.length,b.sheets.length-a.sheets.length,box(b,k)-box(a,k),box(b,1-k)-box(a,1-k)])if(d)return d>0;return false;}
@@ -30,6 +30,8 @@ function* packGen(items,W,H,gap,margin,dir='up'){const k=dir==='up'?0:1,byId=new
   best=yield* all(placeGen(items,W,H,gap,margin,dir));if(!best.sheets.length)return best;
   best=yield* finish(best,false);
   const {W:w,H:h}=best,R2=yield* rows(w,h);if(R2)take(R2);
-  if(best.sheets.length>1&&items.reduce((a,o)=>a+Math.abs(areaS(o.pts)),0)<=PACK_ONE*(W-2*margin)*(H-2*margin))
-    for(const [a,b] of [[W,H],[H,W]]){const c=yield* rows(a,b);if(c&&c.sheets.length===1&&!c.too.length)take(c);}
+  // весь заказ — один лист рядами a × b; rows(w, h) на одном листе уже это посчитал (finish зовёт rowsFit на всех деталях)
+  const one=function*(a,b){const q=yield* rowsFit(items,a,b);return q&&{sheets:[sheet(q.L,a,b)],too:[],W:a,H:b,box:q.box};};
+  if(items.reduce((a,o)=>a+Math.abs(areaS(o.pts)),0)<=(W-2*margin)*(H-2*margin)){if(!R2||R2.sheets.length>1){const c=yield* one(w,h);if(c)take(c);}
+    if(best.sheets.length>1||best.too.length){const c=yield* one(h,w);if(c)take(c);}}
   return best;}

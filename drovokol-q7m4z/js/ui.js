@@ -83,8 +83,8 @@ const CALC=makeCalc({btn:$('nestRun'),box:$('nestBox'),save:$('bDxf'),wait:$('ne
     w.onerror=e=>{e.preventDefault();if(WORKER===w)fail();};
     w.onmessage=({data:d})=>{if(WORKER!==w)return;if(!live()){workerStop();return;}
       if(d.step){$('nestCnt').textContent=waitText(d.step);return;}
-      workerStop();$('nestCnt').textContent='';const res=d.res;
-      if(done(resultHtml(res,o))){RESULT={res,o};if(!res.sheets.length)$('bDxf').disabled=true;}};   // нечего резать — DXF неактивна
+      workerStop();$('nestCnt').textContent='';const res=d.res;let html;try{html=resultHtml(res,o);}catch(e){fail();throw e;}
+      if(done(html)){RESULT={res,o};if(!res.sheets.length)$('bDxf').disabled=true;}};   // нечего резать — DXF неактивна
     w.postMessage({o});}});
 function saveText(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.rel='noopener';a.style.display='none';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);}
 $('bDxf').addEventListener('click',()=>{CALC.check();if(!CALC.ready()||!RESULT||!RESULT.res.sheets.length)return;saveText(dxfName(RESULT.o),orderDxf(RESULT.res,RESULT.o),'application/dxf');});

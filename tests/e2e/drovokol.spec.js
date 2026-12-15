@@ -225,7 +225,8 @@ test('drovokol: поток не загрузился или упал — «Ра�
 
 test('drovokol: правка посреди расчёта его бросает, новый «Рассчитать» показывает только новый заказ (#261)', async ({page}) => {
   test.slow();
-  const r = await openEditor(page, URL);
+  const r = await openEditor(page, URL), ws = [];
+  page.on('worker', w => { const q = {closed: false}; w.on('close', () => { q.closed = true; }); ws.push(q); });
   await page.fill('#oPlatesL', '100');
   await page.fill('#oPlatesR', '100');
   await page.locator('#hrows .hrow').first().locator('.hN').fill('100');
@@ -236,6 +237,8 @@ test('drovokol: правка посреди расчёта его бросает
   await page.fill('#oPlatesL', '1');
   await page.fill('#oPlatesR', '1');
   await page.locator('#hrows .hrow').first().locator('.hN').fill('1');
+  // поток брошенного расчёта остановлен сразу, а не досчитывает 200 + 100 в фоне
+  await expect.poll(() => ws.length && ws[0].closed, {timeout: 3000}).toBe(true);
   await calc(page);
   const stats = page.locator('#nestBox .stats');
   for (const part of ['Пл × 1', 'Пп × 1', 'A1-60п × 1', '1 · 1250 × 2500 мм']) await expect(stats).toContainText(part);

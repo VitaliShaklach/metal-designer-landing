@@ -210,13 +210,14 @@ ok(run('platePair(5).w')<=133&&run('platePair(5).h')<=476,`пара пласти
   const pr=run("(()=>{const g=runOrderGen(normOrder({...FULL,platesL:20,platesR:20,handles:[{type:'A',prof:1,len:60,form:'t',n:10}]}));let v,n=0,good=true;while(!(v=g.next()).done){n++;const s=v.value;if(!(Number.isInteger(s.sheets)&&(s.sheets===0?s.strip===null:s.strip>0)))good=false;}return {n,good};})()");
   ok(pr.n>0&&pr.good,'ход расчёта: по шагам {sheets, strip}, пока листов 0 — полосы нет');}
 ok(run("waitText({ms:3400,sheets:0,strip:null})")==='· 3 с'&&run("waitText({ms:23900,sheets:1,strip:144})")==='· 23 с · полоса 144 мм'&&run("waitText({ms:41000,sheets:4,strip:495})")==='· 41 с · листов 4, на последнем полоса 495 мм','строка хода расчёта');
-// поток расчёта (calc-worker.js) в Node: importScripts грузит файлы расчёта с меткой потока, на {o} в конце отвечает {res} — то же, что runOrder(o)
-{const vm=require('vm'),out=[],got=[],ctx={performance,location:{search:'?v=t'},postMessage:m=>out.push(JSON.parse(JSON.stringify(m)))};ctx.self=ctx;
+// поток расчёта (calc-worker.js) в Node: importScripts грузит файлы расчёта с меткой потока, на {o} в конце отвечает {res} — то же, что runOrder(o).
+// Часы потока идут по 300 мс на каждый вопрос, поэтому шаги {step} точно будут
+{let now=0;const vm=require('vm'),out=[],got=[],ctx={performance:{now:()=>now+=300},location:{search:'?v=t'},postMessage:m=>out.push(JSON.parse(JSON.stringify(m)))};ctx.self=ctx;
   ctx.importScripts=(...F)=>F.forEach(f=>{got.push(f);vm.runInContext(fs.readFileSync(P+f.split('?')[0],'utf8'),ctx);});vm.createContext(ctx);
   vm.runInContext(fs.readFileSync(P+'calc-worker.js','utf8'),ctx);const o=run("normOrder({...ORDER_DEFAULT,platesL:0,platesR:0,ears:2,handles:[],place:'right'})");ctx.onmessage({data:{o}});
   const res=out.length&&out[out.length-1].res,want=JSON.parse(JSON.stringify(run('runOrder')(o))),html=fs.readFileSync(__dirname+'/../index.html','utf8');
   ok(got.length>0&&got.every(f=>f.endsWith('.js?v=t')&&html.includes(`src="js/${f.split('?')[0]}?v=`)),`поток грузит файлы расчёта страницы с меткой потока (${got.length})`);
-  ok(res&&JSON.stringify(res)===JSON.stringify(want)&&out.slice(0,-1).every(m=>m.step&&m.step.ms>=0),'поток: на заказ отвечает тем же, что runOrder, ход — {step}');}
+  ok(res&&JSON.stringify(res)===JSON.stringify(want)&&out.length>1&&out.slice(0,-1).every(m=>m.step&&m.step.ms>=300&&m.step.sheets>=0&&'strip' in m.step),`поток: на заказ отвечает тем же, что runOrder, ход — {step} (${out.length-1})`);}
 
 /* ---------- два размещения и «Занято» (#259) ---------- */
 run("ORD=(o,place)=>normOrder({...ORDER_DEFAULT,...o,place})");
@@ -278,6 +279,13 @@ ok(run('ORDER_DEFAULT.place')==='left'&&['right','bottom','top'].every(p=>run(`n
 for(const [t,o] of [['7 левых пластин без правых',{platesL:7,platesR:0,ears:3,handles:HS(1)}],['ручки трёх длин вперемешку',{platesL:6,platesR:6,ears:4,struts:2,handles:[...HS(2,'A',1,60),...HS(2,'B',2,70,'t'),...HS(2,'A',3,80)]}],
   ['серия рядами, зазор 1',{platesL:30,platesR:30,ears:6,handles:HS(10),gap:1,sheet:'1000x2000'}],['серия рядами, зазор 20',{platesL:30,platesR:30,ears:6,handles:HS(10),gap:20,sheet:'1000x2000'}]])
   for(const p of ['left','bottom']){const q=placed(o,p,t),old=before(o);ok(q.r.sheets.length<=old.n,`${t}, «${p}»: листов не больше, чем сейчас (${q.r.sheets.length} ≤ ${old.n})`);}
+// сами ряды, без выбора лучшего: зазор, отступ, всё разложено, ручки не зеркальны
+for(const [t,o,W,H] of [['7 левых пластин',{platesL:7,platesR:0,ears:3,handles:HS(1)},2500,1250],['ручки трёх длин',{platesL:6,platesR:6,ears:4,struts:2,handles:[...HS(2,'A',1,60),...HS(2,'B',2,70,'t'),...HS(2,'A',3,80)]},2500,1250],
+  ['зазор 1',{platesL:30,platesR:30,ears:6,handles:HS(10),gap:1},2000,1000],['зазор 20',{platesL:30,platesR:30,ears:6,handles:HS(10),gap:20},2000,1000],['лист стоймя 1000 × 2000',{platesL:9,platesR:8,ears:3,handles:HS(3)},1000,2000]]){
+  const q=`ORD(${JSON.stringify(o)},'left')`,f=run(q),r=run(`(g=>{let v;do{v=g.next();}while(!v.done);return v.value;})(rowsGen(orderItems(${q}),${W},${H},${f.gap},${f.margin}))`),its=r.sheets.flatMap(s=>s.items),n=run(`orderItems(${q}).length`),hid=new Set(run(`orderItems(${q}).filter(i=>i.kind==='handle').map(i=>i.id)`));
+  ok(layoutOK({W,H,sheets:r.sheets.map(s=>({items:s.items.map(i=>({...i,holes:[]}))}))},{...f,sheet:'own',sw:W,sl:H})&&!r.too.length&&its.length===n&&new Set(its.map(i=>i.id)).size===n&&its.every(i=>!hid.has(i.id)||!i.tr.f),`ряды, ${t}: зазор, отступ, всё разложено, ручки не зеркальны (${r.sheets.length} л.)`);}
+// «Занято», где побеждают ряды на одном листе: обрезок такого размера принимает тот же заказ, как бы sheetWH его ни положил
+for(const [t,o] of [['10 комплектов, 1500 × 3000',{platesL:10,platesR:10,ears:30,handles:HS(10),sheet:'1500x3000'}],['40 / 20 / 60 / 40, 1250 × 2500',ser]])for(const p of ['left','bottom']){const q=placed(o,p,t);ok(q.r.sheets.length===1&&fitsBox(o,p,q.box),`${t}, «${p}»: обрезок ${q.box.join(' × ')} принимает тот же заказ`);}
 ok(run("(()=>{const L=[{bb:[10,10,30,110],pts:[[10,10],[30,10],[30,110],[10,110]],tr:{f:false,c:1,s:0,x:10,y:10}}],D=layDown(L,10)[0];return D.bb.map(Math.round).join()+'|'+D.tr.c+','+D.tr.s;})()")==='10,10,110,30|0,1','layDown: полоса вдоль левого края встаёт вдоль нижнего, в левый нижний угол');
 ok(run("packBetter({too:[],sheets:[1],box:[200,900]},{too:[],sheets:[1,2],box:[100,100]},'up')&&packBetter({too:[],sheets:[1],box:[140,900]},{too:[],sheets:[1],box:[150,100]},'up')&&packBetter({too:[],sheets:[1],box:[900,120]},{too:[],sheets:[1],box:[150,130]},'low')&&!packBetter({too:[],sheets:[1],box:[150,900]},{too:[],sheets:[1],box:[150,900]},'up')&&packBetter({too:[],sheets:[1],box:[150,800]},{too:[],sheets:[1],box:[150,900]},'up')"),'packBetter: меньше листов, потом у́же полоса, потом короче; равные — не лучше');
 
