@@ -47,6 +47,9 @@
   const mesh = (base, shape) => {
     shape = shape || base;
     const {fs, cu} = curve(shape.ax, base.sm), tip = shape.tip;
+    // доли s0, s1 — от длины оси; ось стала длиннее или короче — пересчитываем, чтобы видимый корень остался на том же расстоянии от Q0
+    const arc = a => a.reduce((s, p, i) => i ? s + Math.hypot(p[0] - a[i - 1][0], p[1] - a[i - 1][1]) : 0, 0), rs = arc(base.ax) / arc(shape.ax);
+    const s0 = base.s0 * rs, s1 = base.s1 * rs;
     const at = (t, k) => lerp(fs, cu.map(r => r[k]), t);
     const sec = t => {                                           // центр (z, y), нормаль вверх, полувысота, полуширина
       const c = [0, 1, 2, 3].map(k => at(t, k)), q = h => [0, 1].map(k => at(Math.min(1, Math.max(0, t + h)), k));
@@ -60,7 +63,7 @@
     };
     const X = [], add = p => (X.push(p), X.length - 1), CH = {};
     for (const key of Object.keys(base.ch)) {
-      const a = +key, b0 = base.s0 + (base.s1 - base.s0) * (1 - Math.sin(a * Math.PI / 180)) / 2;
+      const a = +key, b0 = s0 + (s1 - s0) * (1 - Math.sin(a * Math.PI / 180)) / 2;
       for (const sg of Math.abs(a) === 90 ? [1] : [1, -1]) CH[a + ',' + sg] = base.ch[key].map((t, k) => {
         const [tt, drop] = Array.isArray(t) ? t : [t, 0];
         const g = a + (Math.abs(a) === 90 || k === 0 ? 0 : base.jit * ((k % 2 === 0) === (a > 0) ? 1 : -1));
@@ -114,11 +117,17 @@
     }
     const total = len.reduce((a, b) => a + b, 0), cum = [0];
     len.forEach((l, i) => cum.push(cum[i] + l));
+    // Корень не растягиваем: видимая часть хвоста начинается на 11–22 % оси (s0, s1 в tail.json), и растянутый корень отодвигал бы хвост от крупа.
+    // Длину по дуге набираем на остальном, так что «Длина 150 %» — ровно 150 % прежней дуги.
+    const ROOT = base.s1 || .22, mid = i => (cum[i] + len[i] / 2) / total;
+    let fixed = 0; for (let i = 0; i < n; i++) if (mid(i) < ROOT) fixed += len[i];
+    const kL = Math.max(0, (p.L / 100 * total - fixed) / (total - fixed));
     const P = [pts[0].slice()];
     for (let i = 0; i < n; i++) {
       const s = (cum[i] + len[i] / 2) / total, wb = smooth(s), ramp = clamp((s - .8) / .2, 0, 1);
       const a = clamp(ang[i] + p.top * (1 - wb) - p.bot * wb - p.up * ramp, -60, 89) * Math.PI / 180;
-      P.push([P[i][0] - Math.cos(a) * len[i] * p.L / 100, P[i][1] - Math.sin(a) * len[i] * p.L / 100]);
+      const k = s < ROOT ? 1 : kL;
+      P.push([P[i][0] - Math.cos(a) * len[i] * k, P[i][1] - Math.sin(a) * len[i] * k]);
     }
     const f = [1, 7].map(i => cum[i] / total), q1 = f[0], q7 = f[1];     // сечения: у корня — точка 1, у кончика — точка 7
     const ax = base.ax.map((a, j) => {
