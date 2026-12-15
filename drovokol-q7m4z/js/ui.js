@@ -24,8 +24,8 @@ function readOrder(){return normOrder({t:val('oT'),sheet:val('oSheet'),sw:val('o
 function writeOrder(){const o=ORDER,set=(id,v)=>{const e=$(id);if(e&&e.value!==String(v))e.value=v;};
   set('oT',o.t);set('oSheet',o.sheet);set('oSW',o.sw);set('oSL',o.sl);set('oGap',o.gap);set('oMargin',o.margin);set('oPlace',o.place);set('oPlatesL',o.platesL);set('oPlatesR',o.platesR);
   set('oLogo',o.logo);set('oSide',o.side);set('oEars',o.ears);set('oStruts',o.struts);set('oPlay',o.play);}
-// любое изменение заказа: результат «Рассчитать» сверяется с новым ключом (устарел — убирается), картинки и «Что купить» — сразу
-function onOrderChange(){ORDER=readOrder();CALC.check();orderViews();if(!$('tab-draw').hidden)drawViews();}
+// любое изменение заказа: результат «Рассчитать» сверяется с новым ключом (устарел — убирается, идущий расчёт бросается вместе с потоком), картинки и «Что купить» — сразу
+function onOrderChange(){ORDER=readOrder();CALC.check();if(!CALC.held())workerStop();orderViews();if(!$('tab-draw').hidden)drawViews();}
 // всё, что видно по заказу без кнопки: щель, пластины с лого, картинки сборки, ухо, «Что купить»
 function orderViews(){const o=ORDER,L=buyList(o);
   $('ownSheet').hidden=o.sheet!=='own';$('oSide').disabled=o.logo==='none';$('gapNow').textContent=`щель ${mmText(gapOf(o.t,o.play))} мм`;
@@ -60,7 +60,7 @@ $('hrows').addEventListener('click',e=>{const r=e.target.closest('.hrow');if(!r)
 $('hrows').addEventListener('change',e=>{const r=e.target.closest('.hrow');if(r&&e.target.matches('.hType,.hProf,.hForm'))rowAsm(r);if(e.target.matches('.hN')){const n=cnt(e.target.value);if(e.target.value!==String(n))e.target.value=n;}});
 $('hAdd').addEventListener('click',()=>{$('hrows').insertAdjacentHTML('beforeend',hrowHtml({type:'A',prof:SEL.A,len:60,form:FORM.A,n:1}));onOrderChange();});
 
-/* ---------- «Лазер · DXF»: «Рассчитать» — общий makeCalc (editor/common/calc.js) ---------- */
+/* ---------- «Лазер · DXF»: «Рассчитать» — общий makeCalc (editor/common/calc.js); считает отдельный поток calc-worker.js (#261) ---------- */
 let RESULT=null;   // {res, o} — показанный результат
 const groupNames=L=>{const m=new Map();L.forEach(n=>m.set(n,(m.get(n)||0)+1));return [...m].map(([n,k])=>`${n} × ${k}`).join(', ');};
 function resultHtml(res,o){if(res.empty)return '<p class="empty">Нечего резать: во вкладке «Заказ» все количества — 0</p>';
@@ -71,14 +71,21 @@ function resultHtml(res,o){if(res.empty)return '<p class="empty">Нечего р
     ['Длина реза',fmt(s.cutLen/1000,2)+' м'],['Врезок (контур и каждое отверстие)',fmt(s.pierces)],['Масса металла (сталь, '+o.t+' мм)',fmt(s.mass,1)+' кг']];
   return too+`<table class="stats">${rows.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('')}</table>`
     +res.sheets.map((sh,i)=>`<figure class="sheet"><figcaption>Лист ${i+1} из ${res.sheets.length} · деталей ${sh.items.length} · заполнение ${fmt(sh.used*100)} %</figcaption>${sheetSVG(sh,res.W,res.H)}</figure>`).join('');}
+// поток — с той же меткой ?v=, что у ui.js: после выкладки страница не возьмёт из кеша старый расчёт
+const WORKER_URL=new URL('calc-worker.js'+new URL(document.currentScript.src).search,document.currentScript.src).href;
+let WORKER=null;   // идущий поток; ответы любого другого (брошенного) не принимаются
+const workerStop=()=>{if(WORKER){WORKER.terminate();WORKER=null;}};
 const CALC=makeCalc({btn:$('nestRun'),box:$('nestBox'),save:$('bDxf'),wait:$('nestWait'),key:()=>orderKey(ORDER),
-  run(done,live){const o=ORDER,g=runOrderGen(o);$('nestCnt').textContent='';
-    const step=()=>{if(!live())return;const t0=performance.now();let v;
-      try{do{v=g.next();}while(!v.done&&performance.now()-t0<60);}catch(e){$('nestCnt').textContent='';CALC.stale();throw e;}
-      if(!v.done){$('nestCnt').textContent=`· ${v.value.done} из ${v.value.of}`;setTimeout(step,0);return;}
-      $('nestCnt').textContent='';const res=v.value;
+  run(done,live){const o=ORDER;workerStop();$('nestCnt').textContent='';
+    // поток не запустился или упал — кнопка снова «Рассчитать», вместо результата сообщение, а не вечное «Считаю…»
+    const fail=()=>{workerStop();$('nestCnt').textContent='';CALC.stale();$('nestBox').innerHTML='<p class="too">Расчёт не удался. Нажмите «Рассчитать» ещё раз или обновите страницу</p>';};
+    let w;try{w=WORKER=new Worker(WORKER_URL);}catch(e){fail();return;}
+    w.onerror=e=>{e.preventDefault();if(WORKER===w)fail();};
+    w.onmessage=({data:d})=>{if(WORKER!==w)return;if(!live()){workerStop();return;}
+      if(d.step){$('nestCnt').textContent=waitText(d.step);return;}
+      workerStop();$('nestCnt').textContent='';const res=d.res;
       if(done(resultHtml(res,o))){RESULT={res,o};if(!res.sheets.length)$('bDxf').disabled=true;}};   // нечего резать — DXF неактивна
-    setTimeout(step,30);}});
+    w.postMessage({o});}});
 function saveText(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.rel='noopener';a.style.display='none';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);}
 $('bDxf').addEventListener('click',()=>{CALC.check();if(!CALC.ready()||!RESULT||!RESULT.res.sheets.length)return;saveText(dxfName(RESULT.o),orderDxf(RESULT.res,RESULT.o),'application/dxf');});
 

@@ -179,7 +179,8 @@ test('drovokol: 200 пластин + 100 ручек — считается с и
   await page.click('#nestRun');
   await expect(page.locator('#nestWait')).toBeVisible();
   await expect(page.locator('#nestRun')).toHaveText('Считаю…');
-  await expect(page.locator('#nestCnt')).toContainText('из 303', {timeout: 30000});
+  await expect(page.locator('#nestWait')).toContainText('Ищу плотнее');
+  await expect(page.locator('#nestCnt')).toHaveText(/^· \d+ с/, {timeout: 30000});
   // страница не висит: вкладки переключаются, поле правится — расчёт бросается
   await page.click('#t-order');
   await page.fill('#oPlatesL', '99');
@@ -188,6 +189,60 @@ test('drovokol: 200 пластин + 100 ручек — считается с и
   await expect(page.locator('#nestRun')).toHaveText('Рассчитать');
   await expect(page.locator('#nestBox')).toBeEmpty();
   await expect(page.locator('#bDxf')).toBeDisabled();
+});
+
+/* ---------- расчёт в отдельном потоке (#261) ---------- */
+test('drovokol: расчёт идёт в отдельном потоке с той же меткой ?v=, что у страницы (#261)', async ({page}) => {
+  const r = await openEditor(page, URL), ws = [];
+  page.on('worker', w => ws.push(w.url()));
+  await calc(page);
+  const v = await page.evaluate(() => new URL(document.querySelector('script[src*="js/ui.js"]').src).search);
+  expect(v).toMatch(/^\?v=\S+/);
+  expect(ws.length).toBe(1);
+  const u = new (require('url').URL)(ws[0]);
+  expect(u.pathname + u.search).toBe('/drovokol-q7m4z/js/calc-worker.js' + v);
+  expect(r.errors).toEqual([]);
+});
+
+test('drovokol: поток не загрузился или упал — «Расчёт не удался», кнопка снова «Рассчитать» (#261)', async ({page}) => {
+  for (const [t, how] of [['не загрузился', q => q.abort()], ['упал', q => q.fulfill({contentType: 'text/javascript', body: 'self.onmessage=()=>{throw new Error("упал");};'})]]) {
+    await page.unrouteAll();
+    await page.route('**/js/calc-worker.js*', how);
+    await openEditor(page, URL);
+    await page.click('#t-nest');
+    await page.click('#nestRun');
+    await expect(page.locator('#nestBox'), t).toContainText('Расчёт не удался');
+    await expect(page.locator('#nestRun'), t).toHaveText('Рассчитать');
+    await expect(page.locator('#nestRun'), t).toBeEnabled();
+    await expect(page.locator('#nestWait'), t).toBeHidden();
+    await expect(page.locator('#bDxf'), t).toBeDisabled();
+  }
+  // поток снова на месте — тот же «Рассчитать» считает
+  await page.unrouteAll();
+  await calc(page);
+  await expect(page.locator('#nestBox .stats')).toContainText('Пл × 1');
+});
+
+test('drovokol: правка посреди расчёта его бросает, новый «Рассчитать» показывает только новый заказ (#261)', async ({page}) => {
+  test.slow();
+  const r = await openEditor(page, URL);
+  await page.fill('#oPlatesL', '100');
+  await page.fill('#oPlatesR', '100');
+  await page.locator('#hrows .hrow').first().locator('.hN').fill('100');
+  await page.click('#t-nest');
+  await page.click('#nestRun');
+  await expect(page.locator('#nestRun')).toHaveText('Считаю…');
+  await page.click('#t-order');
+  await page.fill('#oPlatesL', '1');
+  await page.fill('#oPlatesR', '1');
+  await page.locator('#hrows .hrow').first().locator('.hN').fill('1');
+  await calc(page);
+  const stats = page.locator('#nestBox .stats');
+  for (const part of ['Пл × 1', 'Пп × 1', 'A1-60п × 1', '1 · 1250 × 2500 мм']) await expect(stats).toContainText(part);
+  await page.waitForTimeout(3000);   // ответ брошенного расчёта сюда уже не придёт
+  for (const part of ['Пл × 1', 'Пп × 1', 'A1-60п × 1', '1 · 1250 × 2500 мм']) await expect(stats).toContainText(part);
+  await expect(page.locator('#nestBox figure.sheet')).toHaveCount(1);
+  expect(r.errors).toEqual([]);
 });
 
 /* ---------- настройки заказа (#252) ---------- */

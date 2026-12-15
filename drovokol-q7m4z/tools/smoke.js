@@ -202,10 +202,19 @@ ok(run('platePair(5).w')<=133&&run('platePair(5).h')<=476,`пара пласти
   for(const gap of [1,20])lay({gap,platesL:6,platesR:6},'зазор '+gap);
   const s5=lay({sheet:'own',sw:500,sl:500,handles:H1(80,1)},'лист 500 × 500');ok(s5.too.join()==='A1-80'&&s5.stats.byKind['Пл']===1,'500 × 500: ручка не влезла, остальное лежит');
   lay({sheet:'own',sw:300,sl:2000,platesL:4,platesR:4,handles:[]},'лист 300 × 2000');
-  const t0=Date.now(),b=run("runOrder(normOrder({...FULL,platesL:100,platesR:100,handles:[{type:'A',prof:1,len:60,form:'t',n:100}]}))"),dt=Date.now()-t0;
-  ok(dt<=15000&&b.sheets.flatMap(s=>s.items).length===305&&!b.too.length,`200 пластин + 100 ручек: ${(dt/1000).toFixed(1)} с ≤ 15 с, ${b.sheets.length} лист.`);
-  const pr=run("(()=>{const g=runOrderGen(normOrder({...FULL,platesL:20,platesR:20,handles:[{type:'A',prof:1,len:60,form:'t',n:10}]}));let v,last=-1,up=true,of=0;while(!(v=g.next()).done){if(v.value.done<last)up=false;last=v.value.done;of=v.value.of;}return {up,of};})()");
-  ok(pr.up&&pr.of===55,'счётчик «N из M» только растёт, M — все детали заказа');}
+  // предел «15 с» отменён спекой 15.12 (до минуты на заказ): время здесь не проверяем
+  const b=run("runOrder(normOrder({...FULL,platesL:100,platesR:100,handles:[{type:'A',prof:1,len:60,form:'t',n:100}]}))");
+  ok(b.sheets.flatMap(s=>s.items).length===305&&!b.too.length,`200 пластин + 100 ручек: всё разложено, ${b.sheets.length} лист.`);
+  const pr=run("(()=>{const g=runOrderGen(normOrder({...FULL,platesL:20,platesR:20,handles:[{type:'A',prof:1,len:60,form:'t',n:10}]}));let v,n=0,good=true;while(!(v=g.next()).done){n++;const s=v.value;if(!(Number.isInteger(s.sheets)&&(s.sheets===0?s.strip===null:s.strip>0)))good=false;}return {n,good};})()");
+  ok(pr.n>0&&pr.good,'ход расчёта: по шагам {sheets, strip}, пока листов 0 — полосы нет');}
+ok(run("waitText({ms:3400,sheets:0,strip:null})")==='· 3 с'&&run("waitText({ms:23900,sheets:1,strip:144})")==='· 23 с · полоса 144 мм'&&run("waitText({ms:41000,sheets:4,strip:495})")==='· 41 с · листов 4, на последнем полоса 495 мм','строка хода расчёта');
+// поток расчёта (calc-worker.js) в Node: importScripts грузит файлы расчёта с меткой потока, на {o} в конце отвечает {res} — то же, что runOrder(o)
+{const vm=require('vm'),out=[],got=[],ctx={performance,location:{search:'?v=t'},postMessage:m=>out.push(JSON.parse(JSON.stringify(m)))};ctx.self=ctx;
+  ctx.importScripts=(...F)=>F.forEach(f=>{got.push(f);vm.runInContext(fs.readFileSync(P+f.split('?')[0],'utf8'),ctx);});vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(P+'calc-worker.js','utf8'),ctx);const o=run("normOrder({...ORDER_DEFAULT,platesL:0,platesR:0,ears:2,handles:[],place:'right'})");ctx.onmessage({data:{o}});
+  const res=out.length&&out[out.length-1].res,want=JSON.parse(JSON.stringify(run('runOrder')(o))),html=fs.readFileSync(__dirname+'/../index.html','utf8');
+  ok(got.length>0&&got.every(f=>f.endsWith('.js?v=t')&&html.includes(`src="js/${f.split('?')[0]}?v=`)),`поток грузит файлы расчёта страницы с меткой потока (${got.length})`);
+  ok(res&&JSON.stringify(res)===JSON.stringify(want)&&out.slice(0,-1).every(m=>m.step&&m.step.ms>=0),'поток: на заказ отвечает тем же, что runOrder, ход — {step}');}
 
 /* ---------- два размещения и «Занято» (#259) ---------- */
 run("ORD=(o,place)=>normOrder({...ORDER_DEFAULT,...o,place})");

@@ -13,6 +13,8 @@ function partSVG(p,o={}){const xs=p.pts.map(q=>q[0]),ys=p.pts.map(q=>q[1]),x0=Ma
     +(p.engr||[]).map(z=>`<line x1="${f1(X(z[0]))}" y1="${f1(Y(z[1]))}" x2="${f1(X(z[2]))}" y2="${f1(Y(z[3]))}" class="engr"/>`).join('')
     +(o.dims?`<text x="${f1(X((x0+x1)/2))}" y="${f1(Y(y0)+18)}" class="dim" text-anchor="middle">${f1(x1-x0)}</text><text x="${f1(X(x1)+6)}" y="${f1(Y((y0+y1)/2))}" class="dim">${f1(y1-y0)}</text>`:'')
     +`</svg>`;}
+// строка хода расчёта рядом со звёздочкой (#261): секунды, а как только раскладка найдена — её полоса; листов несколько — полоса последнего
+const waitText=({ms,sheets,strip})=>`· ${Math.floor(ms/1000)} с`+(!sheets||strip==null?'':sheets>1?` · листов ${sheets}, на последнем полоса ${strip} мм`:` · полоса ${strip} мм`);
 // лист раскладки: контур листа, детали с отверстиями и гравировкой, подписи деталей (только на странице, в DXF их нет)
 function sheetSVG(s,W,H){const X=x=>x,Y=y=>H-y,fs0=Math.max(18,Math.min(40,H/40));
   // подпись — внутри картинки (лист и поле 10 мм вокруг): буква шрифта — 0,6 кегля; шире узкого листа — мельче
