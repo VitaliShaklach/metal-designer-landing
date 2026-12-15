@@ -1,15 +1,19 @@
 {
  "title": "Овчарка",
- "start": "step2-out-orig",
+ "start": "was-asis-down-orig",
+ "alias": {"was": "was-asis-down-orig"},
  "models": [
-  {"id": "step2", "name": "Шаг, как на фото"},
-  {"id": "step", "name": "Шаг"},
-  {"id": "show", "name": "Выставочная"},
-  {"id": "stand", "name": "Стойка как на фото"},
-  {"id": "was", "name": "Было", "fixed": true}
+  {"id": "was", "name": "Было"},
+  {"id": "step2", "name": "Шаг, как на фото", "old": true},
+  {"id": "step", "name": "Шаг", "old": true},
+  {"id": "show", "name": "Выставочная", "old": true},
+  {"id": "stand", "name": "Стойка как на фото", "old": true}
  ],
  "options": [
-  {"id": "tail", "name": "Хвост", "shown": "показан", "items": [{"id": "down", "name": "опущен"}, {"id": "out", "name": "вытянут"}, {"id": "sabre", "name": "саблей"}]},
+  {"id": "legs", "name": "Ноги", "say": "ноги:", "shown": "показаны", "for": ["was"], "items": [
+   {"id": "asis", "name": "как была"}, {"id": "step2", "name": "шаг, как на фото"}, {"id": "step", "name": "шаг"}, {"id": "show", "name": "выставочная"}, {"id": "stand", "name": "стойка как на фото"}]},
+  {"id": "tail", "name": "Хвост", "shown": "показан", "items": [
+   {"id": "down", "name": "опущен"}, {"id": "out", "name": "вытянут"}, {"id": "sabre", "name": "саблей"}, {"id": "bonya", "name": "Хвост Бони", "say": "Бони", "for": ["was"]}]},
   {"id": "muzzle", "name": "Морда", "shown": "показана", "items": [{"id": "orig", "name": "как была"}, {"id": "deep", "name": "глубже"}]}
  ],
  "ready": [
@@ -37,7 +41,16 @@
   "stand-out-deep",
   "stand-sabre-orig",
   "stand-sabre-deep",
-  "was"
+  "was-asis-down-orig",
+  "was-asis-down-deep",
+  "was-step2-down-orig",
+  "was-step2-down-deep",
+  "was-step-down-orig",
+  "was-step-down-deep",
+  "was-show-down-orig",
+  "was-show-down-deep",
+  "was-stand-down-orig",
+  "was-stand-down-deep"
  ],
  "photos": [{"id": "9902", "view": "side"}, {"id": "9901"}, {"id": "9921"}, {"id": "0345", "view": "head"}, {"id": "0346"}, {"id": "0347"}, {"id": "0367"}]
 }

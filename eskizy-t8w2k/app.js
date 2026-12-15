@@ -1,7 +1,7 @@
 // Эскизы: сцена и панель. Что выбрано и что из этого готово — pick.js
 const $ = i => document.getElementById(i), all = q => [...document.querySelectorAll(q)];
 const el = (t, p, ...kids) => { const e = Object.assign(document.createElement(t), p); e.append(...kids); return e; };
-const press = (b, on) => b.setAttribute('aria-pressed', on);
+const press = (b, on) => b.setAttribute('aria-pressed', !!on);
 
 const stage = $('stage'), dc = $('dc'), r = new THREE.WebGLRenderer({antialias: true, alpha: true, preserveDrawingBuffer: true}), cv = r.domElement;
 stage.prepend(cv);
@@ -49,12 +49,12 @@ const show = async (next, note = '') => {
   lost.mesh = ''; $('note').textContent = note; $('note').hidden = !note; $('title').textContent = Pick.title(LIST, st);
   history.replaceState(null, '', '#' + id);
   panel(); draw(); document.body.dataset.shown = id;
-  ahead(st.model);
+  ahead(st);
 };
-// остальные сетки этой же модели — заранее и по очереди, чтобы хвост и морда переключались сразу
-const ahead = async m => {
-  for (const id of LIST.ready.filter(i => i.split('-')[0] === m)) {
-    if (want || st.model !== m) return;
+// сетки, до которых один клик, — заранее и по очереди, чтобы ноги, хвост и морда переключались сразу
+const ahead = async from => {
+  for (const id of Pick.near(LIST, from)) {
+    if (want || st !== from) return;
     try { await load(id); } catch (e) { return; }
   }
 };
@@ -62,23 +62,35 @@ const ahead = async m => {
 // ---------- панель
 const aim = () => want ? want.st : st || Pick.parse(LIST, location.hash);      // что выбрано с учётом ещё не загруженного
 const choose = (key, value) => { const c = Pick.choose(LIST, aim(), key, value); show(c.st, c.note); };
+const models = old => el('div', {className: 'btns col'}, ...LIST.models.filter(m => !!m.old === old).map(m => {
+  const b = el('button', {type: 'button', textContent: m.name, onclick: () => choose('model', m.id)}); b.dataset.model = m.id; return b;
+}));
 const build = () => {
-  $('pick').append(el('section', {}, el('h2', {textContent: 'Модель'}), el('div', {className: 'btns col'}, ...LIST.models.map(m => {
-    const b = el('button', {type: 'button', textContent: m.name, onclick: () => choose('model', m.id)}); b.dataset.model = m.id; return b;
-  }))));
+  $('pick').append(el('section', {}, el('h2', {textContent: 'Модель'}), models(false)));
   for (const g of LIST.options) {
-    const box = el('section', {}, el('h2', {textContent: g.name}), el('div', {className: 'btns'}, ...g.items.map(i => {
+    const box = el('section', {}, el('h2', {textContent: g.name}), el('div', {className: 'btns col'}, ...g.items.map(i => {
       const b = el('button', {type: 'button', textContent: i.name, onclick: () => choose(g.id, i.id)}); b.dataset.opt = g.id; b.dataset.val = i.id; return b;
     })));
     box.dataset.group = g.id; $('pick').append(box);
   }
+  const old = models(true);
+  $('pick').append(el('details', {id: 'old'}, el('summary', {textContent: `Прежние варианты (${old.childElementCount})`}), old));
+  panel();
 };
 const soon = (b, off) => { b.disabled = off; const t = b.querySelector('small'); if (off && !t) b.append(el('small', {textContent: 'в разработке'})); if (!off && t) t.remove(); };
+// пока не показана ни одна собака — кнопки той модели, что в ссылке, нажатых нет
+let was = '';                                               // модель при прошлой отрисовке панели
 const panel = () => {
-  const fixed = LIST.models.find(m => m.id === st.model).fixed;
-  all('[data-model]').forEach(b => { press(b, b.dataset.model === st.model); soon(b, !Pick.can(LIST, st, 'model', b.dataset.model)); });
-  all('[data-group]').forEach(g => g.hidden = !!fixed);
-  if (!fixed) all('[data-opt]').forEach(b => { press(b, st.opt[b.dataset.opt] === b.dataset.val); soon(b, !Pick.can(LIST, st, b.dataset.opt, b.dataset.val)); });
+  const now = st || aim(), groups = Pick.groups(LIST, now.model);
+  all('[data-model]').forEach(b => { press(b, st && b.dataset.model === st.model); soon(b, !Pick.can(LIST, now, 'model', b.dataset.model)); });
+  all('[data-group]').forEach(box => box.hidden = !groups.some(g => g.id === box.dataset.group));
+  all('[data-opt]').forEach(b => {
+    const {opt: g, val} = b.dataset;
+    b.hidden = !groups.some(x => x.id === g && x.items.some(i => i.id === val));
+    press(b, !b.hidden && st && st.opt[g] === val); soon(b, !b.hidden && !Pick.can(LIST, now, g, val));
+  });
+  if (now.model !== was && LIST.models.find(m => m.id === now.model).old) $('old').open = true;      // раскрываем, когда пришли на прежнюю модель; закрывает только рука
+  was = now.model;
 };
 
 // ---------- сцена
@@ -120,7 +132,7 @@ const snap = n => {
 };
 const over = () => {
   snap(v);
-  // камера снимка: поворот, наклон, 1/расстояние, масштаб, сдвиг — подобраны по контуру собаки; у модели одна на все хвосты и морды
+  // камера снимка: поворот, наклон, 1/расстояние, масштаб, сдвиг — подобраны по контуру собаки; у модели одна на все ноги, хвосты и морды
   const {size: [W, H], o, cut} = CAMS.views[v], [yw, pt, iD, sc, X0, Y0] = CAMS.models[st.model][v];
   const D = 1 / iD, a = yw * Math.PI / 180, b = pt * Math.PI / 180, n = 100, F = 20000;
   const d = new THREE.Vector3(-Math.cos(a) * Math.cos(b), Math.sin(b), Math.sin(a) * Math.cos(b));

@@ -65,7 +65,7 @@ bpy.ops.object.mode_set(mode='EDIT')
 b=ar.edit_bones.new('тело');b.head=B((0,500,-200));b.tail=B((0,600,200))
 for nm,(q,s0,s1,t0,t1,sc) in W.items(): b=ar.edit_bones.new(nm);b.head=B((xb(nm),s0[1],s0[0]));b.tail=B((xb(nm),s1[1],s1[0]))
 bpy.ops.object.mode_set(mode='POSE')
-tot=sum(q for q,*_ in W.values());vg=ob.vertex_groups.new(name='тело')
+tot=sum((q for q,*_ in W.values()),np.zeros(n));vg=ob.vertex_groups.new(name='тело')
 for i in range(n):
     if tot[i]<1-1e-6: vg.add([i],float(max(0,1-tot[i])),'REPLACE')
 for nm,(q,*_) in W.items():
@@ -136,8 +136,8 @@ for nm,(k_,t0_,t1_) in C.get('ach',{}).items():                  # голень 
 for nm,h_ in C.get('tipheel',{}).items():
     sd=-1 if '_бл_' in nm else 1;T=[np.array(t,float) for t in C['legs'][nm]];c=T[2];e=-((T[1]-c)/np.linalg.norm(T[1]-c)+(T[4]-c)/np.linalg.norm(T[4]-c));e/=np.linalg.norm(e);t=np.where(leg[sd]&(abs(P[:,1]-c[1])<60),(P[:,[2,1]]-c)@e,-1e9)
     i_=int(np.argmax(t));g=leg[sd]*np.exp(-((P-P[i_])**2).sum(1)/22**2);print('пятка',nm,P[i_].round().tolist());P[:,2]+=g*h_*e[0];P[:,1]+=g*h_*e[1]
-# --- лапы на землю
-for s in (-1,1):
+# --- лапы на землю; ноги не трогали — и лапы как в исходной сетке (задние у неё на 6 мм выше)
+for s in (-1,1) if C['legs'] else ():
     for f,c in ((1,z>150),(0,z<-380)):
         m=(x*s>30)&(y<140)&c&~tail;g=P[m,1].min();P[:,1]-=np.where(m,g*ss(140,60,y),0)
 if C.get('len'):                                                  # корпус длиннее: растяжка между передними и задними ногами
