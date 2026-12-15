@@ -187,8 +187,18 @@ if 'keel' in C:                                                   # живот: 
     G2=np.vstack([G2[~sel],N]);UV2=np.concatenate([UV2[~sel],np.repeat(np.repeat(uv0[None],3,0)[None],len(N),0)]);print('живот: новых граней',len(N))
 ob2=mk('Овчарка плюс',P2,G2,UV2)
 if 'tail2' in C:                                                  # один вырез: старый хвост, карман под ним и место корня; сшивка с новым хвостом и промежностью
-    Q=C['tail2'];q0=UV[tail[G].all(1)].reshape(-1,2).mean(0);X,H,W2=P2,G2,UV2
+    Q=C['tail2'];RT=Q.get('root');q0=UV[tail[G].all(1)].reshape(-1,2).mean(0);X,H,W2=P2,G2,UV2   # RT — сшивка «Было» и «Бони» (ключ только у их хвостов): прежние модели идут как раньше
     iv=(abs(X[:,0])<Q['cut'][0])&(X[:,1]>Q['cut'][1])&(X[:,1]<Q['cut'][2])&(X[:,2]<-380);sel=iv[H].any(1);bpy.data.objects.remove(ob2)
+    if RT:                                                        # вырез одним куском: вершина у края коробки, все соседи которой снаружи, снимала свой веер граней отдельной дыркой — такие куски возвращаем
+        Rf=np.vstack([G[~keep],H[sel]]);fi=np.r_[np.full(int((~keep).sum()),-1),np.nonzero(sel)[0]];pa=list(range(len(Rf)));em={}
+        def fd(a_):
+            while pa[a_]!=a_: pa[a_]=pa[pa[a_]];a_=pa[a_]
+            return a_
+        for f_,t in enumerate(Rf.tolist()):
+            for i_ in range(3): ed=frozenset((t[i_],t[(i_+1)%3]));pa[fd(f_)]=fd(em.setdefault(ed,f_))
+        cm=np.array([fd(f_) for f_ in range(len(Rf))]);assert (cm[fi<0]==cm[0]).all(),'старый хвост снят несколькими кусками'
+        lone=(cm!=cm[0])&(fi>=0);bk=fi[lone];sel[bk]=False         # lone — грани коробки вне куска со старым хвостом
+        if len(bk): pz=np.unique(cm[lone],return_counts=True)[1];print('корень: вернул граней',len(bk),'кусками',pz.tolist());assert pz.max()<=12,'вырез не связан со старым хвостом: кусок %d граней'%pz.max()
     e=[(t[i_],t[(i_+1)%3]) for t in H[~sel].tolist() for i_ in range(3)];cn={}
     for k in e: cn[frozenset(k)]=cn.get(frozenset(k),0)+1
     op=[k for k in e if cn[frozenset(k)]==1];nx={}
@@ -204,10 +214,21 @@ if 'tail2' in C:                                                  # один в�
     def pt(t,ang,drop=0):
         c,nn,hh,hw=sec(t);g=np.radians(ang);s_=np.sin(g);v=c+nn*(s_*hh-drop);return [np.cos(g)*hw,v[1],v[0]]
     XX=X.tolist();add=lambda p:(XX.append(list(map(float,p))),len(XX)-1)[1];s0,s1=Q['s0'],Q['s1'];CH={}
+    for up in ((1,0) if RT else ()):                              # верх и низ выреза — точки на средней линии, по ним край делится на стороны; у «Было» низ выреза — ребро поперёк x=0: делим его
+        XA=np.array(XX);cand=[(XA[i_,1],k) for k,i_ in enumerate(r) if abs(XA[i_,0])<6]+[((XA[a_,1]+XA[b_,1])/2,k+.5) for k,(a_,b_) in enumerate(zip(r,r[1:]+r[:1])) if XA[a_,0]*XA[b_,0]<0 and min(abs(XA[a_,0]),abs(XA[b_,0]))>=6]   # (высота, место в петле): вершина на средней линии — целое, ребро поперёк неё — с половинкой
+        k=(max(cand) if up else min(cand))[1]
+        if k==int(k): continue
+        k=int(k);a_,b_=r[k],r[(k+1)%len(r)];t_=XA[a_,0]/(XA[a_,0]-XA[b_,0]);m=add(XA[a_]+t_*(XA[b_]-XA[a_]));XX[m][0]=0.
+        f_,i_=next((j,q) for j in np.nonzero(~sel)[0] for q in range(3) if (H[j][q],H[j][(q+1)%3])==(a_,b_));c3=H[f_][(i_+2)%3];w_=W2[f_].copy();wm=w_[i_]+t_*(w_[(i_+1)%3]-w_[i_])   # грань с этим ребром края, место ребра в ней
+        H=np.vstack([H,[[m,b_,c3]]]);W2=np.concatenate([W2,[[wm,w_[(i_+1)%3],w_[(i_+2)%3]]]]);sel=np.r_[sel,False];H[f_]=[a_,m,c3];W2[f_]=[w_[i_],wm,w_[(i_+2)%3]];r.insert(k+1,m)
+        print('корень:','верх' if up else 'низ','выреза — новая точка',np.round(XX[m]).astype(int).tolist())
     for a_,ts in Q['ch'].items():
         a_=int(a_);b0=s0+(s1-s0)*(1-np.sin(np.radians(a_)))/2
         for sg in ((1,) if abs(a_)==90 else (1,-1)): CH[(a_,sg)]=[add(pt(b0+(1-b0)*t if len(np.atleast_1d(t))==1 else b0+(1-b0)*t[0],(lambda g_:g_ if sg>0 else 180-g_)(a_+(0 if abs(a_)==90 or k_==0 else Q.get('jit',0)*(1 if (k_%2==0)==(a_>0) else -1))),0 if np.isscalar(t) else t[1])) for k_,t in enumerate(ts)]
-    e1=add([0,tp[1],tp[0]]);PR=[add([0,q[1],q[0]]) for q in Q['pr']];ks=sorted({k[0] for k in CH},reverse=True);TG=[]
+    if RT:                                                        # промежность — по прямой от низа хвоста до низа выреза, точка через ~RT['pr'] мм (точки pr прежних моделей у «Было» ложатся впереди низа выреза — складка)
+        e1=add([0,tp[1],tp[0]]);XA=np.array(XX);a3=XA[CH[(-90,1)][0]];b3=XA[min((i_ for i_ in r if abs(XA[i_,0])<6),key=lambda i_:XA[i_,1])];npr=max(0,int(round(np.linalg.norm(a3-b3)/RT['pr']))-1)   # a3 — низ хвоста, b3 — низ выреза (он же i1 ниже)
+        PR=[add([0,*(a3+(b3-a3)*(j+1)/(npr+1))[1:]]) for j in range(npr)];ks=sorted({k[0] for k in CH},reverse=True);TG=[]
+    else: e1=add([0,tp[1],tp[0]]);PR=[add([0,q[1],q[0]]) for q in Q['pr']];ks=sorted({k[0] for k in CH},reverse=True);TG=[]
     for sg in (1,-1):
         cc=[CH.get((a_,sg),CH.get((a_,1))) for a_ in ks]
         for a_,b_ in zip(cc,cc[1:]): TG+=zip_(a_+[e1],b_+[e1],np.array(XX))
