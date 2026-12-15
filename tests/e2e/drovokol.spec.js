@@ -5,7 +5,10 @@ const {openEditor} = require('./editor-helpers');
 
 const URL = '/drovokol-q7m4z/';
 // «Рассчитать» во вкладке «Лазер · DXF» и дождаться результата (кнопка не «Считаю…», в коробке что-то есть)
+// перебор на контурах (#262) — малый бюджет: на странице расчёт мелкого заказа до минуты, а тестов с «Рассчитать» два десятка
+const fastSearch = page => page.evaluate(() => { LIMIT.work = Math.min(LIMIT.work, 1e8); });
 async function calc(page) {
+  await fastSearch(page);
   await page.click('#t-nest');
   await page.click('#nestRun');
   await expect(page.locator('#nestRun')).toHaveText('Рассчитать', {timeout: 120000});
@@ -726,7 +729,7 @@ test('drovokol: размещение — вверх узко, вдоль низ�
   await expect(page.locator('#bDxf')).toBeDisabled();
   await calc(page);
   const low = await usedBox(page), cutLow = dxfSize(await dxf(page), 'CUT');
-  expect(low[1]).toBeLessThan(700);
+  expect(low[1]).toBeLessThan(220);   // детали лежат набок (#262); запасная раскладка — 613
   expect(low[0]).toBeGreaterThan(up[0]);
   // «Занято» = край деталей в DXF + отступ 10, вверх до целого
   for (const [box, cut] of [[up, cutUp], [low, cutLow]]) for (const a of [0, 1]) expect(Math.abs(box[a] - cut[a] - 10 - 0.5)).toBeLessThanOrEqual(0.52);
@@ -836,4 +839,18 @@ test('drovokol: подсказка «Размещение» — четыре с�
   await expect(page.locator('#tipfig polygon.hl')).toHaveCount(4);
   await expect(page.locator('#tipfig text')).toHaveText(['слева', 'справа', 'снизу', 'сверху']);
   await expect(page.locator('#tip')).toContainText('С какого края занимать лист');
+});
+
+/* ---------- перебор на контурах (#262) ---------- */
+test('drovokol: комплект — по ходу расчёта видна найденная полоса, результат не шире запасной (#262)', async ({page}) => {
+  test.slow();
+  const r = await openEditor(page, URL);
+  await page.evaluate(() => { LIMIT.work = 1e9; });   // несколько секунд: строку хода видно
+  await page.click('#t-nest');
+  await page.click('#nestRun');
+  await expect(page.locator('#nestCnt')).toHaveText(/^· \d+ с · полоса \d+ мм$/, {timeout: 20000});
+  await expect(page.locator('#nestRun')).toHaveText('Рассчитать', {timeout: 120000});
+  const box = await usedBox(page);
+  expect(box[0]).toBeLessThanOrEqual(153);   // запасная раскладка комплекта на листе 1250 × 2500 — 153 мм
+  expect(r.errors).toEqual([]);
 });

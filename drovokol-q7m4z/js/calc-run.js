@@ -11,9 +11,9 @@ function labelPt(p){const d=polyDist(p.pts),C=p.cuts||[],D=C.map(polyDist),xs=p.
 // box — «Занято»: [по X, по Y] последнего листа вместе с отступом, целые мм (листов нет — null)
 // детали заказа для раскладки: [{id, no, pts, flip, shape, kind, side, part}] — id по порядку, part — деталь целиком (для подписи, DXF и цифр)
 function orderItems(o){const items=[];orderParts(o).forEach(({part,n,flip})=>{for(let i=0;i<n;i++)items.push({id:items.length,no:part.name,pts:part.pts,flip,shape:part.name,kind:part.kind,side:part.side,part});});return items;}
-function* runOrderGen(o){const [W0,H0]=sheetWH(o),items=orderItems(o),labs=new Map(),byId=items.map(({part})=>{if(!labs.has(part))labs.set(part,labelPt(part));return {part,lab:labs.get(part)};});
+function* runOrderGen(o,lim=LIMIT){const [W0,H0]=sheetWH(o),items=orderItems(o),labs=new Map(),byId=items.map(({part})=>{if(!labs.has(part))labs.set(part,labelPt(part));return {part,lab:labs.get(part)};});
   const empty=!items.length;
-  const {dir,half}=PLACE_OF[o.place],N=empty?{sheets:[],too:[],W:W0,H:H0,box:null}:yield* packGen(items,W0,H0,o.gap,o.margin,dir),{W,H}=N;
+  const {dir,half}=PLACE_OF[o.place],N=empty?{sheets:[],too:[],W:W0,H:H0,box:null}:yield* packGen(items,W0,H0,o.gap,o.margin,dir,lim),{W,H}=N;
   const sheets=N.sheets.map(s=>({used:s.used,len:s.len,items:s.items.map(i=>half?turnItem(i,2,W,H):i).map(it=>{const {part,lab}=byId[it.id],T=q=>trPt(it.tr,q);
     return {id:it.id,name:part.name,pts:it.pts,holes:part.holes.map(h=>[...T(h),h[2]]),cuts:(part.cuts||[]).map(c=>c.map(T)),engr:(part.engr||[]).map(z=>[...T([z[0],z[1]]),...T([z[2],z[3]])]),lab:T(lab),tr:it.tr};})}));
   const placed=sheets.flatMap(s=>s.items.map(it=>byId[it.id].part)),byKind={};

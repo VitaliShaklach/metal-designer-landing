@@ -2,8 +2,9 @@
 // Файлы js/ склеиваются и исполняются в области одной функции (не в vm, как у коня: в vm каждое обращение к глобальной функции
 // идёт через перехватчик контекста, раскладка там в ~17 раз медленнее, чем в браузере). run(s) — прямой eval в этой области
 const fs=require('fs'),path=require('path'),P=__dirname+'/../js/';
-const FILES=['geom','logo','engrave','nest','columns','strip','turn','rows','pack','dxf','order','calc-run','view','drawing','joint','tips'].filter(f=>fs.existsSync(P+f+'.js'));
+const FILES=['geom','logo','engrave','nest','columns','strip','turn','rows','search','pack','dxf','order','calc-run','view','drawing','joint','tips'].filter(f=>fs.existsSync(P+f+'.js'));
 const run=new Function(FILES.map(f=>fs.readFileSync(P+f+'.js','utf8')).join('\n;\n')+'\n;return s=>eval(s);')();
+run('LIMIT.work=1e8');   // перебор на контурах (#262) — малый бюджет, около секунды на расчёт: иначе прогон растянулся бы на полчаса. Полный — tools/raskroy.js
 const c=new Proxy({},{get:(_,k)=>run(String(k))});let bad=0;
 const ok=(b,t)=>{console.log((b?'ok  ':'FAIL')+' '+t);if(!b)bad++;};
 const near=(a,b,e=1e-6)=>Math.abs(a-b)<=e;
@@ -288,6 +289,16 @@ for(const [t,o,W,H] of [['7 левых пластин',{platesL:7,platesR:0,ears
 for(const [t,o] of [['10 комплектов, 1500 × 3000',{platesL:10,platesR:10,ears:30,handles:HS(10),sheet:'1500x3000'}],['40 / 20 / 60 / 40, 1250 × 2500',ser]])for(const p of ['left','bottom']){const q=placed(o,p,t);ok(q.r.sheets.length===1&&fitsBox(o,p,q.box),`${t}, «${p}»: обрезок ${q.box.join(' × ')} принимает тот же заказ`);}
 ok(run("(()=>{const L=[{bb:[10,10,30,110],pts:[[10,10],[30,10],[30,110],[10,110]],tr:{f:false,c:1,s:0,x:10,y:10}}],D=layDown(L,10)[0];return D.bb.map(Math.round).join()+'|'+D.tr.c+','+D.tr.s;})()")==='10,10,110,30|0,1','layDown: полоса вдоль левого края встаёт вдоль нижнего, в левый нижний угол');
 ok(run("packBetter({too:[],sheets:[1],box:[200,900]},{too:[],sheets:[1,2],box:[100,100]},'up')&&packBetter({too:[],sheets:[1],box:[140,900]},{too:[],sheets:[1],box:[150,100]},'up')&&packBetter({too:[],sheets:[1],box:[900,120]},{too:[],sheets:[1],box:[150,130]},'low')&&!packBetter({too:[],sheets:[1],box:[150,900]},{too:[],sheets:[1],box:[150,900]},'up')&&packBetter({too:[],sheets:[1],box:[150,800]},{too:[],sheets:[1],box:[150,900]},'up')"),'packBetter: меньше листов, потом у́же полоса, потом короче; равные — не лучше');
+
+/* ---------- перебор на контурах (#262) ---------- */
+{const T="searchSet(orderItems(ORD({},'left')),5,10)",key=r=>JSON.stringify(r.L.map(i=>[i.id,i.tr])),f=run(`(T=>{for(let no=1;no<400;no++){const r=searchProbe(T,no,160,1250);if(r&&r.h<1240)return {no,r};}})(${T})`);
+  ok(f&&key(run(`searchProbe(${T},${f.no},160,${f.r.h})`))===key(f.r),'проба: на полосе по длине раскладки ложится так же');
+  const trs=p=>JSON.stringify(run(`runOrder(ORD({},'${p}'))`).sheets.map(s=>s.items.map(i=>i.tr)));ok(trs('left')===trs('left'),'два расчёта подряд — одна раскладка');
+  const two2={platesL:2,platesR:2,ears:6,handles:HS(2)};
+  for(const sheet of ['1500x3000','1250x2500','1000x2000'])for(const [t,o] of [['комплект',{}],['2 ручки, пара, 3 уха, 2 распорки',two],['2 комплекта',two2]]){const q={...o,sheet},L=placed(q,'left',t+', '+sheet),B=placed(q,'bottom',t+', '+sheet);
+    ok(L.box[0]<=Math.ceil(before(q).w)&&fitsBox(q,'left',L.box),`${t}, ${sheet}: вверх ${L.box[0]} не шире запасной, обрезок принимает`);
+    ok(B.box[1]<=220&&fitsBox(q,'bottom',B.box),`${t}, ${sheet}: вдоль низа ${B.box[1]} ≤ 220 (запасная 613), обрезок принимает`);}
+  run('LIMIT.ms=0');const z=placed({},'left','время вышло сразу');ok(z.box[0]<=Math.ceil(before({}).w),'время вышло — лучшее из найденного');run('LIMIT.ms=55000');}
 
 /* ---------- DXF ---------- */
 const cutCount=d=>{const e=d.split('ENTITIES')[1];return {poly:(e.match(/POLYLINE\r\n8\r\nCUT/g)||[]).length,circ:(e.match(/CIRCLE\r\n8\r\nCUT/g)||[]).length,sheet:(e.match(/POLYLINE\r\n8\r\nSHEET/g)||[]).length};};
