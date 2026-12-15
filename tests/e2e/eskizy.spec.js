@@ -360,7 +360,7 @@ test('раскладка: на десктопе панель слева, фиг�
   }
   await opt(page, 'muzzle', 'deep');
   await shown(page, 'step2-out-deep');
-  await page.locator('#credit').scrollIntoViewIfNeeded();   // самый низ панели
+  await page.locator('#bonya').scrollIntoViewIfNeeded();   // самый низ панели
   const [s, t] = [await box('#stage'), await box('#title')];
   expect(s.y).toBeGreaterThanOrEqual(0);
   expect(s.height).toBeGreaterThan(H * .3);
@@ -545,12 +545,13 @@ test('снимок не загрузился: сообщение, и кнопк�
 });
 
 // ---------- раздел «Фото»
-const thumb = (page, n) => page.locator('[data-photo]').nth(n - 1);
+const thumb = (page, n) => page.locator('#photos [data-photo]').nth(n - 1);
+const bthumb = (page, n) => page.locator('#bonya [data-photo]').nth(n - 1);
 const big = page => page.locator('#big');
 
 test('7 фото: миниатюры загрузились, подписаны без имён', async ({page}) => {
   await open(page);
-  const pics = page.locator('[data-photo] img');
+  const pics = page.locator('#photos [data-photo] img');
   await expect(pics).toHaveCount(7);
   expect(await pics.evaluateAll(a => a.map(i => i.alt))).toEqual([1, 2, 3, 4, 5, 6, 7].map(n => `Фото овчарки, ${n} из 7`));
   await page.locator('#credit').scrollIntoViewIfNeeded();
@@ -623,6 +624,70 @@ test('фото крупно: снимок и кнопки целиком на э
       expect(b.x >= 0 && b.y >= 0 && b.x + b.width <= width && b.y + b.height <= height, n + ' ' + q + ' ' + JSON.stringify(b)).toBe(true);
     }
     expect((await page.locator('#shot').boundingBox()).width).toBeGreaterThan(width * .25);
+    await page.click('#close');
+  }
+});
+
+test('фото Бони: 4 снимка, листаются только между собой', async ({page}) => {
+  const errs = await open(page, '#was-step2-down-orig');
+  await page.locator('#bonya').scrollIntoViewIfNeeded();
+  const pics = page.locator('#bonya [data-photo] img');
+  await expect(pics).toHaveCount(4);
+  await noScroll(page);
+  expect(await pics.evaluateAll(a => a.map(i => i.alt))).toEqual([1, 2, 3, 4].map(n => `Фото Бони, ${n} из 4`));
+  await expect.poll(() => pics.evaluateAll(a => a.every(i => i.complete && i.naturalWidth > 0))).toBe(true);
+  await bthumb(page, 2).click();
+  await expect(page.locator('#count')).toHaveText('2 из 4');
+  const seen = [];
+  for (let i = 0; i < 4; i++) {
+    await page.click('#next');
+    await expect.poll(() => page.locator('#shot').evaluate(i => i.complete && i.naturalWidth > 0)).toBe(true);
+    seen.push(await page.locator('#shot').getAttribute('src'));
+    await expect(page.locator('#match')).toBeHidden();
+  }
+  await expect(page.locator('#count')).toHaveText('2 из 4');
+  expect(seen.every(u => /\/g-b[1-4]\.jpg/.test(u))).toBe(true);
+  expect(new Set(seen).size).toBe(4);
+  await page.keyboard.press('ArrowLeft');
+  await expect(page.locator('#count')).toHaveText('1 из 4');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Escape');
+  await expect(big(page)).toBeHidden();
+  await expect.poll(() => page.evaluate(() => [document.activeElement.dataset.photo, document.activeElement.closest('#bonya') !== null])).toEqual(['b2', true]);
+  expect(await page.evaluate(() => document.body.dataset.shown)).toBe('was-step2-down-orig');
+  expect(errs).toEqual([]);
+});
+
+test('фото Бони: фокус возвращается на открытый снимок, а не на номер; прежние семь не смешиваются', async ({page}) => {
+  await open(page);
+  await bthumb(page, 1).click();
+  await page.click('#next'); await page.click('#next');
+  await page.click('#close');
+  await expect.poll(() => page.evaluate(() => document.activeElement.dataset.photo)).toBe('b3');
+  await thumb(page, 4).click();
+  await expect(page.locator('#count')).toHaveText('4 из 7');
+  await expect(page.locator('#match')).toBeVisible();
+  await page.click('#close');
+  await expect.poll(() => page.evaluate(() => [document.activeElement.dataset.photo, !!document.activeElement.closest('#photos')])).toEqual(['0345', true]);
+});
+
+test('подпись об авторе относится к прежним снимкам', async ({page}) => {
+  await open(page);
+  await expect(page.locator('#credit')).toHaveText('Фото: gomagoti, Flickr, CC BY-SA 2.0. Снимки обрезаны и уменьшены, контуры собак сняты с них же.');
+  expect(await page.evaluate(() => !!(document.querySelector('#photos').compareDocumentPosition(document.querySelector('#credit')) & 4) && !!(document.querySelector('#credit').compareDocumentPosition(document.querySelector('#bonya')) & 4))).toBe(true);
+  expect(await page.locator('#bonya').evaluate(e => e.closest('#list').lastElementChild.contains(e))).toBe(true);
+  await expect(page.locator('#bonya').locator('xpath=..')).toContainText('Фото Бони');
+  await expect(page.locator('#credit')).not.toContainText('Боня');
+});
+
+test('фото Бони крупно не растягиваются сверх исходного размера', async ({page}) => {
+  await open(page);
+  for (const n of [1, 2, 3, 4]) {
+    await bthumb(page, n).click();
+    await expect.poll(() => page.locator('#shot').evaluate(i => i.complete && i.naturalWidth > 0)).toBe(true);
+    const [w, nat] = await page.locator('#shot').evaluate(i => [i.getBoundingClientRect().width, i.naturalWidth]);
+    expect(w, 'b' + n).toBeGreaterThan(0);
+    expect(w, 'b' + n).toBeLessThanOrEqual(nat + .5);
     await page.click('#close');
   }
 });

@@ -190,28 +190,32 @@ all('[data-c]').forEach(b => b.onclick = () => view(b.dataset.c));
 
 // ---------- все фото: миниатюры и просмотр крупно
 const big = $('big'), shot = $('shot');
-let at = 0;                                                  // какой снимок открыт
-const name = k => `Фото овчарки, ${k + 1} из ${LIST.photos.length}`;
+// два альбома: прежние семь снимков и фото Бони; крупно листается только открытый альбом
+const ALBUMS = () => ({photos: {box: 'photos', list: LIST.photos, say: 'Фото овчарки', match: true}, bonya: {box: 'bonya', list: LIST.bonya, say: 'Фото Бони'}});
+let album = null, at = 0;                                    // какой альбом и какой снимок в нём открыты
+const name = (a, k) => `${a.say}, ${k + 1} из ${a.list.length}`;
 const turn = k => {
-  const n = LIST.photos.length; at = (k + n) % n;
-  shot.src = 'photo/g-' + LIST.photos[at].id + '.jpg'; shot.alt = name(at);
+  const n = album.list.length; at = (k + n) % n;
+  shot.src = 'photo/g-' + album.list[at].id + '.jpg'; shot.alt = name(album, at);
   shot.hidden = false; $('lost').hidden = true; $('count').textContent = at + 1 + ' из ' + n;
   // кнопку прячем, а место держим, чтобы стрелки не прыгали; фокус с неё — на стрелку, иначе клавиши замолчат
-  const can = LIST.photos[at].view && lap();
+  const can = album.match && album.list[at].view && lap();
   if (!can && document.activeElement === $('match')) $('next').focus();
   $('match').style.visibility = can ? '' : 'hidden';
 };
 shot.onerror = () => { shot.hidden = true; $('lost').hidden = false; };
-const gallery = () => $('photos').append(...LIST.photos.map((f, k) => {
-  const b = el('button', {type: 'button', onclick: () => { turn(k); big.showModal(); }}, el('img', {src: 'photo/s-' + f.id + '.jpg', width: 160, height: 160, alt: name(k)}));
-  b.dataset.photo = f.id; return b;
-}));
+const gallery = () => { const A = ALBUMS(); for (const key in A) {
+  const a = A[key]; $(a.box).append(...a.list.map((f, k) => {
+    const b = el('button', {type: 'button', onclick: () => { album = a; turn(k); big.showModal(); }}, el('img', {src: 'photo/s-' + f.id + '.jpg', width: 160, height: 160, alt: name(a, k)}));
+    b.dataset.photo = f.id; return b;
+  }));
+} };
 $('prev').onclick = () => turn(at - 1); $('next').onclick = () => turn(at + 1); $('close').onclick = () => big.close();
-$('match').onclick = () => { const n = LIST.photos[at].view; big.close(n); overlay(n); };
+$('match').onclick = () => { const n = album.list[at].view; big.close(n); overlay(n); };
 big.onkeydown = e => { const d = {ArrowLeft: -1, ArrowRight: 1}[e.key]; if (d) { e.preventDefault(); turn(at + d); } };
 big.onclick = e => { if (e.target === big || e.target === shot.parentNode) big.close(); };      // мимо снимка
-// закрыли: обычно — на миниатюру последнего снимка, после «Совместить» — на кнопку вида, под ней ползунок
-big.onclose = () => { (document.querySelector(`button[data-view="${big.returnValue}"]`) || all('[data-photo]')[at]).focus(); big.returnValue = ''; };
+// закрыли: обычно — на миниатюру открытого снимка (по его id, а не по номеру: альбомов два), после «Совместить» — на кнопку вида, под ней ползунок
+big.onclose = () => { (document.querySelector(`button[data-view="${big.returnValue}"]`) || $(album.box).querySelector(`[data-photo="${album.list[at].id}"]`)).focus(); big.returnValue = ''; };
 
 addEventListener('hashchange', () => { if (LIST && !((want || st) && location.hash === '#' + Pick.id(LIST, aim()))) show(Pick.parse(LIST, location.hash)); });
 (async () => {

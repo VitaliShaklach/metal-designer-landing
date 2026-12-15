@@ -63,5 +63,6 @@
   "bonya-stand-down-orig",
   "bonya-stand-down-deep"
  ],
- "photos": [{"id": "9902", "view": "side"}, {"id": "9901"}, {"id": "9921"}, {"id": "0345", "view": "head"}, {"id": "0346"}, {"id": "0347"}, {"id": "0367"}]
+ "photos": [{"id": "9902", "view": "side"}, {"id": "9901"}, {"id": "9921"}, {"id": "0345", "view": "head"}, {"id": "0346"}, {"id": "0347"}, {"id": "0367"}],
+ "bonya": [{"id": "b1"}, {"id": "b2"}, {"id": "b3"}, {"id": "b4"}]
 }
