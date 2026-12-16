@@ -58,11 +58,12 @@ function* packGen(items,W,H,gap,margin,dir='up',lim=LIMIT){const t0=Date.now(),k
   /* «Занято» перебора обещает обрезок, если заказ на одном листе. Обрезок размером с этот лист примет заказ: шаг «всё на один лист» на нём уже нашёл раскладку (got3).
      Обрезок меньше — повторить, что на нём сделает шаг «всё на один лист» (пробы с № 1 на полной ширине, тот же бюджет), до первой находки.
      Не нашлось — раскладка шага «всё на один лист» с «Занято» во весь этот лист (он проверен), а без неё — раскладка без перебора: обещать можно только проверенное */
-  const fits=function*(c){if(c===prev||c.sheets.length>1)return true;
+  // Время вышло (страховка, медленный компьютер) — остаётся лучшее найденное без проверки обрезка: так допускает план («Что может пойти не так», 1)
+  const fits=function*(c){if(c===prev||c.sheets.length>1||stop())return true;
     if(got3&&[...c.box].sort((p,q)=>p-q).join()===[W,H].map(v=>Math.floor(v+1e-6)).sort((p,q)=>p-q).join())return true;
     const [w2,h2]=[Math.max(...c.box),Math.min(...c.box)],T=searchSet(items,gap,margin),sim={n:0,max:cap},lo=dir==='low';
     for(const [a,b] of sides(w2,h2)){const g=searchGen(T,lo?b:a,lo?a:b,null,sim,stop);let v;
       while(!(v=g.next()).done){if(v.value.strip!=null)return true;yield {sheets:1,strip:c.box[k]};}if(v.value)return true;}
-    return false;};
+    return stop();};
   if(!(yield* fits(best)))best=got3?{...got3,box:[got3.W,got3.H].map(v=>Math.floor(v+1e-6))}:prev;
   return best;}
