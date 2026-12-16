@@ -8,7 +8,7 @@
 <title>Овчарка — эскизы</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="../fonts/fonts.css?v=2026-12-13a">
-<link rel="stylesheet" href="style.css?v=2026-12-13a">
+<link rel="stylesheet" href="style.css?v=2026-12-15a">
 </head>
 <body>
 <main>
@@ -22,7 +22,7 @@
  <h1>Овчарка</h1>
  <div id="pick"></div>
  <p id="note" role="status" hidden></p>
- <section>
+ <section id="overlay">
   <h2>Совместить с фото</h2>
   <div class="btns wrap"><button type="button" data-view="free">Выключено</button><button type="button" data-view="side">Сбоку</button><button type="button" data-view="head">Морда спереди</button></div>
   <label id="mix" hidden><span>Фото</span><input id="op" type="range" min="0" max="100" value="60" aria-label="Слева только фото, справа только модель"><span>Модель</span></label>
@@ -34,12 +34,16 @@
   <div id="photos"></div>
  </section>
  <p id="credit">Фото: gomagoti, Flickr, CC BY-SA 2.0. Снимки обрезаны и уменьшены, контуры собак сняты с них же.</p>
+ <section>
+  <h2>Фото Бони</h2>
+  <div id="bonya"></div>
+ </section>
 </div>
 <dialog id="big" aria-label="Фото крупно">
  <div class="frame"><img id="shot" alt=""><p id="lost" role="alert" hidden>Фото не загрузилось</p></div>
  <div class="bar"><button type="button" id="prev" aria-label="Предыдущее фото">←</button><span id="count" aria-live="polite"></span><button type="button" id="next" aria-label="Следующее фото">→</button><button type="button" id="match">Совместить с моделью</button><button type="button" id="close" aria-label="Закрыть">✕</button></div>
 </dialog>
 <script src="../vendor/three/three.min.js?v=2026-12-13a"></script><script src="../vendor/three/OrbitControls.js?v=2026-12-13a"></script>
-<script src="pick.js?v=2026-12-13a"></script><script src="app.js?v=2026-12-13a"></script>
+<script src="pick.js?v=2026-12-15a"></script><script src="app.js?v=2026-12-15a"></script>
 </body>
 </html>

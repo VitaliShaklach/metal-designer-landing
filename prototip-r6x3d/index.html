@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<!-- Прототип: «Боня» и хвост, который можно подобрать на глаз. Тело — body/, хвост — tail.json, строит его tail.js -->
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Боня — подбор хвоста</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../fonts/fonts.css?v=2026-12-15a">
+<link rel="stylesheet" href="style.css?v=2026-12-15a">
+</head>
+<body>
+<main>
+ <div class="bar" id="turn">
+  <button type="button" data-c="side">Сбоку</button><button type="button" data-c="left">Другой бок</button><button type="button" data-c="tq">3/4</button><button type="button" data-c="front">Спереди</button><button type="button" data-c="back">Сзади</button>
+ </div>
+ <div id="stage"><div id="err" role="alert" hidden></div></div>
+ <p id="cap">У корня — стык, на эскизах будет гладко</p>
+</main>
+<div id="list">
+ <h1>Боня — хвост</h1>
+ <button type="button" id="ph" aria-haspopup="dialog" aria-label="Фото Бони сбоку, открыть крупно"><img src="photo/s-b3.jpg" alt="Боня сбоку"></button>
+ <section>
+  <h2>Ноги</h2>
+  <div class="btns col" id="legs"></div>
+ </section>
+ <section>
+  <h2>Морда</h2>
+  <div class="btns" id="muz"></div>
+ </section>
+ <section>
+  <h2>Хвост</h2>
+  <div id="sliders"></div>
+ </section>
+ <section>
+  <h2>Размеры, мм</h2>
+  <dl id="sizes"></dl>
+ </section>
+ <section class="acts">
+  <button type="button" id="reset">Сбросить</button>
+  <button type="button" id="copy">Скопировать ссылку</button>
+  <p id="note" role="status" aria-live="polite"></p>
+ </section>
+</div>
+<div id="big" role="dialog" aria-modal="true" aria-label="Фото Бони" hidden>
+ <button type="button" id="bigx" aria-label="Закрыть">×</button>
+ <img src="photo/g-b3.jpg" alt="Боня сбоку, крупно">
+</div>
+<script src="../vendor/three/three.min.js?v=2026-12-15a"></script><script src="../vendor/three/OrbitControls.js?v=2026-12-15a"></script>
+<script src="tail.js?v=2026-12-15a"></script><script src="app.js?v=2026-12-15a"></script>
+</body>
+</html>

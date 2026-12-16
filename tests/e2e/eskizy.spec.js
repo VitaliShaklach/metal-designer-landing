@@ -5,13 +5,22 @@ const fs = require('fs'), path = require('path');
 const DIR = path.join(__dirname, '../../eskizy-t8w2k'), URL_ = '/eskizy-t8w2k/';
 const json = f => JSON.parse(fs.readFileSync(path.join(DIR, f), 'utf8'));
 const LIST = json('list.json');
-const IDS = ['step2', 'step', 'show', 'stand'].flatMap(m => ['down', 'out', 'sabre'].flatMap(t => ['orig', 'deep'].map(z => [m, t, z].join('-')))).concat('was');
+const mix = (...parts) => parts.reduce((a, p) => a.flatMap(x => p.map(y => x ? x + '-' + y : y)), ['']);
+const LEGS = ['asis', 'step2', 'step', 'show', 'stand'], START = 'was-asis-down-orig';
+const OLD = mix(['step2', 'step', 'show', 'stand'], ['down', 'out', 'sabre'], ['orig', 'deep']);      // прежние модели
+const TAILS = ['down', 'out', 'sabre', 'bonya'];
+const MISSING = [];      // не собрались чисто (chk.py, body.py) — кнопки серые; причина в комментарии тикета
+const WAS = mix(['was'], LEGS, TAILS, ['orig', 'deep']).filter(i => !MISSING.includes(i)), BONYA = mix(['bonya'], LEGS, TAILS, ['orig', 'deep']).filter(i => !MISSING.includes(i));
+const NEW = [...WAS, ...BONYA];
+const IDS = [...OLD, ...NEW];
 
 test('данные: каждое готовое сочетание лежит файлом', () => {
   expect([...LIST.ready].sort()).toEqual([...IDS].sort());
   expect(fs.readdirSync(DIR + '/models').map(f => f.replace('.json', '')).sort()).toEqual([...IDS].sort());
-  expect(LIST.models.map(m => m.name)).toEqual(['Шаг, как на фото', 'Шаг', 'Выставочная', 'Стойка как на фото', 'Было']);
-  expect(LIST.ready).toContain(LIST.start);
+  expect(LIST.models.map(m => m.name)).toEqual(['Было', 'Боня', 'Шаг, как на фото', 'Шаг', 'Выставочная', 'Стойка как на фото']);
+  expect(LIST.start).toBe(START);
+  expect(IDS.filter(i => /-bonya-(orig|deep)$/.test(i) && !/^(was|bonya)-/.test(i))).toEqual([]);      // «Хвост Бони» — только у «Было» и «Бони»
+  expect(NEW.length + MISSING.length).toBe(80);
 });
 
 // список, где не всё собрано: у «Выставочной» нет сабли, у «Шага» с вытянутым хвостом — морды глубже
@@ -21,18 +30,20 @@ test('выбор: ссылка, подпись, серое и ближайшее
   const Pick = require('../../eskizy-t8w2k/pick.js');
   const at = (h, l = LIST) => Pick.parse(l, h), id = (l, s) => Pick.id(l, s);
   expect(id(LIST, at('#step2-sabre-orig'))).toBe('step2-sabre-orig');
-  for (const bad of ['', '#e', '#step2-xxx-orig', '#%E0%A4%A']) expect(id(LIST, at(bad)), bad).toBe('step2-out-orig');
+  for (const bad of ['', '#e', '#was', '#was-step2', '#step-asis-out-orig', '#was-down-orig', '#bonya', '#step2-bonya-orig', '#step2-xxx-orig', '#%E0%A4%A']) expect(id(LIST, at(bad)), bad).toBe(START);
   expect(Pick.title(LIST, at('#step2-sabre-orig'))).toBe('Шаг, как на фото · хвост саблей · морда как была');
-  expect(Pick.title(LIST, at('#was'))).toBe('Было');
+  expect(Pick.title(LIST, at('#was-step2-down-deep'))).toBe('Было · ноги: шаг, как на фото · хвост опущен · морда глубже');
+  expect(Pick.title(LIST, at('#bonya-asis-down-orig'))).toBe('Боня · ноги: как была · хвост опущен · морда как была');
+  // «Было» ↔ «Боня»: ноги, хвост и морда те же
+  for (const [a, b] of [['was-show-down-deep', 'bonya-show-down-deep'], ['bonya-step2-down-orig', 'was-step2-down-orig']]) {
+    const r = Pick.choose(LIST, at('#' + a), 'model', b.split('-')[0]);
+    expect([id(LIST, r.st), r.note]).toEqual([b, '']);
+  }
   // меняем одно — остальное на месте, исходное состояние не портится
   const from = at('#step2-sabre-deep');
   let r = Pick.choose(LIST, from, 'model', 'show');
   expect([id(LIST, r.st), r.note]).toEqual(['show-sabre-deep', '']);
   expect(id(LIST, from)).toBe('step2-sabre-deep');
-  // «Было» помнит хвост и морду
-  r = Pick.choose(LIST, at('#step-sabre-deep'), 'model', 'was');
-  expect(id(LIST, r.st)).toBe('was');
-  expect(id(LIST, Pick.choose(LIST, r.st, 'model', 'stand').st)).toBe('stand-sabre-deep');
   // чего нет — серое и ближайшее
   expect(Pick.can(LIST, at('#show-out-orig'), 'tail', 'sabre')).toBe(true);
   expect(Pick.can(CUT, at('#show-out-orig', CUT), 'tail', 'sabre')).toBe(false);
@@ -40,6 +51,45 @@ test('выбор: ссылка, подпись, серое и ближайшее
   expect([id(CUT, r.st), r.note]).toEqual(['show-down-deep', 'Хвост «саблей» в разработке, показан «опущен».']);
   r = Pick.choose(CUT, at('#step-down-deep', CUT), 'tail', 'out');
   expect([id(CUT, r.st), r.note]).toEqual(['step-out-orig', 'Морда «глубже» в разработке, показана «как была».']);
+});
+
+// список, где у «Было» и «Бони» собраны только опущенные хвосты
+const ONLYDOWN = {...LIST, ready: LIST.ready.filter(i => !/^(was|bonya)-\w+-(out|sabre|bonya)-/.test(i))};
+
+// список, где у «Было» собраны все хвосты
+const FULL = {...LIST, ready: [...OLD, ...mix(['was', 'bonya'], LEGS, ['down', 'out', 'sabre', 'bonya'], ['orig', 'deep'])]};
+
+test('выбор: прежняя модель не знает ног и «Хвоста Бони», но возвращает их', () => {
+  const Pick = require('../../eskizy-t8w2k/pick.js');
+  const at = h => Pick.parse(FULL, h), id = s => Pick.id(FULL, s), go = (s, k, v) => Pick.choose(FULL, s, k, v);
+  expect(Pick.title(FULL, at('#was-step2-bonya-orig'))).toBe('Было · ноги: шаг, как на фото · хвост Бони · морда как была');
+  const r = go(at('#was-stand-bonya-deep'), 'model', 'step');
+  expect([id(r.st), r.note]).toEqual(['step-down-deep', '«Хвост Бони» — только для «Было» и «Боня», показан «опущен».']);
+  expect(id(go(r.st, 'model', 'was').st)).toBe('was-stand-bonya-deep');
+  expect(id(go(go(r.st, 'model', 'show').st, 'model', 'was').st)).toBe('was-stand-bonya-deep');      // через вторую прежнюю
+  expect(id(go(r.st, 'model', 'bonya').st)).toBe('bonya-stand-bonya-deep');
+  expect(id(go(at('#was-stand-bonya-deep'), 'model', 'bonya').st)).toBe('bonya-stand-bonya-deep');
+  // на прежней модели сам выбрал хвост — он и остаётся, ноги возвращаются
+  expect(id(go(go(r.st, 'tail', 'out').st, 'model', 'was').st)).toBe('was-stand-out-deep');
+  expect(id(go(go(r.st, 'muzzle', 'orig').st, 'model', 'was').st)).toBe('was-stand-bonya-orig');
+  // пришёл по ссылке на прежнюю — ноги «как была»
+  expect(id(go(at('#show-sabre-deep'), 'model', 'was').st)).toBe('was-asis-sabre-deep');
+  // «Хвост Бони» подходит, но не собран: это «в разработке», а не «только для»
+  expect(Pick.can(ONLYDOWN, Pick.parse(ONLYDOWN, ''), 'tail', 'bonya')).toBe(false);
+  expect(Pick.can(LIST, Pick.parse(LIST, ''), 'tail', 'bonya')).toBe(MISSING.length === 0);
+  expect(Pick.choose({...FULL, ready: FULL.ready.filter(i => !i.startsWith('was-show-bonya'))}, at('#was-stand-bonya-orig'), 'legs', 'show').note).toBe('«Хвост Бони» в разработке, показан «опущен».');
+});
+
+test('выбор: что есть у модели и что грузить заранее', () => {
+  const Pick = require('../../eskizy-t8w2k/pick.js');
+  expect(Pick.groups(LIST, 'was').map(g => g.id)).toEqual(['legs', 'tail', 'muzzle']);
+  expect(Pick.groups(LIST, 'was')[1].items.map(i => i.id)).toEqual(['down', 'out', 'sabre', 'bonya']);
+  expect(Pick.groups(LIST, 'bonya').map(g => g.items.map(i => i.id))).toEqual(Pick.groups(LIST, 'was').map(g => g.items.map(i => i.id)));
+  expect(Pick.groups(LIST, 'show').map(g => g.id)).toEqual(['tail', 'muzzle']);
+  expect(Pick.groups(LIST, 'show')[0].items.map(i => i.id)).toEqual(['down', 'out', 'sabre']);
+  expect(Pick.near(ONLYDOWN, Pick.parse(ONLYDOWN, '')).sort()).toEqual(['bonya-asis-down-orig', 'was-asis-down-deep', ...['show', 'stand', 'step', 'step2'].map(l => `was-${l}-down-orig`)]);
+  expect(Pick.near(FULL, Pick.parse(FULL, ''))).toHaveLength(9);      // 1 модель + 4 ног + 3 хвоста + 1 морда, прежних моделей нет
+  expect(Pick.near(LIST, Pick.parse(LIST, '#step-out-orig')).sort()).toEqual(['bonya-asis-out-orig', 'show-out-orig', 'stand-out-orig', 'step-down-orig', 'step-out-deep', 'step-sabre-orig', 'step2-out-orig', 'was-asis-out-orig']);
 });
 
 // ---------- страница
@@ -51,57 +101,94 @@ function watch(page) {
   return errs;
 }
 const shown = (page, id) => page.waitForFunction(id => document.body.dataset.shown === id, id);
-async function open(page, hash = '', id = hash.slice(1) || 'step2-out-orig') {
+// без адреса — прежняя модель: большинство проверок на ней; начальная страница — open(page, '', START)
+async function open(page, hash = '#step2-out-orig', id = hash.slice(1)) {
   const errs = watch(page);
   await page.goto(URL_ + hash);
   await shown(page, id);
   return errs;
 }
-const model = (page, m) => page.click(`[data-model="${m}"]`);
+const model = async (page, m) => {                           // прежние модели свёрнуты — сначала раскрыть
+  if (await page.evaluate(m => { const d = document.querySelector(`[data-model="${m}"]`).closest('details'); return !!d && !d.open; }, m)) await page.click('#old summary');
+  await page.click(`[data-model="${m}"]`);
+};
 const opt = (page, g, v) => page.click(`[data-opt="${g}"][data-val="${v}"]`);
+const pick = async (page, id) => {                          // нажать всё, из чего состоит сочетание
+  const [m, ...v] = id.split('-');
+  await model(page, m);
+  for (const [k, g] of (v.length === 3 ? ['legs', 'tail', 'muzzle'] : ['tail', 'muzzle']).entries()) await opt(page, g, v[k]);
+};
 const pressed = page => page.locator('#pick button[aria-pressed="true"]').evaluateAll(b => b.map(x => x.textContent));
 const eye = page => page.evaluate(() => cam.position.toArray().map(Math.round));
 const noScroll = async page => expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 
-test('5 моделей, у каждой те же опции; у «Было» их нет, после неё прежние на месте', async ({page}) => {
+test('4 прежние модели: у каждой хвост и морда, ног нет', async ({page}) => {
   const errs = await open(page);
-  await expect(page.locator('[data-model]')).toHaveText(['Шаг, как на фото', 'Шаг', 'Выставочная', 'Стойка как на фото', 'Было']);
-  const groups = page.locator('section[data-group]');
+  await expect(page.locator('#old [data-model]')).toHaveText(['Шаг, как на фото', 'Шаг', 'Выставочная', 'Стойка как на фото']);
+  const groups = page.locator('section[data-group]:visible');
   for (const m of ['step2', 'step', 'show', 'stand']) {
     await model(page, m);
     await shown(page, m + '-out-orig');
     await expect(groups).toHaveCount(2);
-    for (const g of await groups.all()) await expect(g).toBeVisible();
-    await expect(groups.nth(0).locator('button')).toHaveText(['опущен', 'вытянут', 'саблей']);
-    await expect(groups.nth(1).locator('button')).toHaveText(['как была', 'глубже']);
-    for (const b of await groups.locator('button').all()) await expect(b).toBeEnabled();
+    await expect(groups.nth(0).locator('button:visible')).toHaveText(['опущен', 'вытянут', 'саблей']);
+    await expect(groups.nth(1).locator('button:visible')).toHaveText(['как была', 'глубже']);
+    for (const b of await groups.locator('button:visible').all()) await expect(b).toBeEnabled();
   }
   await opt(page, 'tail', 'sabre');
   await shown(page, 'stand-sabre-orig');
   await opt(page, 'muzzle', 'deep');
   await shown(page, 'stand-sabre-deep');
-  await model(page, 'was');
-  await shown(page, 'was');
-  for (const g of await groups.all()) await expect(g).toBeHidden();
   await model(page, 'step');
   await shown(page, 'step-sabre-deep');
-  expect(await pressed(page)).toEqual(['Шаг', 'саблей', 'глубже']);
+  expect(await pressed(page)).toEqual(['саблей', 'глубже', 'Шаг']);
   expect(errs).toEqual([]);
 });
 
-test('каждая кнопка открывает свою сетку, остальное не сбивается', async ({page}) => {
-  test.slow();
+test('главные модели: все кнопки видны, прежние варианты свёрнуты', async ({page, isMobile}) => {
+  const errs = await open(page, '', START);
+  const vis = page.locator('#pick button:visible');
+  expect(await vis.evaluateAll(b => b.map(x => x.firstChild.textContent))).toEqual(['Было', 'Боня', 'как была', 'шаг, как на фото', 'шаг', 'выставочная', 'стойка как на фото', 'опущен', 'вытянут', 'саблей', 'Хвост Бони', 'как была', 'глубже']);
+  expect(await page.locator('#pick section h2').allTextContents()).toEqual(['Модель', 'Ноги', 'Хвост', 'Морда']);
+  expect(await pressed(page)).toEqual(['Было', 'как была', 'опущен', 'как была']);
+  expect(await page.locator('#pick button:visible:disabled').evaluateAll(b => b.map(x => x.textContent))).toEqual(MISSING.length ? ['вытянут', 'саблей', 'Хвост Бони'].filter((t, k) => MISSING.includes(`was-asis-${['out', 'sabre', 'bonya'][k]}-orig`)).map(t => t + 'в разработке') : []);
+  await expect(page.locator('#old summary')).toHaveText('Прежние варианты (4)');
+  expect(await page.locator('#old').evaluate(d => d.open)).toBe(false);
+  await expect(page.locator('#title')).toHaveText('Было · ноги: как была · хвост опущен · морда как была');
+  await noScroll(page);
+  const box = (g, v) => page.locator(`[data-opt="${g}"][data-val="${v}"]`).boundingBox();
+  const [a, b, last] = [await box('legs', 'asis'), await box('legs', 'step2'), await box('muzzle', 'deep')];
+  if (isMobile) {
+    const [p, q] = [await page.locator('[data-model="was"]').boundingBox(), await page.locator('[data-model="bonya"]').boundingBox()];
+    expect([q.y, q.x > p.x], 'модели').toEqual([p.y, true]);
+  }
+  if (isMobile) for (const [g, l, r] of [['legs', 'asis', 'step2'], ['tail', 'down', 'out'], ['tail', 'sabre', 'bonya'], ['muzzle', 'orig', 'deep']]) {      // два столбца
+    const [p, q] = [await box(g, l), await box(g, r)];
+    expect([q.y, q.x > p.x], g + ' ' + r).toEqual([p.y, true]);
+  }
+  else {
+    expect(b.y).toBeGreaterThan(a.y);
+    expect(await page.locator('#list').evaluate(l => l.scrollTop)).toBe(0);
+    expect(last.y + last.height).toBeLessThanOrEqual(900);
+  }
+  expect(errs).toEqual([]);
+});
+
+// каждая кнопка открывает свою сетку, остальное не сбивается
+const NAMES = {legs: {asis: 'как была', step2: 'шаг, как на фото', step: 'шаг', show: 'выставочная', stand: 'стойка как на фото'}, tail: {down: 'опущен', out: 'вытянут', sabre: 'саблей', bonya: 'Бони'}, muzzle: {orig: 'как была', deep: 'глубже'}};
+const say = id => {
+  const v = id.split('-'), m = v.shift(), z = v.pop(), t = v.pop();
+  return LIST.models.find(x => x.id === m).name + (v[0] ? ` · ноги: ${NAMES.legs[v[0]]}` : '') + ` · хвост ${NAMES.tail[t]} · морда ${NAMES.muzzle[z]}`;
+};
+for (const [what, ids] of [['прежние модели', OLD], ['«Было»', WAS], ['«Боня»', BONYA]]) test('каждая кнопка открывает свою сетку, остальное не сбивается: ' + what, async ({page}) => {
+  test.setTimeout(180000);
   const errs = await open(page);
   await page.click('[data-c="tq"]');
   const at = await eye(page);
-  for (const id of IDS) {
-    const [m, t, z] = id.split('-');
-    await model(page, m);
-    if (t) { await opt(page, 'tail', t); await opt(page, 'muzzle', z); }
+  for (const id of ids) {
+    await pick(page, id);
     await shown(page, id);
     expect(await page.evaluate(() => tri()), id).toBe(json(`models/${id}.json`).F.length / 3);
-    const say = LIST.models.find(x => x.id === m).name + (t ? ` · хвост ${{down: 'опущен', out: 'вытянут', sabre: 'саблей'}[t]} · морда ${{orig: 'как была', deep: 'глубже'}[z]}` : '');
-    await expect(page.locator('#title')).toHaveText(say);
+    await expect(page.locator('#title')).toHaveText(say(id));
     expect(new URL(page.url()).hash).toBe('#' + id);
     expect(await eye(page), id).toEqual(at);
   }
@@ -109,13 +196,100 @@ test('каждая кнопка открывает свою сетку, оста
   expect(errs).toEqual([]);
 });
 
+test('прежняя модель: ног и «Хвоста Бони» нет, назад всё возвращается', async ({page}) => {
+  // «Хвост Бони» ещё не собран — подставляем список, где он есть, и вместо его сетки другую
+  const tail = 'was-stand-bonya-deep';
+  await page.route('**/list.json', r => r.fulfill({json: {...LIST, ready: [...LIST.ready, tail]}}));
+  await page.route(`**/models/${tail}.json`, r => r.fulfill({json: json('models/was-stand-down-deep.json')}));
+  await page.route('**/models/step-*.json', async r => { await new Promise(f => setTimeout(f, 500)); await r.continue(); });
+  const errs = await open(page, '#' + tail);
+  const legs = page.locator('section[data-group="legs"]'), bonya = page.locator('[data-val="bonya"]'), old = page.locator('#old');
+  await model(page, 'step');
+  await shown(page, 'step-down-deep');
+  await expect(legs).toBeHidden();
+  await expect(bonya).toBeHidden();
+  await expect(page.locator('#note')).toHaveText('«Хвост Бони» — только для «Было» и «Боня», показан «опущен».');
+  await model(page, 'was');
+  await shown(page, tail);
+  await expect(legs).toBeVisible();
+  await expect(bonya).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#note')).toBeHidden();
+  await expect(old).toHaveAttribute('open', '');            // сам не закрывается
+  // два клика, не дожидаясь сетки
+  await page.evaluate(() => { for (const m of ['step', 'was']) document.querySelector(`[data-model="${m}"]`).click(); });
+  await page.waitForTimeout(800);
+  expect(await page.evaluate(() => document.body.dataset.shown)).toBe(tail);
+  expect(await pressed(page)).toEqual(['Было', 'стойка как на фото', 'Хвост Бони', 'глубже']);
+  expect(errs).toEqual([]);
+});
+
+test('«Прежние варианты»: старая ссылка раскрывает, «Было» — нет', async ({page}) => {
+  await open(page, '#show-out-orig');
+  await expect(page.locator('#old')).toHaveAttribute('open', '');
+  await expect(page.locator('[data-model="show"]')).toHaveAttribute('aria-pressed', 'true');
+  // свернули рукой — смена хвоста не раскрывает, переход на другую прежнюю модель раскрывает
+  await page.click('#old summary');
+  await opt(page, 'tail', 'sabre');
+  await shown(page, 'show-sabre-orig');
+  await expect(page.locator('#old')).not.toHaveAttribute('open', '');
+  await page.evaluate(() => { location.hash = '#step-sabre-orig'; });
+  await shown(page, 'step-sabre-orig');
+  await expect(page.locator('#old')).toHaveAttribute('open', '');
+  await page.goto('about:blank');
+  await open(page, '#was', START);
+  expect(new URL(page.url()).hash).toBe('#' + START);
+  await expect(page.locator('#old')).not.toHaveAttribute('open', '');
+  await expect(page.locator('[data-model="show"]')).toBeHidden();
+});
+
+test('заранее грузятся только сетки в одном клике', async ({page}) => {
+  const asked = [];
+  page.on('request', r => { const m = r.url().match(/models\/(.+)\.json/); if (m) asked.push(m[1]); });
+  await open(page, '', START);
+  await page.waitForTimeout(1500);
+  expect(asked.sort()).toEqual([START, 'bonya-asis-down-orig', 'was-asis-down-deep', 'was-asis-out-orig', 'was-asis-sabre-orig', 'was-asis-bonya-orig', ...LEGS.slice(1).map(l => `was-${l}-down-orig`)].sort());
+});
+
+test('«Было» ↔ «Боня»: ноги, хвост, морда и ракурс на месте', async ({page}) => {
+  const errs = await open(page, '#was-show-down-deep');
+  await page.click('[data-c="tq"]');
+  const at = await eye(page);
+  for (const [m, id] of [['bonya', 'bonya-show-down-deep'], ['was', 'was-show-down-deep'], ['bonya', 'bonya-show-down-deep']]) {
+    await model(page, m);
+    await shown(page, id);
+    expect(await pressed(page), id).toEqual([m === 'was' ? 'Было' : 'Боня', 'выставочная', 'опущен', 'глубже']);
+    expect(await eye(page), id).toEqual(at);
+  }
+  await expect(page.locator('#title')).toHaveText('Боня · ноги: выставочная · хвост опущен · морда глубже');
+  await opt(page, 'legs', 'asis');
+  await opt(page, 'muzzle', 'orig');
+  await shown(page, 'bonya-asis-down-orig');
+  await expect(page.locator('#title')).toHaveText('Боня · ноги: как была · хвост опущен · морда как была');
+  expect(errs).toEqual([]);
+});
+
+test('«Прежние варианты», раскрытые рукой, от выбора модели не закрываются', async ({page}) => {
+  await open(page, '', START);
+  await page.click('#old summary');
+  const place = () => page.locator('#old').evaluate(d => [d.offsetTop, d.offsetHeight]);      // место в панели: клик сам прокручивает к кнопке, поэтому не по экрану
+  const top = await place();
+  for (const [m, id] of [['bonya', 'bonya-asis-down-orig'], ['was', START]]) {
+    await model(page, m);
+    await shown(page, id);
+    await expect(page.locator('#old')).toHaveAttribute('open', '');
+    expect(await place(), id).toEqual(top);
+  }
+});
+
 test('ссылка на вариант; битая открывает начальный', async ({page}) => {
   const errs = await open(page, '#stand-sabre-deep');
   await page.evaluate(() => { location.hash = '#was'; });
-  await shown(page, 'was');
+  await shown(page, START);
+  await page.evaluate(() => { location.hash = '#step-out-orig'; });
+  await shown(page, 'step-out-orig');
   await page.evaluate(() => { location.hash = '#%E0%A4%A'; });
-  await shown(page, 'step2-out-orig');
-  expect(new URL(page.url()).hash).toBe('#step2-out-orig');
+  await shown(page, START);
+  expect(new URL(page.url()).hash).toBe('#' + START);
   expect(errs).toEqual([]);
 });
 
@@ -143,7 +317,7 @@ test('жмут быстрее, чем грузится: показана пос�
   await model(page, 'show');
   await page.waitForTimeout(800);
   expect(await page.evaluate(() => document.body.dataset.shown)).toBe('show-out-orig');
-  expect(await pressed(page)).toEqual(['Выставочная', 'вытянут', 'как была']);
+  expect(await pressed(page)).toEqual(['вытянут', 'как была', 'Выставочная']);
   await expect(page.locator('#title')).toHaveText('Выставочная · хвост вытянут · морда как была');
   // два клика в разные группы подряд складываются
   await model(page, 'step');
@@ -158,7 +332,7 @@ test('сетка не загрузилась: сообщение, прежняя
   await expect(page.locator('#err')).toBeVisible();
   expect(await page.evaluate(() => document.body.dataset.shown)).toBe('step2-out-orig');
   await expect(page.locator('#title')).toHaveText('Шаг, как на фото · хвост вытянут · морда как была');
-  expect(await pressed(page)).toEqual(['Шаг, как на фото', 'вытянут', 'как была']);
+  expect(await pressed(page)).toEqual(['вытянут', 'как была', 'Шаг, как на фото']);
   await model(page, 'show');
   await shown(page, 'show-out-orig');
   await expect(page.locator('#err')).toBeHidden();
@@ -194,7 +368,7 @@ test('раскладка: на десктопе панель слева, фиг�
   }
   await opt(page, 'muzzle', 'deep');
   await shown(page, 'step2-out-deep');
-  await page.locator('#credit').scrollIntoViewIfNeeded();   // самый низ панели
+  await page.locator('#bonya').scrollIntoViewIfNeeded();   // самый низ панели
   const [s, t] = [await box('#stage'), await box('#title')];
   expect(s.y).toBeGreaterThanOrEqual(0);
   expect(s.height).toBeGreaterThan(H * .3);
@@ -217,10 +391,8 @@ test('наложение: каждая модель ложится на оба �
   for (const [v, min] of [['head', .85], ['side', .6]]) {
     await look(page, v);
     if (v === 'head') await page.click('#df');
-    for (const id of IDS) {
-      const [m, t, z] = id.split('-');
-      await model(page, m);
-      if (t) { await opt(page, 'tail', t); await opt(page, 'muzzle', z); }
+    for (const id of IDS.filter(i => !i.startsWith('bonya-'))) {      // у «Бони» наложения нет
+      await pick(page, id);
       await page.waitForFunction(k => document.body.dataset.diff === k, v + ':' + id);
       expect(await page.evaluate(() => match), v + ' ' + id).toBeGreaterThan(min);
     }
@@ -256,7 +428,7 @@ test('режим не сбивается, «Выключено» возвращ�
   await slide(page, 30);
   await page.click('#df');
   await expect(page.locator('#mix')).toBeHidden();
-  for (const [go, id] of [[() => model(page, 'show'), 'show-out-orig'], [() => opt(page, 'tail', 'sabre'), 'show-sabre-orig'], [() => opt(page, 'muzzle', 'deep'), 'show-sabre-deep'], [() => model(page, 'was'), 'was']]) {
+  for (const [go, id] of [[() => model(page, 'show'), 'show-out-orig'], [() => opt(page, 'tail', 'sabre'), 'show-sabre-orig'], [() => opt(page, 'muzzle', 'deep'), 'show-sabre-deep'], [() => model(page, 'was'), 'was-asis-sabre-deep'], [() => opt(page, 'legs', 'stand'), 'was-stand-sabre-deep']]) {
     await go();
     await page.waitForFunction(k => document.body.dataset.diff === k, 'head:' + id);
     expect(await page.evaluate(() => document.body.dataset.view)).toBe('head');
@@ -272,7 +444,61 @@ test('режим не сбивается, «Выключено» возвращ�
   expect(errs).toEqual([]);
 });
 
-test('сменили хвост — собака на снимке не прыгает', async ({page}) => {
+test('у «Бони» нет наложения, «Было» возвращает режим и ползунок', async ({page}) => {
+  const errs = await open(page, '', START);
+  await look(page, 'side');
+  await onPhoto(page);
+  await slide(page, 30);
+  await page.click('#df');
+  await page.waitForFunction(k => document.body.dataset.diff === k, 'side:' + START);
+  await page.click('#df');
+  await page.waitForFunction(() => !document.body.dataset.diff);
+  const none = async what => {
+    await expect(page.locator('#overlay'), what).toBeHidden();
+    expect(await page.evaluate(() => document.body.dataset.view), what).toBe('free');
+    expect(await layers(page), what).toEqual({photo: 0, model: 1});
+    await expect(page.locator('#turn'), what).toBeVisible();
+  };
+  await model(page, 'bonya');
+  await shown(page, 'bonya-asis-down-orig');
+  await none('Боня');
+  for (const [width, height] of [[844, 390], [390, 844]]) {   // повернули экран
+    await page.setViewportSize({width, height});
+    await page.waitForTimeout(100);
+    await none(width + '×' + height);
+  }
+  // крупные фото: «Совместить с моделью» нет ни у одного
+  await thumb(page, 1).click();
+  for (let i = 1; i <= 7; i++) {
+    await expect.poll(() => page.locator('#shot').evaluate(i => i.complete && i.naturalWidth > 0)).toBe(true);
+    await expect(page.locator('#match'), 'фото ' + i).toBeHidden();
+    await page.click('#next');
+  }
+  await page.click('#close');
+  await model(page, 'was');
+  await shown(page, START);
+  await expect(page.locator('#overlay')).toBeVisible();
+  expect(await page.evaluate(() => document.body.dataset.view)).toBe('side');
+  await expect(page.locator('button[data-view="side"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#op')).toHaveValue('30');
+  await onPhoto(page);
+  expect((await layers(page)).model).toBe(.3);
+  // «Разница цветом» на «Боне» включить нельзя, у «Было» она снова считается
+  await page.click('#df');
+  await page.waitForFunction(k => document.body.dataset.diff === k, 'side:' + START);
+  await model(page, 'bonya');
+  await shown(page, 'bonya-asis-down-orig');
+  expect(await page.evaluate(() => [document.body.dataset.view, document.body.dataset.diff, document.getElementById('dc').hidden])).toEqual(['free', undefined, true]);
+  await model(page, 'was');
+  await page.waitForFunction(k => document.body.dataset.diff === k, 'side:' + START);
+  await expect(page.locator('#df')).toHaveAttribute('aria-pressed', 'true');
+  await page.click('#df');
+  await thumb(page, 1).click();
+  await expect(page.locator('#match')).toBeVisible();
+  expect(errs).toEqual([]);
+});
+
+test('сменили хвост, ноги или морду — собака на снимке не прыгает', async ({page}) => {
   await open(page, '#step2-down-orig');
   await look(page, 'side');
   const lens = () => page.evaluate(() => [...pc.matrixWorld.elements, ...pc.projectionMatrix.elements]);
@@ -281,6 +507,14 @@ test('сменили хвост — собака на снимке не прыг
     await opt(page, 'tail', t);
     await shown(page, `step2-${t}-orig`);
     expect(await lens()).toEqual(was);
+  }
+  await pick(page, START);
+  await shown(page, START);
+  const first = await lens();
+  for (const id of WAS) {
+    await pick(page, id);
+    await shown(page, id);
+    expect(await lens(), id).toEqual(first);
   }
 });
 
@@ -319,12 +553,13 @@ test('снимок не загрузился: сообщение, и кнопк�
 });
 
 // ---------- раздел «Фото»
-const thumb = (page, n) => page.locator('[data-photo]').nth(n - 1);
+const thumb = (page, n) => page.locator('#photos [data-photo]').nth(n - 1);
+const bthumb = (page, n) => page.locator('#bonya [data-photo]').nth(n - 1);
 const big = page => page.locator('#big');
 
 test('7 фото: миниатюры загрузились, подписаны без имён', async ({page}) => {
   await open(page);
-  const pics = page.locator('[data-photo] img');
+  const pics = page.locator('#photos [data-photo] img');
   await expect(pics).toHaveCount(7);
   expect(await pics.evaluateAll(a => a.map(i => i.alt))).toEqual([1, 2, 3, 4, 5, 6, 7].map(n => `Фото овчарки, ${n} из 7`));
   await page.locator('#credit').scrollIntoViewIfNeeded();
@@ -401,6 +636,70 @@ test('фото крупно: снимок и кнопки целиком на э
   }
 });
 
+test('фото Бони: 6 снимков, листаются только между собой', async ({page}) => {
+  const errs = await open(page, '#was-step2-down-orig');
+  await page.locator('#bonya').scrollIntoViewIfNeeded();
+  const pics = page.locator('#bonya [data-photo] img');
+  await expect(pics).toHaveCount(6);
+  await noScroll(page);
+  expect(await pics.evaluateAll(a => a.map(i => i.alt))).toEqual([1, 2, 3, 4, 5, 6].map(n => `Фото Бони, ${n} из 6`));
+  await expect.poll(() => pics.evaluateAll(a => a.every(i => i.complete && i.naturalWidth > 0))).toBe(true);
+  await bthumb(page, 2).click();
+  await expect(page.locator('#count')).toHaveText('2 из 6');
+  const seen = [];
+  for (let i = 0; i < 6; i++) {
+    await page.click('#next');
+    await expect.poll(() => page.locator('#shot').evaluate(i => i.complete && i.naturalWidth > 0)).toBe(true);
+    seen.push(await page.locator('#shot').getAttribute('src'));
+    await expect(page.locator('#match')).toBeHidden();
+  }
+  await expect(page.locator('#count')).toHaveText('2 из 6');
+  expect(seen.every(u => /\/g-b[1-6]\.jpg/.test(u))).toBe(true);
+  expect(new Set(seen).size).toBe(6);
+  await page.keyboard.press('ArrowLeft');
+  await expect(page.locator('#count')).toHaveText('1 из 6');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Escape');
+  await expect(big(page)).toBeHidden();
+  await expect.poll(() => page.evaluate(() => [document.activeElement.dataset.photo, document.activeElement.closest('#bonya') !== null])).toEqual(['b2', true]);
+  expect(await page.evaluate(() => document.body.dataset.shown)).toBe('was-step2-down-orig');
+  expect(errs).toEqual([]);
+});
+
+test('фото Бони: фокус возвращается на открытый снимок, а не на номер; прежние семь не смешиваются', async ({page}) => {
+  await open(page);
+  await bthumb(page, 1).click();
+  await page.click('#next'); await page.click('#next');
+  await page.click('#close');
+  await expect.poll(() => page.evaluate(() => document.activeElement.dataset.photo)).toBe('b3');
+  await thumb(page, 4).click();
+  await expect(page.locator('#count')).toHaveText('4 из 7');
+  await expect(page.locator('#match')).toBeVisible();
+  await page.click('#close');
+  await expect.poll(() => page.evaluate(() => [document.activeElement.dataset.photo, !!document.activeElement.closest('#photos')])).toEqual(['0345', true]);
+});
+
+test('подпись об авторе относится к прежним снимкам', async ({page}) => {
+  await open(page);
+  await expect(page.locator('#credit')).toHaveText('Фото: gomagoti, Flickr, CC BY-SA 2.0. Снимки обрезаны и уменьшены, контуры собак сняты с них же.');
+  expect(await page.evaluate(() => !!(document.querySelector('#photos').compareDocumentPosition(document.querySelector('#credit')) & 4) && !!(document.querySelector('#credit').compareDocumentPosition(document.querySelector('#bonya')) & 4))).toBe(true);
+  expect(await page.locator('#bonya').evaluate(e => e.closest('#list').lastElementChild.contains(e))).toBe(true);
+  await expect(page.locator('#bonya').locator('xpath=..')).toContainText('Фото Бони');
+  await expect(page.locator('#credit')).not.toContainText('Боня');
+});
+
+test('фото Бони крупно не растягиваются сверх исходного размера', async ({page}) => {
+  await open(page);
+  for (const n of [1, 2, 3, 4, 5, 6]) {
+    await bthumb(page, n).click();
+    await expect.poll(() => page.locator('#shot').evaluate(i => i.complete && i.naturalWidth > 0)).toBe(true);
+    const [w, nat] = await page.locator('#shot').evaluate(i => [i.getBoundingClientRect().width, i.naturalWidth]);
+    expect(w, 'b' + n).toBeGreaterThan(0);
+    expect(w, 'b' + n).toBeLessThanOrEqual(nat + .5);
+    await page.click('#close');
+  }
+});
+
 test('кнопка «Эскизы» в мастерской открывает страницу отдельной вкладкой, пути назад нет', async ({page, context, isMobile}) => {
   test.skip(isMobile, 'мастерская — только десктоп');
   test.slow();
@@ -409,7 +708,7 @@ test('кнопка «Эскизы» в мастерской открывает �
   await expect(link).toBeVisible();
   const [p] = await Promise.all([context.waitForEvent('page'), link.click()]);
   await p.waitForURL('**' + URL_ + '**');
-  await shown(p, 'step2-out-orig');
+  await shown(p, START);
   expect(await p.evaluate(() => [window.opener, document.referrer, history.length])).toEqual([null, '', 1]);
 });
 

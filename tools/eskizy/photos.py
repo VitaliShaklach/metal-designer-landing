@@ -1,5 +1,5 @@
 # снимки для страницы из оригиналов (в репозиторий оригиналы не идут): python photos.py head — вырез головы и её контур для наложения;
-# python photos.py gallery — 7 крупных (g-*) и 7 миниатюр (s-*)
+# python photos.py gallery — 7 крупных (g-*) и 7 миниатюр (s-*); python photos.py bonya — 6 крупных (g-b*) и 6 миниатюр (s-b*)
 import os,sys,numpy as np,cv2
 SRC=os.environ.get('ESKIZY_PHOTOS','C:/Work/StartUp/проекты/овчарка-фото/')
 OUT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'../../eskizy-t8w2k/photo/')
@@ -23,11 +23,19 @@ def head():
 # раздел «Фото»: снимок и квадрат миниатюры (левый верх и сторона, в координатах снимка, ужатого до 500 px) — собака целиком
 ALL={'9902':('2_Zara_profil_DSC9902',30,-52,385),'9901':('2_Zara_profil_3-4_DSC9901',0,-42,375),'9921':('2_Zara_anfas_DSC9921',0,172,306),
  '0345':('1_kobel_3-4_speredi_DSC0345',133,22,300),'0346':('1_kobel_3-4_sboku_DSC0346',62,120,255),'0347':('1_kobel_anfas_shag_DSC0347',113,65,268),'0367':('1_kobel_speredi_DSC0367',172,138,280)}
+def pair(k,im,x,y,a,q,top,mini):
+    """крупный g-k (до top px по длинной стороне, не больше исходного) и квадрат-миниатюра s-k; x, y, a — в пикселях снимка, умноженных на q"""
+    h,w=im.shape[:2];f=lambda m:(round(w*m/max(h,w)),round(h*m/max(h,w)));big=f(min(top,max(h,w)))
+    jpg('g-%s.jpg'%k,cv2.resize(im,big,interpolation=cv2.INTER_AREA) if big!=(w,h) else im,mini[0])
+    x,y,a=(round(v*q) for v in (x,y,a));b=max(0,-y)                                                   # собака шире высоты снимка — сверху достраиваем отражением
+    c=cv2.copyMakeBorder(im,b,0,0,0,cv2.BORDER_REFLECT)[y+b:y+b+a,x:x+a];assert min(c.shape[:2])>=a-q,(k,c.shape,a)
+    jpg('s-%s.jpg'%k,cv2.resize(c,(160,160),interpolation=cv2.INTER_AREA),mini[0])
 def gallery():
     for k,(n,x,y,a) in ALL.items():
-        im=read(n+'.jpg');h,w=im.shape[:2];f=lambda m:(round(w*m/max(h,w)),round(h*m/max(h,w)))
-        jpg('g-%s.jpg'%k,cv2.resize(im,f(1600),interpolation=cv2.INTER_AREA),82)
-        q=max(h,w)/500;x,y,a=(round(v*q) for v in (x,y,a));b=max(0,-y)                                # собака шире высоты снимка — сверху достраиваем отражением
-        c=cv2.copyMakeBorder(im,b,0,0,0,cv2.BORDER_REFLECT)[y+b:y+b+a,x:x+a];assert min(c.shape[:2])>=a-q,(k,c.shape,a)
-        jpg('s-%s.jpg'%k,cv2.resize(c,(160,160),interpolation=cv2.INTER_AREA),82)
-if __name__=='__main__': {'head':head,'gallery':gallery}[sys.argv[1]]()
+        im=read(n+'.jpg');pair(k,im,x,y,a,max(im.shape[:2])/500,1600,(82,))
+# раздел «Фото Бони»: снимок и квадрат миниатюры (левый верх и сторона) в пикселях самого снимка; крупные не увеличиваем
+BONYA={'b1':('1_na_stole',0,185,820),'b2':('2_sidit',0,110,364),'b3':('3_sneg_vlevo',50,-75,577),'b4':('4_sneg_vpravo',40,0,589),
+       'b5':('5_sneg_anfas',0,90,618),'b6':('6_lezhit',0,150,621)}
+def bonya():
+    for k,(n,x,y,a) in BONYA.items(): pair(k,read('боня/'+n+'.png'),x,y,a,1,1600,(88,))
+if __name__=='__main__': {'head':head,'gallery':gallery,'bonya':bonya}[sys.argv[1]]()

@@ -1,4 +1,4 @@
-# формулы вариантов: python mkvar.py папка [id …] → var-<id>.json; id — <модель>-<хвост>-<морда>, как на странице (list.json)
+# формулы вариантов: python mkvar.py папка [id …] → var-<id>.json; id — как на странице (list.json): <модель>-<хвост>-<морда>, у «Было» и «Бони» ещё ноги: was|bonya-<ноги>-<хвост>-<морда>
 import json,sys
 P=lambda p:[p[0]+68,15]   # носок: лапа плоско на земле
 def hind(H,K,C,Pn): M=[C[0]+(Pn[0]-C[0])*.6,C[1]+(Pn[1]-C[1])*.6];return [H,K,C,M,Pn,P(Pn)]
@@ -52,13 +52,28 @@ MODEL={'step2':'E1','step':'C','show':'B','stand':'A'}
 TAIL={'down':lambda m:{k:V[m if 'tail' in V[m] else 'C'][k] for k in ('tail','tailw')},                 # опущен: у «Шага, как на фото» своего нет — берём от «Шага»
  'out':lambda m:{'tail2':E1['tail2']},'sabre':lambda m:{'tail2':E2['tail2']}}
 MUZZLE={'orig':{},'deep':{'muz':.16}}
+# «Было» с выбором ног: корпус исходный, от поз прежних моделей — только ключи ног, от их хвостов — сам хвост
+LEGKEYS=('legs','thick','thickF','heel','ach','crease','tipheel','prof','smooth','dec')
+LEGS={'asis':{'legs':{}},**{l:{q:w for q,w in V[k].items() if q in LEGKEYS} for l,k in MODEL.items()}}
+LEGS['step']=copy.deepcopy(LEGS['step']);LEGS['step']['legs']['зад_дал_'][1]=[-238,318]      # колено на 3 мм назад: иначе у корня хвоста лишнее пересечение граней
+BONYA={'slim':{'w':.07,'prow':10},'belly':[[-100,0],[0,-12],[165,-12],[235,0]]}       # «Боня»: грудь уже (w — доля ширины), перед груди ближе на prow мм, низ груди выше на 12 мм
+BODY={'was':{},'bonya':BONYA}
+TAIL_BONYA=dict(copy.deepcopy(E2['tail2']),ax=[[-400,575,44,30],[-450,540,48,34],[-487,460,50,33],[-515,370,52,31],[-555,275,54,30],[-615,190,52,32],[-680,140,45,32],[-725,122,36,28],[-750,122,24,19]],tip=[-760,125])   # «Хвост Бони»: сабля с линией ниже — z, y, полувысота, полуширина; уже сабли: у ног «как была» хвост проходит между ними
+def sit(T,w=None):                                                # хвост на круп «Было»: он на 28 мм ниже и на len мм впереди, чем у прежних моделей (там его поднимал back и отодвигал len). w — веса точек оси от корня (нет — весь хвост, с кончиком; иначе остальные 0); свои шов корня и промежность — root (step_blender)
+    dz,dy=X['len'],-28;w=[1]*len(T['ax']) if w is None else list(w)+[0]*(len(T['ax'])-len(w))
+    T=dict(copy.deepcopy(T),ax=[[z+dz*k,y+dy*k,h,b] for (z,y,h,b),k in zip(T['ax'],w)],tip=[T['tip'][0]+dz*w[-1],T['tip'][1]+dy*w[-1]],root={'pr':35});T.pop('pr');return T
+TAILS={'down':{},'out':{'tail2':sit(E1['tail2'])},'sabre':{'tail2':sit(E2['tail2'])},'bonya':{'tail2':sit(TAIL_BONYA,[1,.8,.4])}}  # опущен — собственный хвост «Было»; вытянут и сабля — те же, что у прежних, целиком ниже; у «Хвоста Бони» сдвинут только корень: низ хвоста остаётся над землёй
 only=sys.argv[2:];ids=[]
+def put(i,*parts):
+    if only and i not in only: return
+    var={q:w for p in parts for q,w in p.items()};json.dump(var,open('%s/var-%s.json'%(sys.argv[1],i),'w',encoding='utf8'),ensure_ascii=False);ids.append(i)
 for m,k in MODEL.items():
     body={q:w for q,w in V[k].items() if q not in ('tail','tailw','tail2')}
     for t,tail in TAIL.items():
-        for z,muz in MUZZLE.items():
-            i='%s-%s-%s'%(m,t,z)
-            if only and i not in only: continue
-            json.dump({**copy.deepcopy(body),**tail(k),**muz},open('%s/var-%s.json'%(sys.argv[1],i),'w',encoding='utf8'),ensure_ascii=False);ids.append(i)
+        for z,muz in MUZZLE.items(): put('%s-%s-%s'%(m,t,z),body,tail(k),muz)
+for m,body in BODY.items():
+    for l,legs in LEGS.items():
+        for t,tail in TAILS.items():
+            for z,muz in MUZZLE.items(): put('%s-%s-%s-%s'%(m,l,t,z),body,legs,tail,muz)
 if set(only)-set(ids): sys.exit('нет такого сочетания: '+', '.join(sorted(set(only)-set(ids))))
 print(*ids)
