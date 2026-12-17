@@ -63,13 +63,16 @@ $('hAdd').addEventListener('click',()=>{$('hrows').insertAdjacentHTML('beforeend
 /* ---------- «Лазер · DXF»: «Рассчитать» — общий makeCalc (editor/common/calc.js); считает отдельный поток calc-worker.js (#261) ---------- */
 let RESULT=null;   // {res, o} — показанный результат
 const groupNames=L=>{const m=new Map();L.forEach(n=>m.set(n,(m.get(n)||0)+1));return [...m].map(([n,k])=>`${n} × ${k}`).join(', ');};
+const CUT_NAMES={outline:'Наружные контуры',holes:'Отверстия (круглые)',slots:'Пазы в ушах',text:'Текст лого',logo:'Лого',engrave:'Гравировка «ЛЕЗВИЕ»'};
+function cutsHtml(c){const m=v=>fmt(v/1000,2),tr=(a,td='td')=>'<tr>'+a.map(x=>`<${td}>${x}</${td}>`).join('')+'</tr>';
+  return `<table class="cuts">${tr(['Что','Метров','Штук','На 1 шт'],'th')}${c.rows.map(r=>tr([CUT_NAMES[r.key],m(r.mm),r.n,r.each==null?'—':m(r.each)])).join('')}${tr(['Всего',m(c.total),'—','—'])}</table>`;}
 function resultHtml(res,o){if(res.empty)return '<p class="empty">Нечего резать: во вкладке «Заказ» все количества — 0</p>';
   const s=res.stats,size=`${Math.min(res.W,res.H)} × ${Math.max(res.W,res.H)}`,too=res.too.length?`<p class="too">Не помещается на лист ${size}: ${escH(groupNames(res.too))}</p>`:'';
   if(!res.sheets.length)return too+'<p class="empty">Нечего резать: ни одна деталь не помещается на лист</p>';
   const kinds=Object.entries(s.byKind).map(([n,k])=>`${escH(n)} × ${k}`).join(', ');
   const rows=[['Листов',`${s.sheets} · ${size} мм`],[`Занято${s.sheets>1?' на последнем листе':''} (с отступом от края)`,`${s.box[0]} × ${s.box[1]} мм`],['Заполнение листа (среднее)',fmt(s.fill*100)+' %'],['Деталей',kinds],
-    ['Длина реза',fmt(s.cutLen/1000,2)+' м'],['Врезок (контур и каждое отверстие)',fmt(s.pierces)],['Масса металла (сталь, '+o.t+' мм)',fmt(s.mass,1)+' кг']];
-  return too+`<table class="stats">${rows.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('')}</table>`
+    ['Врезок (контур и каждое отверстие)',fmt(s.pierces)],['Масса металла (сталь, '+o.t+' мм)',fmt(s.mass,1)+' кг']];
+  return too+`<table class="stats">${rows.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('')}</table>`+cutsHtml(s.cuts)
     +res.sheets.map((sh,i)=>`<figure class="sheet"><figcaption>Лист ${i+1} из ${res.sheets.length} · деталей ${sh.items.length} · заполнение ${fmt(sh.used*100)} %</figcaption>${sheetSVG(sh,res.W,res.H)}</figure>`).join('');}
 // поток — с той же меткой ?v=, что у ui.js: после выкладки страница не возьмёт из кеша старый расчёт
 const WORKER_URL=new URL('calc-worker.js'+new URL(document.currentScript.src).search,document.currentScript.src).href;

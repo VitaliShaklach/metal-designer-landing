@@ -31,7 +31,7 @@ function plateHoles(side='R'){return sideMir(side,[[...PLATE_PIVOT,PLATE.PIVOT_D
 // прорези лого: готовые контуры LOGO из js/logo.js (собирает tools/logo-build.js); logo — 'all' | 'text' | 'icon' | 'none'
 function logoCuts(side,logo){const sel=logo==='all'?['text','icon']:logo==='text'||logo==='icon'?[logo]:[];return sel.flatMap(k=>LOGO[side][k].map(c=>c.map(p=>p.slice())));}
 function platePart(side='R',logo='none',t=5){const pts=sideMir(side,plateOutline(t));
-  return {name:side==='L'?'Пл':'Пп',kind:'plate',side,pts:side==='L'?[pts[0],...pts.slice(1).reverse()]:pts,holes:plateHoles(side),cuts:logoCuts(side,logo),flip:true};}
+  return {name:side==='L'?'Пл':'Пп',kind:'plate',side,pts:side==='L'?[pts[0],...pts.slice(1).reverse()]:pts,holes:plateHoles(side),cuts:logoCuts(side,logo),logo,flip:true};}
 
 // соседние совпадающие точки (стык дуг и отрезков) — убрать: в DXF и в проверке самопересечений нулевые стороны не нужны
 function dedupe(P){const out=[];P.forEach(p=>{const q=out[out.length-1];if(!q||Math.hypot(p[0]-q[0],p[1]-q[1])>1e-6)out.push(p);});

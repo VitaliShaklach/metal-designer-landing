@@ -99,6 +99,11 @@ test('drovokol: «Рассчитать» по умолчанию — лист, D
   await expect(page.locator('#nestBox figure.sheet')).toHaveCount(1);
   for (const part of ['Пл × 1', 'Пп × 1', 'A1-60п × 1', 'У × 3']) await expect(page.locator('#nestBox .stats')).toContainText(part);
   await expect(page.locator('#bDxf')).toBeEnabled();
+  for (const t of ['Текст лого', 'Лого', 'Гравировка «ЛЕЗВИЕ»', 'Всего']) await expect(page.locator('#nestBox .cuts')).toContainText(t);
+  const size = page.viewportSize();
+  await page.setViewportSize({width: 390, height: 844});
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  await page.setViewportSize(size);
   const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#bDxf')]);
   expect(dl.suggestedFilename()).toMatch(/^drovokol-5mm-\d{4}-\d{2}-\d{2}\.dxf$/);
   const txt = fs.readFileSync(await dl.path(), 'utf8');

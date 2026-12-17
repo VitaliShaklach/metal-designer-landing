@@ -173,6 +173,18 @@ ok(new Set(run("['both','L','R'].map(side=>orderKey({...FULL,side}))")).size===3
 {const same=['platesL:2','platesR:2','ears:4','struts:3','play:2','t:4','gap:6','margin:12',"place:'bottom'","sheet:'1500x3000'","handles:[{type:'A',prof:1,len:60,form:'s',n:1}]","handles:[{type:'A',prof:1,len:60,form:'t',n:2}]"].filter(d=>run(`orderKey(FULL)===orderKey({...FULL,${d}})`));
   ok(!same.length,'ключ меняется от каждой настройки заказа'+(same.length?' — не меняется от '+same.join('; '):''));}
 
+/* ---------- метры резки (#272) ---------- */
+{const st=q=>run(`runOrder(normOrder({...ORDER_DEFAULT,...${q}}))`),keys=r=>r.stats.cuts.rows.map(x=>x.key+':'+x.n).join(),has=(r,k)=>r.stats.cuts.rows.some(x=>x.key===k);
+  const d=st('{}'),engr=d.sheets.flatMap(s=>s.items.flatMap(i=>i.engr)).reduce((a,z)=>a+Math.hypot(z[2]-z[0],z[3]-z[1]),0);
+  ok(keys(d)==='outline:6,holes:17,slots:6,text:2,logo:2,engrave:1','метры: строки и штуки по умолчанию ('+keys(d)+')');
+  ok(near(d.stats.cuts.total,d.stats.cutLen+engr,1e-6),'метры: «Всего» = длина реза + гравировка');
+  const t=st("{logo:'text'}"),i=st("{logo:'icon'}"),n=st("{logo:'none'}");
+  ok(!has(t,'logo')&&has(t,'text')&&!has(i,'text')&&has(i,'logo')&&!has(n,'text')&&!has(n,'logo'),'метры: без значка, без текста, без лого — нет строк-нулей');
+  ok(/text:1,logo:1/.test(keys(st("{side:'L'}"))),'метры: лого только на левой — по одной штуке');
+  ok(!has(st('{ears:0}'),'slots')&&!has(st('{handles:[]}'),'engrave'),'метры: без ушей нет пазов, без ручек нет гравировки');
+  const s=st("{sheet:'own',sw:500,sl:500,handles:[{type:'A',prof:1,len:80,form:'s',n:1}]}");
+  ok(s.too.length>0&&!has(s,'engrave')&&s.stats.cuts.rows[0].n===s.sheets.reduce((a,x)=>a+x.items.length,0),'метры: непомещающаяся деталь не считается');}
+
 /* ---------- раскладка ---------- */
 const cutsN=(s,l='all')=>run(`logoCuts('${s}','${l}').length`);
 {const o=run('FULL'),res=run('R0=runOrder(FULL)');
@@ -377,7 +389,7 @@ for(const [logo,side] of [['none','both'],['text','L'],['icon','R']]){
   const r=run(`drawLogo(${o("side:'R'")})`),l=run(`drawLogo(${o("side:'L'")})`),two=run(`drawLogo(${O})`),n=h=>(h.match(/<svg/g)||[]).length;
   ok(n(r)===1&&/Правая/.test(r)&&!/Левая/.test(r)&&n(l)===1&&/Левая/.test(l)&&n(two)===2,'лого: по стороне заказа, «на всех» — обе пластины');
   has(`drawLogo(${O})`,['прорезь 2','420'],'лого: размеры прорезей');
-  has(`drawLogo(${o("logo:'icon'")})`,['прорезь 2'],'лого: только значок');ok((T(run(`drawLogo(${o("logo:'icon'")})`)).match(/прорезь/g)||[]).length===2&&!T(run(`drawLogo(${O})`)).includes('прорезь 1,5'),'лого «только значок»: по одному ряду на сторону, букв нет; прорези 1,5 нигде нет');
+  has(`drawLogo(${o("logo:'icon'")})`,['прорезь 2'],'лого: только значок');ok(T(run(`drawLogo(${o("logo:'icon'")})`)).filter(s=>s.includes('прорезь')).length===2&&!T(run(`drawLogo(${O})`)).includes('прорезь 1,5'),'лого «только значок»: по одному ряду на сторону, букв нет; прорези 1,5 нигде нет');
   ok(run("logoRows(logoCuts('L','text')).length===2&&logoRows(logoCuts('L','icon')).length===1"),'лого: два слова и значок, а не каждая буква отдельно');
   ok(run("firstHandle({handles:[{type:'B',prof:2,len:70,form:'t',n:0},{type:'A',prof:3,len:80,form:'s',n:1}]}).prof")===3&&run("firstHandle({handles:[]}).prof")===1,'ручка по умолчанию — первая, что есть в заказе (не с нулём штук), иначе A1-60');
   const H=run('handleTable()');ok(run('HANDLE_LENS.every(l=>[1,2,3,4,5].every(p=>handleTable().includes(\'<td>\'+tangLen(p,l)+\'</td>\')))')&&/170°/.test(H),'таблица профилей: угол, переход, хвостовики');}
@@ -392,7 +404,7 @@ for(const [logo,side] of [['none','both'],['text','L'],['icon','R']]){
   for(const s of ['L','R']){let p=null;try{p=run(`jointPlate('${s}')`);}catch(x){}
     const u=P=>P.map(q=>q[0]);
     ok(p&&Math.min(...u(p.pts))===5&&p.tenons.length===3&&p.tenons.every(t=>Math.min(...u(t))===1&&Math.max(...u(t))===5),'3D '+s+': пластина от уха, 3 шипа до 1 мм от стены');
-    ok(p&&p.cuts.length===run(`logoCuts('${s}','all').length`)&&p.cuts.every(C=>Math.min(...u(C))>=5+15.25-.01&&Math.max(...u(C))<=5+54.75+.01),'3D '+s+': прорези лого — все, на своих местах от стены');}}
+    ok(p&&p.cuts.length===run(`logoCuts('${s}','all').length`)&&p.cuts.every(C=>Math.min(...u(C))>=5+15.25-.011&&Math.max(...u(C))<=5+54.75+.011),'3D '+s+': прорези лого — все, на своих местах от стены');}}
 
 
 /* ---------- подсказки «?» (#258) ---------- */

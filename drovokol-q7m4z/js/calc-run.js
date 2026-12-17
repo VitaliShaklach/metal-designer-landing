@@ -6,8 +6,18 @@ function labelPt(p){const d=polyDist(p.pts),C=p.cuts||[],D=C.map(polyDist),xs=p.
   let best=[(x0+x1)/2,(y0+y1)/2],bv=-1;const st=Math.max(x1-x0,y1-y0)/40;
   for(let x=x0+st/2;x<x1;x+=st)for(let y=y0+st/2;y<y1;y+=st){const q=[x,y],w=v(q);if(w>bv){bv=w;best=q;}}
   return best;}
+// метры резки по видам: {rows:[{key, mm, n, each}], total}; строки с нулём штук не входят, each — мм на одну надпись, значок или ручку; total — с гравировкой
+function cutStats(parts){const S={};for(const k of ['outline','holes','slots','text','logo','engrave'])S[k]={key:k,mm:0,n:0,each:null};
+  const add=(k,mm,n)=>{S[k].mm+=mm;S[k].n+=n;},len=C=>C.reduce((a,c)=>a+perim(c),0);
+  for(const p of parts){add('outline',perim(p.pts),1);add('holes',p.holes.reduce((a,h)=>a+Math.PI*h[2],0),p.holes.length);
+    const C=p.cuts||[];if(p.kind==='ear')add('slots',len(C),C.length);
+    // у пластины в cuts сначала прорези текста, потом значка — порядок logoCuts
+    if(p.kind==='plate'){const m=p.logo==='all'||p.logo==='text'?LOGO[p.side].text.length:0;if(m)add('text',len(C.slice(0,m)),1);if(C.length>m)add('logo',len(C.slice(m)),1);}
+    if(p.engr&&p.engr.length)add('engrave',p.engr.reduce((a,z)=>a+Math.hypot(z[2]-z[0],z[3]-z[1]),0),1);}
+  const rows=Object.values(S).filter(r=>r.n);rows.forEach(r=>{if(['text','logo','engrave'].includes(r.key))r.each=r.mm/r.n;});
+  return {rows,total:rows.reduce((a,r)=>a+r.mm,0)};}
 // раскладка заказа o по шагам: yield {sheets, strip} — листов и полоса последнего листа с отступом, мм, у лучшей найденной раскладки (пока её нет — 0 и null); в конце — результат
-// {sheets:[{items:[{id, name, pts, holes, cuts, engr, lab, tr}], used, len}], too:[name], W, H, stats:{sheets, fill, cutLen, pierces, mass, byKind, box}, empty}; W < H — лист стоит стоймя;
+// {sheets:[{items:[{id, name, pts, holes, cuts, engr, lab, tr}], used, len}], too:[name], W, H, stats:{sheets, fill, cutLen, pierces, mass, byKind, box, cuts}, empty}; W < H — лист стоит стоймя;
 // box — «Занято»: [по X, по Y] последнего листа вместе с отступом, целые мм (листов нет — null)
 // детали заказа для раскладки: [{id, no, pts, flip, shape, kind, side, part}] — id по порядку, part — деталь целиком (для подписи, DXF и цифр)
 function orderItems(o){const items=[];orderParts(o).forEach(({part,n,flip})=>{for(let i=0;i<n;i++)items.push({id:items.length,no:part.name,pts:part.pts,flip,shape:part.name,kind:part.kind,side:part.side,part});});return items;}
@@ -20,7 +30,7 @@ function* runOrderGen(o,lim=LIMIT){const [W0,H0]=sheetWH(o),items=orderItems(o),
   placed.forEach(p=>{byKind[p.name]=(byKind[p.name]||0)+1;});
   const stats={sheets:sheets.length,fill:sheets.length?sheets.reduce((a,s)=>a+s.used,0)/sheets.length:0,
     cutLen:placed.reduce((a,p)=>a+partCut(p),0),pierces:placed.reduce((a,p)=>a+1+p.holes.length+(p.cuts||[]).length,0),
-    mass:placed.reduce((a,p)=>a+partArea(p),0)*o.t*1e-9*STEEL,byKind,box:N.box};
+    mass:placed.reduce((a,p)=>a+partArea(p),0)*o.t*1e-9*STEEL,byKind,box:N.box,cuts:cutStats(placed)};
   return {sheets,too:N.too.map(t=>byId[t.id].part.name),W,H,stats,empty};}
 function runOrder(o){const g=runOrderGen(o);let v;do{v=g.next();}while(!v.done);return v.value;}
 // DXF всего заказа: листы рядом по X через 100 мм; SHEET — контур листа, CUT — контуры и прорези (POLYLINE) и отверстия (CIRCLE), ENGRAVE — гравировка (LINE)
