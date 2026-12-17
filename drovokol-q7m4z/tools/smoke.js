@@ -71,10 +71,10 @@ for(const s of ['L','R']){const all=run(`platePart('${s}','all')`),n=x=>run(`log
   ok(all.cuts.every((a,i)=>all.cuts.every((b,j)=>j<=i||c.polyGap(a,b)>0)),`лого ${s}: прорези не пересекаются`);
   ok(all.cuts.every(q=>c.inPoly(q[0],all.pts)&&Math.min(...q.map(c.polyDist(all.pts)))>=5),`лого ${s}: внутри металла, до края ≥ 5`);
   ok(metalPieces(all,0)===1&&metalPieces(all,1)===1,`лого ${s}: ничего не вываливается, перемычки ≥ 2`);
-  const t=bbox(run(`logoCuts('${s}','text')`).flat()),i=bbox(run(`logoCuts('${s}','icon')`).flat()),w=s==='R'?[73.5,88.5,55,94]:[11.5,26.5,6,45];
-  ok(near(t[0],w[0],.1)&&near(t[2],w[1],.1)&&near(i[0],w[2],.1)&&near(i[2],w[3],.1)&&near(t[1],142.5,.1)&&near(t[3],323.2,.1)&&near(i[1],23.3,.1)&&near(i[3],74,.1),`лого ${s}: места по спеке`);}
+  const t=bbox(run(`logoCuts('${s}','text')`).flat()),i=bbox(run(`logoCuts('${s}','icon')`).flat()),w=s==='R'?[74,84,45.25,84.75]:[16,26,15.25,54.75];
+  ok(near(t[0],w[0],.1)&&near(t[2],w[1],.1)&&near(i[0],w[2],.1)&&near(i[2],w[3],.1)&&near(t[1],111,.1)&&near(t[3],363,.1)&&near(i[1],12,.1)&&near(i[3],63.3,.1),`лого ${s}: места по спеке`);}
 {const L=run('LOGO'),sh=(A,dx)=>JSON.stringify(A.map(c=>c.map(p=>[p[0]+dx,p[1]]))),eq=(A,B)=>A.length===B.length&&A.every((c,i)=>c.length===B[i].length&&c.every((p,j)=>near(p[0],B[i][j][0],.01)&&near(p[1],B[i][j][1],.01)));
-  ok(eq(JSON.parse(sh(L.L.text,62)),L.R.text)&&eq(JSON.parse(sh(L.L.icon,49)),L.R.icon),'лого: на правой текст и значок — сдвиг левых (62 и 49 мм), не зеркало: читается одинаково');
+  ok(eq(JSON.parse(sh(L.L.text,58)),L.R.text)&&eq(JSON.parse(sh(L.L.icon,30)),L.R.icon),'лого: на правой текст и значок — сдвиг левых (58 и 30 мм), не зеркало: читается одинаково');
   ok(metalPieces(run("platePart('R','text')"),1)===1&&metalPieces(run("platePart('L','icon')"),1)===1,'лого: «только текст» и «только значок» тоже держатся');}
 
 /* ---------- ручки: 30 вариантов ---------- */
@@ -92,12 +92,12 @@ for(const s of ['L','R']){const all=run(`platePart('${s}','all')`),n=x=>run(`log
     if(!near(endW,22,1e-6))e.push('хвостовик ширина '+endW);
     if(!near(ang,pf.angle,0.1))e.push('угол '+ang);
     if(!(pv[0]===0&&pv[1]===0&&pv[2]===13&&near(x0,-20,1e-9)&&near(Math.max(...h.pts.filter(q=>q[0]<=0).map(q=>q[1])),20,1e-9)))e.push('ось Ø13 в конце R20');
-    if(!(th.length===3&&th.every(q=>q[2]===6.5)&&[25,tang/2,tang-25].every((k,i)=>near(th[i][0],at(k)[0],1e-6)&&near(th[i][1],at(k)[1],1e-6))))e.push('отверстия хвостовика');
+    if(!(th.length===2&&th.every(q=>q[2]===6.5)&&[25,tang/2].every((k,i)=>near(th[i][0],at(k)[0],1e-6)&&near(th[i][1],at(k)[1],1e-6))))e.push('отверстия хвостовика');
     if(!simple(h.pts))e.push('самопересечение');
     if(!(run(`areaS(handlePart('${h.type}',${h.prof},${h.len}).pts)`)>0))e.push('обход');
     if(!holesIn(h,3))e.push('отверстия внутри ≥ 3');
     if(e.length)errs.push(h.name+': '+e.join(', '));});
-  ok(!errs.length,'ручки: длина по оси 600/700/800, лезвие 340, хвостовик 22 × (len·10 − 360 − переход), угол ±0.1°, ось Ø13 в R20, 3 отв. Ø6.5 (25 от конца, 25 от плеча, посередине), без самопересечений, отверстия ≥ 3 мм'+(errs.length?' — '+errs.join('; '):''));
+  ok(!errs.length,'ручки: длина по оси 600/700/800, лезвие 340, хвостовик 22 × (len·10 − 360 − переход), угол ±0.1°, ось Ø13 в R20, 2 отв. Ø6.5 (25 от конца и посередине), без самопересечений, отверстия ≥ 3 мм'+(errs.length?' — '+errs.join('; '):''));
   ok([1,2,3,4,5].every(p=>[60,70,80].every(l=>{const a=run(`handlePart('A',${p},${l})`),b=run(`handlePart('B',${p},${l})`);
     const k=(P,m)=>P.map(q=>(Math.round(q[0]*1e5)/1e5+0)+','+(Math.round(m*q[1]*1e5)/1e5+0)).sort().join(';');return a.pts.length===b.pts.length&&k(a.pts,-1)===k(b.pts,1)&&k(a.holes,-1)===k(b.holes,1);})),'ручки: B — зеркало A по оси участка с лезвием (те же точки и отверстия с y → −y)');
   ok([[1,60,200],[2,60,210],[3,60,220],[4,60,230],[5,60,230],[1,70,300],[3,80,420],[5,80,430]].every(([p,l,t])=>run(`tangLen(${p},${l})`)===t),'ручки: хвостовик 60 см — 200/210/220/230/230, 70 — 300…330, 80 — 400…430');
@@ -178,7 +178,7 @@ const cutsN=(s,l='all')=>run(`logoCuts('${s}','${l}').length`);
 {const o=run('FULL'),res=run('R0=runOrder(FULL)');
   ok(res.sheets.length===1&&res.sheets[0].items.length===8&&!res.too.length,'раскладка полного комплекта (FULL): комплект из 8 деталей на одном листе');
   ok(layoutOK(res,o),'раскладка полного комплекта: детали не внахлёст и не за краем с отступом');
-  const k=res.stats.byKind,pierces=2*2+cutsN('L')+cutsN('R')+5+3*7+2;
+  const k=res.stats.byKind,pierces=2*2+cutsN('L')+cutsN('R')+4+3*7+2;
   ok(k['Пл']===1&&k['Пп']===1&&k['A1-60']===1&&k['У']===3&&k['Р']===2&&res.stats.pierces===pierces&&res.stats.mass>0&&res.stats.cutLen>0,`цифры: комплект, врезок ${pierces}, масса ${res.stats.mass.toFixed(2)} кг, рез ${(res.stats.cutLen/1000).toFixed(2)} м`);
   const m1=run("(partArea(platePart('L','all'))+partArea(platePart('R','all'))+partArea(handlePart('A',1,60))+3*partArea(earPart())+2*partArea(strutPart()))*5*1e-9*7850");ok(near(res.stats.mass,m1,1e-9),'цифры: масса = площадь металла × 5 мм × 7850');}
 {const o=run(`O40={...FULL,${NONE},platesL:20,platesR:20}`),res=run('runOrder(O40)');
@@ -309,7 +309,7 @@ const cutCount=d=>{const e=d.split('ENTITIES')[1];return {poly:(e.match(/POLYLIN
   ok((d.split('ENTITIES')[1].match(/LINE\r\n8\r\nENGRAVE/g)||[]).length===run("handlePart('A',1,60).engr.length"),'DXF: гравировка ручки — LINE на слое ENGRAVE');
   ok(!/NaN|undefined|Infinity/.test(d),'DXF: без NaN');
   const n=cutCount(d),want=8+6+cutsN('L')+cutsN('R');
-  ok(n.poly===want&&n.circ===18&&n.sheet===1,`DXF: контуров CUT = 8 деталей + 6 пазов + прорези лого (${n.poly}), CIRCLE = отверстиям (${n.circ}), лист 1`);
+  ok(n.poly===want&&n.circ===17&&n.sheet===1,`DXF: контуров CUT = 8 деталей + 6 пазов + прорези лого (${n.poly}), CIRCLE = отверстиям (${n.circ}), лист 1`);
   ok(d.trim().endsWith('EOF'),'DXF: кончается EOF');
   ok(run("dxfName({t:5,place:'left'},new Date(2026,10,25))")==='drovokol-5mm-2026-11-25.dxf','DXF: имя drovokol-5mm-<дата>.dxf');}
 for(const [logo,side] of [['none','both'],['text','L'],['icon','R']]){
@@ -335,7 +335,7 @@ for(const [logo,side] of [['none','both'],['text','L'],['icon','R']]){
   const o=run("OE={...FULL,ears:20,logo:'none'}"),res=run('RE=runOrder(OE)');
   ok(res.stats.byKind['У']===20&&!res.too.length&&layoutOK(res,o),`раскладка с 20 ушами: все на листах (${res.sheets.length} л.), не внахлёст, не за краем`);
   const d=run('orderDxf(RE,OE)'),ents=d.split('ENTITIES')[1];
-  ok((ents.match(/POLYLINE\r\n8\r\nCUT/g)||[]).length===25+40&&(ents.match(/CIRCLE\r\n8\r\nCUT/g)||[]).length===6+80&&res.stats.pierces===11+20*7,'DXF с ушами: контуров 65 (25 деталей + 40 пазов), отверстий 86, врезок 151');}
+  ok((ents.match(/POLYLINE\r\n8\r\nCUT/g)||[]).length===25+40&&(ents.match(/CIRCLE\r\n8\r\nCUT/g)||[]).length===5+80&&res.stats.pierces===10+20*7,'DXF с ушами: контуров 65 (25 деталей + 40 пазов), отверстий 85, врезок 151');}
 
 /* ---------- «Что купить» ---------- */
 {const buy=d=>run(`buyList({...FULL,${d}})`),row=L=>L.map(r=>r.name+' | '+r.size+' | '+r.n);
@@ -370,14 +370,14 @@ for(const [logo,side] of [['none','both'],['text','L'],['icon','R']]){
   has(`drawTop(${O})`,['распорка','8','нож, 5'],'вид сверху');
   {const z=o('struts:0'),F=run(`drawFront(${z})`),Tp=run(`drawTop(${z})`);ok(!T(F).some(s=>/распорк/.test(s))&&!T(Tp).some(s=>/распорк/.test(s))&&!/class="r"/.test(F)&&!/class="r"/.test(Tp)&&/class="r"/.test(run(`drawFront(${O})`))&&/class="r"/.test(run(`drawTop(${O})`)),'виды спереди и сверху: распорок 0 — ни подписи, ни зелёных деталей; больше 0 — как было');}
   has(`drawTop(${o('t:4,play:2')})`,['4','6','нож, 4'],'вид сверху: металл 4, ход 2');
-  has("drawHandle('A',3,80,'t')",['170°','420','22','340','3 отв. Ø6,5','Ø13'],'чертёж ручки с сужением');
+  has("drawHandle('A',3,80,'t')",['170°','420','22','340','2 отв. Ø6,5','Ø13'],'чертёж ручки с сужением');
   has("drawHandle('A',3,80,'s')",['170°','40'],'чертёж ручки без сужения');ok(!T(run("drawHandle('A',3,80,'s')")).includes('22'),'ручка без сужения: размера 22 нет');
   has("drawHandle('B',1,60,'t')",['160°','200','22'],'чертёж ручки B');
   ok(run(`drawLogo(${o("logo:'none'")})`)==='','без лого — вида лого нет');
   const r=run(`drawLogo(${o("side:'R'")})`),l=run(`drawLogo(${o("side:'L'")})`),two=run(`drawLogo(${O})`),n=h=>(h.match(/<svg/g)||[]).length;
   ok(n(r)===1&&/Правая/.test(r)&&!/Левая/.test(r)&&n(l)===1&&/Левая/.test(l)&&n(two)===2,'лого: по стороне заказа, «на всех» — обе пластины');
-  has(`drawLogo(${O})`,['прорезь 2','прорезь 1,5','420'],'лого: размеры прорезей');
-  has(`drawLogo(${o("logo:'icon'")})`,['прорезь 1,5'],'лого: только значок');ok(!T(run(`drawLogo(${o("logo:'icon'")})`)).includes('прорезь 2'),'лого «только значок»: букв нет');
+  has(`drawLogo(${O})`,['прорезь 2','420'],'лого: размеры прорезей');
+  has(`drawLogo(${o("logo:'icon'")})`,['прорезь 2'],'лого: только значок');ok((T(run(`drawLogo(${o("logo:'icon'")})`)).match(/прорезь/g)||[]).length===2&&!T(run(`drawLogo(${O})`)).includes('прорезь 1,5'),'лого «только значок»: по одному ряду на сторону, букв нет; прорези 1,5 нигде нет');
   ok(run("logoRows(logoCuts('L','text')).length===2&&logoRows(logoCuts('L','icon')).length===1"),'лого: два слова и значок, а не каждая буква отдельно');
   ok(run("firstHandle({handles:[{type:'B',prof:2,len:70,form:'t',n:0},{type:'A',prof:3,len:80,form:'s',n:1}]}).prof")===3&&run("firstHandle({handles:[]}).prof")===1,'ручка по умолчанию — первая, что есть в заказе (не с нулём штук), иначе A1-60');
   const H=run('handleTable()');ok(run('HANDLE_LENS.every(l=>[1,2,3,4,5].every(p=>handleTable().includes(\'<td>\'+tangLen(p,l)+\'</td>\')))')&&/170°/.test(H),'таблица профилей: угол, переход, хвостовики');}
@@ -387,11 +387,12 @@ for(const [logo,side] of [['none','both'],['text','L'],['icon','R']]){
   ok(J.map(j=>j.id).join('')==='DABC'&&J.every(j=>!/режем/.test(j.title)),'варианты: Г первый, подписи «этот режем» нет ни у одного');
   ok(J.length===4&&J.every(j=>j.note&&j.shots.length===8&&j.shots.every((s,i)=>s.title&&fs.existsSync(path.join(DIR,'img/joint',j.id+i+'.png')))),'у каждого варианта 8 рисунков с подписями');
   const src=fs.existsSync(P+'joint.js')?fs.readFileSync(P+'joint.js','utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm,''):'';ok(src&&!/\bORDER\b/.test(src),'варианты: заказ не читают и не пишут');
+  {const C=run("logoCuts('R','all')"),J=run('JINS');ok(J.every(([a,b])=>C.every(c=>{const ys=c.map(q=>q[1]);return Math.max(...ys)<=a||Math.min(...ys)>=b;})),'варианты: по высоте вставки не на лого');}
   // пластина в 3D: u — от стены (ухо 0…5, пластина от 5), шип уходит в паз до u = 1; контуры — те же, что в DXF
   for(const s of ['L','R']){let p=null;try{p=run(`jointPlate('${s}')`);}catch(x){}
     const u=P=>P.map(q=>q[0]);
     ok(p&&Math.min(...u(p.pts))===5&&p.tenons.length===3&&p.tenons.every(t=>Math.min(...u(t))===1&&Math.max(...u(t))===5),'3D '+s+': пластина от уха, 3 шипа до 1 мм от стены');
-    ok(p&&p.cuts.length===run(`logoCuts('${s}','all').length`)&&p.cuts.every(C=>Math.min(...u(C))>=5+6-.01&&Math.max(...u(C))<=5+45+.01),'3D '+s+': прорези лого — все, на своих местах от стены');}}
+    ok(p&&p.cuts.length===run(`logoCuts('${s}','all').length`)&&p.cuts.every(C=>Math.min(...u(C))>=5+15.25-.01&&Math.max(...u(C))<=5+54.75+.01),'3D '+s+': прорези лого — все, на своих местах от стены');}}
 
 
 /* ---------- подсказки «?» (#258) ---------- */

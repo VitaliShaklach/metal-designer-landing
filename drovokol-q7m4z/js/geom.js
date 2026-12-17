@@ -63,8 +63,8 @@ function handlePart(type,prof,len,form='t'){const H=HANDLE,pf=HANDLE_PROFILES[pr
     return [add([0,0],n1,sg*h),[P1[0]+m[0],P1[1]+m[1]],...end];});
   const [left,right]=side,cap=arcPts(0,0,H.CAP,90,270);
   const pts=dedupe([...right,...left.slice().reverse(),...cap.slice(1,-1)]);
-  // отверстия хвостовика Ø6.5: 25 от конца, 25 от плеча (начала хвостовика) и посередине; без сужения — на тех же местах
-  const holes=[[0,0,H.PIVOT_D],...[H.TANG_HOLE_IN,tang/2,tang-H.TANG_HOLE_IN].map(k=>[...add(P2,d2,-k),H.TANG_HOLE_D])];
+  // отверстия хвостовика Ø6.5: 25 от конца и посередине; без сужения — на тех же местах
+  const holes=[[0,0,H.PIVOT_D],...[H.TANG_HOLE_IN,tang/2].map(k=>[...add(P2,d2,-k),H.TANG_HOLE_D])];
   const part={name:handleName(type,prof,len,form),kind:'handle',type,prof,len,form,pts,holes,cuts:[],flip:false,tangLen:tang,
     bladeEdge:[[H.BLADE_FROM,h],[H.BLADE-H.BLADE_END,h]],axis:[[-H.CAP,0],P1,P2]};
   part.engr=bladeMark(part);return part;}

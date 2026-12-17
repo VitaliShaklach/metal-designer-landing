@@ -9,7 +9,7 @@ const BR=2.2,BR_MIN=2,DISK_STEP=15,DISK_PHASE=3.7,ROUND=100;   // перемыч
 
 /* ---------- осевые линии (как в черновике) ---------- */
 const arc=(cx,cy,rx,ry,a0,a1,n=14)=>Array.from({length:n+1},(_,i)=>{const a=(a0+(a1-a0)*i/n)*Math.PI/180;return [cx+rx*Math.cos(a),cy+ry*Math.sin(a)];});
-// буквы: (w, h, G) → ломаные в координатах буквы; G — разрыв по осям = прорезь + перемычка. A без перекладины: в этом размере от неё остаётся точка
+// буквы: (w, h, G) → ломаные в координатах буквы; G — разрыв по осям = прорезь + перемычка. у A перекладина на .35h и разрыв посередине верхней части правой ноги — иначе вывалится треугольник
 // отличия от черновика ради перемычек ≥ 2: у R ножка начинается не ближе G к стойке, у D дуга — не ближе G (в черновике 1,7 и 1,9 мм), край буквы тот же
 const GL={
   L:(w,h)=>[[[0,h],[0,0],[w,0]]],
@@ -17,20 +17,20 @@ const GL={
   F:(w,h)=>[[[0,0],[0,h],[w,h]],[[0,h/2],[w*.8,h/2]]],
   T:(w,h)=>[[[0,h],[w,h]],[[w/2,h],[w/2,0]]],
   K:(w,h)=>[[[0,0],[0,h]],[[w,h],[w*.12,h/2],[w,0]]],
-  A:(w,h)=>[[[0,0],[w/2,h],[w,0]]],
+  A:(w,h,G)=>{const at=t=>[w/2+w/2*t,h*(1-t)],d=G/2/Math.hypot(w/2,h),m=.325,x=w*.175;return [[[0,0],[w/2,h],at(m-d)],[at(m+d),[w,0]],[[x,h*.35],[w-x,h*.35]]];},
   V:(w,h)=>[[[0,h],[w/2,0],[w,h]]],
   E:(w,h)=>[[[w,h],[0,h],[0,0],[w,0]],[[0,h/2],[w*.8,h/2]]],
   R:(w,h,G)=>{const r=h*.25,x=w-r;return [[[0,0],[0,h]],[[G,h],...arc(x,h-r,r,r,90,-90),[G,h/2]],[[Math.max(x-.5,G),h/2],[w,0]]];},
   N:(w,h)=>[[[0,0],[0,h],[w,0],[w,h]]],
   D:(w,h,G)=>{const cx=Math.max(w*.52,G);return [[[0,0],[0,h]],[[G,h],...arc(cx,h/2,w-cx,h/2,90,-90),[G,0]]];}};
-// слово сверху вниз, верх букв — к +X (вправо, вид снаружи): cx — середина строки, y0..y1 — оси первой и последней буквы по высоте пластины; каждая буква — своя группа
-function word(t,cx,y0,y1,h,k,sw){const G=sw+BR,n=t.length,p=(y1-y0)/(n-1+k),w=p*k;
-  return [...t].map((ch,i)=>GL[ch](w,h,G).map(L=>({sw,pts:L.map(([x,y])=>[cx+(y-h/2),y1-i*p-x])})));}
+// слово сверху вниз, буквы стоят прямо: cx — середина строки, top и bot — верх первой и низ последней буквы, h × w — буква по осям; каждая буква — своя группа
+function word(t,cx,top,bot,h,w,sw){const G=sw+BR,p=(top-bot-h)/(t.length-1);
+  return [...t].flatMap((ch,i)=>ch===' '?[]:[GL[ch](w,h,G).map(L=>({sw,pts:L.map(([x,y])=>[cx-w/2+x,top-i*p-h+y])}))]);}
 // значок 1 в 1: узлы сняты с картинки (×5); третье число ребра — где разрыв-перемычка (доля длины)
 const N={a:[221,632],b:[221,148],c:[465,35],d:[465,540],e:[648,619],f:[648,165],g:[868,265],h:[868,590],S:[868,715],x:[733,656],m:[648,695],F:[644,822],n:[275,656],p:[275,785],q:[490,885],r:[490,753],t:[419,721]};
 const EDGES=[['a','b',.5],['b','c'],['c','d',.5],['a','d',.5],['e','f',.5],['f','g'],['g','h',.5],['h','S',.5],['h','x'],['x','m'],['m','F'],['S','F',.5],
   ['d','e',.5],['e','x'],['x','S'],['a','n'],['n','t'],['t','r'],['r','F',.5],['t','e',.5],['p','t'],['n','p',.5],['p','q',.5],['q','F',.5],['r','q']];
-const ISW=1.5;   // прорезь значка, мм
+const ISW=2;   // прорезь значка, мм
 function icon(cx,y0,w){const k=w/(868-221),P=v=>[cx+(N[v][0]-544.5)*k,y0+(885-N[v][1])*k],out=[];
   EDGES.forEach(([u,v,g])=>{const A=P(u),B=P(v),l=Math.hypot(B[0]-A[0],B[1]-A[1]),at=t=>[A[0]+(B[0]-A[0])*t,A[1]+(B[1]-A[1])*t];
     if(g==null)out.push([A,B]);else{const d=(ISW+BR)/2/l;out.push([A,at(g-d)],[at(g+d),B]);}});
@@ -89,13 +89,14 @@ function cutsOf(lines,name){lines=lines.map(L=>({...L,pts:L.pts.filter((p,i)=>!i
     const P=tidy(loops[0]);if(areaS(P)<=0)throw new Error(`${name}, группа ${k+1}: контур по часовой`);return P;});}
 
 /* ---------- сборка: левая (стена при x = 0), правая — сдвиг, не зеркало ---------- */
-const letters=[['LOFT',278.5,278.5+104/8.62*3.62],['KAVERLAND',143.5,247.5]].flatMap(([t,y0,y1])=>word(t,19,y0,y1,13,.62,2).map((ls,i)=>({ls,name:t[i]+' в '+t}))),
-  named=[...letters.flatMap(({ls,name})=>cutsOf(ls,name).map(P=>({P,name}))),...cutsOf(icon(25.5,24,37.5),'значок').map(P=>({P,name:'значок'}))],
+const TEXT='LOFT KAVERLAND',CH=[...TEXT].filter(c=>c!==' '),
+  letters=word(TEXT,21,362,112,13,8,2).map((ls,i)=>({ls,name:CH[i]+' №'+(i+1)})),
+  named=[...letters.flatMap(({ls,name})=>cutsOf(ls,name).map(P=>({P,name}))),...cutsOf(icon(35,13,37.5),'значок').map(P=>({P,name:'значок'}))],
   textL=named.filter(c=>c.name!=='значок').map(c=>c.P),iconL=named.filter(c=>c.name==='значок').map(c=>c.P),all=named.map(c=>c.P),thin=[];
 all.forEach((A,i)=>all.forEach((B,j)=>{if(j<=i)return;const d=polyGap(A,B);if(d<BR_MIN-1e-9)thin.push(`${d.toFixed(2)} мм: ${named[i].name} №${i+1} — ${named[j].name} №${j+1}`);}));
 if(thin.length)throw new Error(`перемычки тоньше ${BR_MIN} мм:\n`+thin.join('\n'));
 const sh=(C,dx)=>C.map(P=>P.map(([x,y])=>[Math.round((x+dx)*ROUND)/ROUND+0,y]));
-const LOGO={L:{text:textL,icon:iconL},R:{text:sh(textL,62),icon:sh(iconL,49)}};   // правая: стена при x = 100, середина строки 81 (= 100 − 19), значка 74,5 (= 100 − 25,5)
+const LOGO={L:{text:textL,icon:iconL},R:{text:sh(textL,58),icon:sh(iconL,30)}};   // правая: стена при x = 100, середина строки 79 (= 100 − 21), значка 65 (= 100 − 35)
 const js=C=>'[\n'+C.map(P=>'  '+JSON.stringify(P)).join(',\n')+']';
 fs.writeFileSync(OUT,`/* ---------- лого LOFT KAVERLAND со значком: готовые контуры прорезей, мм ----------
    Собрано tools/logo-build.js — руками не править. Контур [[x, y]…] против часовой, в координатах пластины своей стороны, вид снаружи:
