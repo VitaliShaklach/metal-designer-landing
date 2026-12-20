@@ -16,8 +16,11 @@ def inter(U,G):
             p=np.repeat(U[G[i,k]][None],len(c),0);q=np.repeat(U[G[i,(k+1)%3]][None],len(c),0);r=seg_tri(p,q,T[:,0],T[:,1],T[:,2])
             for j in c[r]: P.add(tuple(sorted((i,int(j)))))
     return P
-for f in sys.argv[1:]:
+def report(f):                                                      # open — открытых рёбер, cross — где пересечения, tiny — граней мельче 2 мм², vol — объём, л
     U,G=load(f);A=np.linalg.norm(np.cross(U[G[:,1]]-U[G[:,0]],U[G[:,2]]-U[G[:,0]]),axis=1)/2;P=inter(U,G);c=[U[G[a]].mean(0).round().astype(int).tolist() for a,b in P]
     e=np.sort(np.concatenate([G[:,[0,1]],G[:,[1,2]],G[:,[2,0]]]),1);opened=int((np.unique(e,axis=0,return_counts=True)[1]==1).sum())
     vol=np.einsum('ij,ij->i',U[G[:,0]],np.cross(U[G[:,1]],U[G[:,2]])).sum()/6
-    print(f,'открытых рёбер',opened,'пересечений',len(P),'граней <2 мм²',int((A<2).sum()),'объём %.1f л'%(abs(vol)/1e6),c[:14])
+    return dict(open=opened,cross=c,tiny=int((A<2).sum()),vol=float(abs(vol)/1e6))
+if __name__=='__main__':
+    for f in sys.argv[1:]:
+        R=report(f);print(f,'открытых рёбер',R['open'],'пересечений',len(R['cross']),'граней <2 мм²',R['tiny'],'объём %.1f л'%R['vol'],R['cross'][:14])
