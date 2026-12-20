@@ -114,8 +114,9 @@ const draw = () => {
   if (f) free(); else over();
 };
 // фигура вытянута вбок: на узкой сцене отходим дальше, чтобы влезла в ширину. Сцена сменила форму — отход пересчитываем
-const back = () => Math.max(1, 1.45 * stage.clientHeight / stage.clientWidth);
-let far = 1;
+// голова не вытянута, ей хватает одного расстояния на любой сцене
+let far = 1, zoomed = false;                                 // zoomed — вид «Голова»
+const back = () => zoomed ? 1 : Math.max(1, 1.45 * stage.clientHeight / stage.clientWidth);
 const free = () => {
   const W0 = stage.clientWidth, H0 = stage.clientHeight, b = back();
   if (b !== far) { cam.position.sub(oc.target).multiplyScalar(b / far).add(oc.target); far = b; }
@@ -179,7 +180,8 @@ const diff = async (n, id) => {
 };
 
 const view = n => {
-  const [c, d, l] = {side: [[0, 480, -100], [-1, 0, 0], 2900], left: [[0, 480, -100], [1, 0, 0], 2900], tq: [[0, 470, 0], [-1, .22, .85], 2700], front: [[0, 500, 0], [0, .06, 1], 2700], back: [[0, 470, 0], [-.8, .2, -.9], 2700]}[n];
+  const [c, d, l] = {side: [[0, 480, -100], [-1, 0, 0], 2900], left: [[0, 480, -100], [1, 0, 0], 2900], tq: [[0, 470, 0], [-1, .22, .85], 2700], front: [[0, 500, 0], [0, .06, 1], 2700], back: [[0, 470, 0], [-.8, .2, -.9], 2700], head: [[0, 887, 545], [-.45, .1, 1], 720]}[n];
+  zoomed = n === 'head';
   oc.target.set(...c); cam.position.copy(new THREE.Vector3(...d).normalize().multiplyScalar(l * (far = back())).add(oc.target)); oc.update(); draw();
 };
 oc.addEventListener('change', draw); addEventListener('resize', draw);

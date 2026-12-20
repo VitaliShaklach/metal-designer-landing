@@ -733,6 +733,59 @@ test('повернули экран без наложения — собака �
   }
 });
 
+// ---------- вид «Голова»
+// голова с ушами на сцене: m — дальняя от середины точка (1 — край), nose — ширина мочки в точках экрана
+const headBox = page => page.evaluate(() => {
+  const g = dog.children[0].geometry.attributes.position; let m = 0, a = 9, b = -9;
+  for (let i = 0; i < g.count; i++) {
+    const q = new THREE.Vector3().fromBufferAttribute(g, i), {x, y, z} = q, p = q.project(cam);
+    if (y > 742 && z > 385) m = Math.max(m, Math.abs(p.x), Math.abs(p.y));
+    if (y > 799 && y < 837 && z > 676 && Math.abs(x) < 37) { a = Math.min(a, p.x); b = Math.max(b, p.x); }
+  }
+  return [m, (b - a) / 2 * stage.clientWidth];
+});
+
+test('вид «Голова»: нос крупно, голова целиком; выбор и поворот экрана не сбивают', async ({page}) => {
+  const errs = await open(page, '#bonya-asis-down-orig');
+  await page.click('[data-c="front"]');
+  const [, nose0] = await headBox(page);
+  await page.click('[data-c="head"]');
+  const [m, nose] = await headBox(page), at = await eye(page);
+  expect(m).toBeGreaterThan(.75);
+  expect(m).toBeLessThan(1);
+  expect(nose).toBeGreaterThan(nose0 * 2.5);
+  expect(await page.evaluate(() => oc.target.y)).toBeGreaterThan(800);      // крутится вокруг головы
+  for (const [go, id] of [[() => opt(page, 'muzzle', 'deep'), 'bonya-asis-down-deep'], [() => opt(page, 'legs', 'step'), 'bonya-step-down-deep'], [() => opt(page, 'tail', 'out'), 'bonya-step-out-deep'], [() => model(page, 'show'), 'show-out-deep']]) {
+    await go();
+    await shown(page, id);
+    expect(await eye(page), id).toEqual(at);
+    expect((await headBox(page))[0], id).toBeLessThan(1);
+  }
+  for (const [width, height] of [[844, 390], [390, 844], [360, 640]]) {
+    await page.setViewportSize({width, height});
+    await expect.poll(() => page.evaluate(() => Math.abs(cam.aspect - stage.clientWidth / stage.clientHeight) < .001)).toBe(true);      // страница уже перерисовалась
+    const [q] = await headBox(page);
+    expect(q, width + '×' + height).toBeGreaterThan(.75);
+    expect(q, width + '×' + height).toBeLessThan(1);
+  }
+  await page.click('[data-c="side"]');
+  expect(await inFrame(page)).toBeLessThan(1);
+  expect(await page.evaluate(() => oc.target.y)).toBeLessThan(600);
+  expect(errs).toEqual([]);
+});
+
+test('телефон: все виды в одну строку', async ({page, isMobile}) => {
+  test.skip(!isMobile, 'только телефон');
+  await open(page, '', START);
+  await expect(page.locator('#turn button')).toHaveText(['Сбоку', 'Другой бок', '3/4', 'Спереди', 'Сзади', 'Голова', 'Линии']);
+  for (const width of [390, 360]) {
+    await page.setViewportSize({width, height: 700});
+    const tops = await page.locator('#turn button').evaluateAll(b => b.map(x => x.getBoundingClientRect().top));
+    expect(new Set(tops).size, width + ': ' + tops).toBe(1);
+    await noScroll(page);
+  }
+});
+
 test('телефон: панель не просвечивает сквозь кнопки ракурсов', async ({page}) => {
   await open(page);
   test.skip(page.viewportSize().width > 800);
