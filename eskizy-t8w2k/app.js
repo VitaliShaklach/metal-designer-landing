@@ -21,12 +21,35 @@ let v = 'free', lines = false, df = false, match = 0;         // v — выбр�
 // ---------- сетки
 const get = async u => { const q = await fetch(u, {cache: 'no-cache'}); if (!q.ok) throw new Error(u + ': ' + q.status); return q.json(); };
 const meshes = {};
+const geo = (V, F) => {
+  const P = []; F.forEach(i => P.push(V[3 * i], V[3 * i + 1], V[3 * i + 2]));
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.computeVertexNormals(); return g;
+};
 const load = id => meshes[id] = meshes[id] || get('models/' + id + '.json').then(M => {
-  const P = []; M.F.forEach(i => P.push(M.V[3 * i], M.V[3 * i + 1], M.V[3 * i + 2]));
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.computeVertexNormals();
+  const g = geo(M.V, M.F);
   const q = new THREE.Group(); q.lines = new THREE.LineSegments(new THREE.EdgesGeometry(g, 1), ink); q.add(new THREE.Mesh(g, skin), q.lines);
-  return q;
+  q.M = M; q.mid = id; q.bent = ''; return q;
 }).catch(e => { delete meshes[id]; throw e; });             // в следующий раз пробуем снова
+const bend = () => {                                        // «Уши Бони»: ползунки формы (morph.js) — сетка от исходных точек файла
+  if (!dog) return;
+  const key = Morph.on(dog.mid) ? Morph.head(dog.mid) + JSON.stringify(Morph.val) : '';
+  if (dog.bent === key) return;
+  const g = geo(key ? Morph.apply(dog.M.V, dog.mid, dog.M) : dog.M.V, dog.M.F), m = dog.children[0];
+  m.geometry.dispose(); m.geometry = g; dog.lines.geometry.dispose(); dog.lines.geometry = new THREE.EdgesGeometry(g, 1); dog.bent = key;
+};
+// хвост «ползунками» (live): строится отдельно по описанию tail.json (tail.js), к телу приставлен
+let TB = null;
+const TP = {L: 114, top: -8, bot: 19, up: 0, r: 87, t: 65, w: 118};      // с чего начинают ползунки (решение Виталия 21.12)
+const TSL = [['L', 'Длина', '%'], ['top', 'Отвес сверху', '°'], ['bot', 'Назад внизу', '°'], ['up', 'Загиб кончика', '°'], ['r', 'Толщина у корня', '%'], ['t', 'Толщина на кончике', '%'], ['w', 'Ширина', '%']];
+const tailOn = () => {
+  if (!dog) return;
+  if (dog.tail) { dog.remove(dog.tail); dog.tail.children.forEach(o => o.geometry.dispose()); dog.tail = null; }
+  if (!TB || !/-live-/.test(dog.mid)) return;
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(Tail.mesh(TB, Tail.shape(TB, TP)), 3)); g.computeVertexNormals();
+  const t = new THREE.Group(); t.lines = new THREE.LineSegments(new THREE.EdgesGeometry(g, 1), ink); t.add(new THREE.Mesh(g, skin), t.lines);
+  t.position.y = Morph.on(dog.mid) ? Morph.val.tall : 0;      // «Лапы выше» поднимает и хвост
+  dog.add(dog.tail = t);
+};
 const tri = () => dog.children[0].geometry.attributes.position.count / 3;
 
 // что не загрузилось: сетка, снимок или контур вида. Каждую ошибку гасит только свой успех; снимок и контур видны лишь в своём виде
@@ -48,7 +71,7 @@ const show = async (next, note = '') => {
   }
   if (want !== w) return;
   if (dog) s.remove(dog);
-  s.add(dog = q); st = next; want = null;
+  s.add(dog = q); bend(); tailOn(); st = next; want = null;
   lost.mesh = ''; $('note').textContent = note; $('note').hidden = !note; $('title').textContent = Pick.title(LIST, st);
   history.replaceState(null, '', '#' + id);
   panel(); draw(); document.body.dataset.shown = id;
@@ -74,6 +97,32 @@ const build = () => {
     const box = el('section', {}, el('h2', {textContent: g.name}), el('div', {className: 'btns col'}, ...g.items.map(i => {
       const b = el('button', {type: 'button', textContent: i.name, onclick: () => choose(g.id, i.id)}); b.dataset.opt = g.id; b.dataset.val = i.id; return b;
     })));
+    if (g.id === 'muzzle') {                                // ползунки морды; ползунки тела — своим разделом «Тело и уши»
+      const m = el('div', {id: 'morph'}), mb = el('div', {id: 'morphb'});
+      for (const a of Morph.axes) {
+        const k = el('input', {type: 'range', min: a.min || 0, max: a.max, step: a.step || (a.max > 20 ? 5 : 1), value: Morph.val[a.id]}), o = el('output', {textContent: Morph.val[a.id] + a.unit});
+        k.oninput = () => { Morph.val[a.id] = +k.value; o.textContent = k.value + a.unit; bend(); if (a.id === 'tall') tailOn(); draw(); };
+        (a.body ? mb : m).append(el('label', {className: 'knob'}, el('span', {textContent: a.name}), k, o));
+      }
+      box.append(m);
+      $('pick').append(el('section', {id: 'body'}, el('h2', {textContent: 'Тело и уши'}), mb));
+    }
+    if (g.id === 'tail') {                                  // ползунки хвоста «ползунками»
+      const m = el('div', {id: 'tailk'});
+      for (const [k, name, u] of TSL) {
+        const [lo, hi] = Tail.LIMITS[k], i = el('input', {type: 'range', min: lo, max: hi, step: 1, value: TP[k]}), o = el('output', {textContent: TP[k] + ' ' + u});
+        i.oninput = () => { TP[k] = +i.value; o.textContent = i.value + ' ' + u; tailOn(); draw(); };
+        m.append(el('label', {className: 'knob'}, el('span', {textContent: name}), i, o));
+      }
+      box.append(m);
+      const sb = el('div', {id: 'sabrek'});                // ползунки хвоста «саблей» (morph.js)
+      for (const a of Morph.tailAxes) {
+        const k = el('input', {type: 'range', min: a.min, max: a.max, step: a.step, value: Morph.val[a.id]}), o = el('output', {textContent: Morph.val[a.id] + a.unit});
+        k.oninput = () => { Morph.val[a.id] = +k.value; o.textContent = k.value + a.unit; bend(); draw(); };
+        sb.append(el('label', {className: 'knob'}, el('span', {textContent: a.name}), k, o));
+      }
+      box.append(sb);
+    }
     box.dataset.group = g.id; $('pick').append(box);
   }
   const old = models(true);
@@ -92,6 +141,10 @@ const panel = () => {
     b.hidden = !groups.some(x => x.id === g && x.items.some(i => i.id === val));
     press(b, !b.hidden && st && st.opt[g] === val); soon(b, !b.hidden && !Pick.can(LIST, now, g, val));
   });
+  if ($('tailk')) $('tailk').hidden = !(st && st.opt.tail === 'live');
+  if ($('sabrek')) $('sabrek').hidden = !(st && st.opt.tail === 'sabre' && Morph.on(Pick.id(LIST, st)));
+  if ($('morph')) $('morph').hidden = !(st && Morph.head(Pick.id(LIST, st)));
+  if ($('body')) $('body').hidden = !(st && Morph.on(Pick.id(LIST, st)));
   if (now.model !== was && LIST.models.find(m => m.id === now.model).old) $('old').open = true;      // раскрываем, когда пришли на прежнюю модель; закрывает только рука
   was = now.model;
 };
@@ -110,7 +163,7 @@ const draw = () => {
   cv.style.visibility = !f && df ? 'hidden' : ''; oc.enabled = f; tell();
   if (!dog) { dc.hidden = true; return; }
   dc.hidden = document.body.dataset.diff !== m + ':' + Pick.id(LIST, st);                                 // силуэт от прошлого выбора не показываем
-  dog.lines.visible = lines && f;
+  dog.lines.visible = lines && f; if (dog.tail) dog.tail.lines.visible = lines && f;
   if (f) free(); else over();
 };
 // фигура вытянута вбок: на узкой сцене отходим дальше, чтобы влезла в ширину. Сцена сменила форму — отход пересчитываем
@@ -221,6 +274,8 @@ big.onclose = () => { (document.querySelector(`button[data-view="${big.returnVal
 
 addEventListener('hashchange', () => { if (LIST && !((want || st) && location.hash === '#' + Pick.id(LIST, aim()))) show(Pick.parse(LIST, location.hash)); });
 (async () => {
-  [LIST, CAMS] = await Promise.all([get('list.json'), get('cams.json')]); build(); gallery(); view('side');
-  await show(Pick.parse(LIST, location.hash));
+  [LIST, CAMS, TB] = await Promise.all([get('list.json'), get('cams.json'), get('tail.json').catch(() => null)]); build(); gallery(); view('side');      // без tail.json пропадает только хвост «ползунками»
+  const s0 = Pick.parse(LIST, location.hash);                // «Уши Бони» всегда открываются с хвостом «саблей»,
+  if (/^ears-/.test(Pick.id(LIST, s0)) && s0.opt.tail !== 'sabre') s0.opt.tail = 'sabre';   // даже по старой ссылке с другим хвостом
+  await show(s0);
 })().catch(() => { lost.mesh = 'Страница не загрузилась, обновите её.'; tell(); });

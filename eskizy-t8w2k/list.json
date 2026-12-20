@@ -1,21 +1,23 @@
 {
  "title": "Овчарка",
- "start": "was-asis-down-orig",
+ "start": "ears-asis-sabre-brow",
  "alias": {"was": "was-asis-down-orig"},
  "models": [
   {"id": "was", "name": "Было"},
   {"id": "bonya", "name": "Боня", "overlay": false},
+  {"id": "original", "name": "Оригинал", "overlay": false},
+  {"id": "ears", "name": "Уши Бони", "overlay": false},
   {"id": "step2", "name": "Шаг, как на фото", "old": true},
   {"id": "step", "name": "Шаг", "old": true},
   {"id": "show", "name": "Выставочная", "old": true},
   {"id": "stand", "name": "Стойка как на фото", "old": true}
  ],
  "options": [
-  {"id": "legs", "name": "Ноги", "say": "ноги:", "shown": "показаны", "for": ["was", "bonya"], "items": [
+  {"id": "legs", "name": "Ноги", "say": "ноги:", "shown": "показаны", "for": ["was", "bonya", "original", "ears"], "items": [
    {"id": "asis", "name": "как была"}, {"id": "step2", "name": "шаг, как на фото"}, {"id": "step", "name": "шаг"}, {"id": "show", "name": "выставочная"}, {"id": "stand", "name": "стойка как на фото"}]},
   {"id": "tail", "name": "Хвост", "shown": "показан", "items": [
-   {"id": "down", "name": "опущен"}, {"id": "out", "name": "вытянут"}, {"id": "sabre", "name": "саблей"}, {"id": "bonya", "name": "Хвост Бони", "say": "Бони", "for": ["was", "bonya"]}]},
-  {"id": "muzzle", "name": "Морда", "shown": "показана", "items": [{"id": "orig", "name": "как была"}, {"id": "deep", "name": "глубже"}, {"id": "head1", "name": "Голова 1", "say": "Бони, вариант 1", "for": ["was", "bonya"]}, {"id": "head2", "name": "Голова 2", "say": "Бони, вариант 2", "for": ["was", "bonya"]}, {"id": "head3", "name": "Голова 3", "say": "Бони, вариант 3", "for": ["was", "bonya"]}]}
+   {"id": "live", "name": "ползунками", "say": "ползунками", "for": ["ears"]}, {"id": "down", "name": "опущен"}, {"id": "out", "name": "вытянут"}, {"id": "sabre", "name": "саблей"}, {"id": "bonya", "name": "Хвост Бони", "say": "Бони", "for": ["was", "bonya", "original", "ears"]}]},
+  {"id": "muzzle", "name": "Морда", "shown": "показана", "items": [{"id": "orig", "name": "как была"}, {"id": "lips", "name": "опущенная", "say": "опущенная", "for": ["ears"]}, {"id": "brow", "name": "опущенная, брови и глаза", "say": "опущенная, брови и глаза", "for": ["ears"]}, {"id": "deep", "name": "глубже", "for": ["was", "bonya", "step2", "step", "show", "stand"]}, {"id": "head1", "name": "Голова 1", "say": "Бони, вариант 1", "for": ["was", "bonya"]}, {"id": "head2", "name": "Голова 2", "say": "Бони, вариант 2", "for": ["was", "bonya"]}, {"id": "head3", "name": "Голова 3", "say": "Бони, вариант 3", "for": ["was", "bonya"]}]}
  ],
  "ready": [
   "step2-down-orig",
@@ -121,7 +123,31 @@
   "bonya-stand-sabre-orig",
   "bonya-stand-sabre-deep",
   "bonya-stand-bonya-orig",
-  "bonya-stand-bonya-deep", "bonya-asis-down-head1", "bonya-asis-down-head2", "bonya-asis-down-head3"
+  "bonya-stand-bonya-deep", "bonya-asis-down-head1", "bonya-asis-down-head2", "bonya-asis-down-head3",
+  "original-asis-bonya-orig", "original-asis-down-orig", "original-asis-out-orig", "original-asis-sabre-orig",
+  "original-show-bonya-orig", "original-show-down-orig", "original-show-out-orig", "original-show-sabre-orig",
+  "original-stand-bonya-orig", "original-stand-down-orig", "original-stand-out-orig", "original-stand-sabre-orig",
+  "original-step-bonya-orig", "original-step-down-orig", "original-step-out-orig", "original-step-sabre-orig",
+  "original-step2-bonya-orig", "original-step2-down-orig", "original-step2-out-orig", "original-step2-sabre-orig",
+  "ears-asis-bonya-orig", "ears-asis-down-orig", "ears-asis-out-orig", "ears-asis-sabre-orig",
+  "ears-show-bonya-orig", "ears-show-down-orig", "ears-show-out-orig", "ears-show-sabre-orig",
+  "ears-stand-bonya-orig", "ears-stand-down-orig", "ears-stand-out-orig", "ears-stand-sabre-orig",
+  "ears-step-bonya-orig", "ears-step-down-orig", "ears-step-out-orig", "ears-step-sabre-orig",
+  "ears-step2-bonya-orig", "ears-step2-down-orig", "ears-step2-out-orig", "ears-step2-sabre-orig",
+  "ears-asis-bonya-lips", "ears-asis-down-lips", "ears-asis-out-lips", "ears-asis-sabre-lips",
+  "ears-show-bonya-lips", "ears-show-down-lips", "ears-show-out-lips", "ears-show-sabre-lips",
+  "ears-stand-bonya-lips", "ears-stand-down-lips", "ears-stand-out-lips", "ears-stand-sabre-lips",
+  "ears-step-bonya-lips", "ears-step-down-lips", "ears-step-out-lips", "ears-step-sabre-lips",
+  "ears-step2-bonya-lips", "ears-step2-down-lips", "ears-step2-out-lips", "ears-step2-sabre-lips",
+  "ears-asis-bonya-brow", "ears-asis-down-brow", "ears-asis-out-brow", "ears-asis-sabre-brow",
+  "ears-show-bonya-brow", "ears-show-down-brow", "ears-show-out-brow", "ears-show-sabre-brow",
+  "ears-stand-bonya-brow", "ears-stand-down-brow", "ears-stand-out-brow", "ears-stand-sabre-brow",
+  "ears-step-bonya-brow", "ears-step-down-brow", "ears-step-out-brow", "ears-step-sabre-brow",
+  "ears-step2-bonya-brow", "ears-step2-down-brow", "ears-step2-out-brow", "ears-step2-sabre-brow",
+  "ears-asis-live-orig", "ears-asis-live-lips", "ears-asis-live-brow", "ears-step2-live-orig",
+  "ears-step2-live-lips", "ears-step2-live-brow", "ears-step-live-orig", "ears-step-live-lips",
+  "ears-step-live-brow", "ears-show-live-orig", "ears-show-live-lips", "ears-show-live-brow",
+  "ears-stand-live-orig", "ears-stand-live-lips", "ears-stand-live-brow"
  ],
  "photos": [{"id": "9902", "view": "side"}, {"id": "9901"}, {"id": "9921"}, {"id": "0345", "view": "head"}, {"id": "0346"}, {"id": "0347"}, {"id": "0367"}],
  "bonya": [{"id": "b1"}, {"id": "b2"}, {"id": "b3"}, {"id": "b4"}, {"id": "b5"}, {"id": "b6"}]

@@ -22,6 +22,8 @@ const Pick = (() => {
   const ready = (list, m) => list.ready.map(i => split(list, i)).filter(s => s.model === m);
   const can = (list, st, key, value) => key === 'model' ? ready(list, value).length > 0 : ready(list, st.model).some(s => s.opt[key] === value);
 
+  const and = a => a.length > 1 ? a.slice(0, -1).join(', ') + ' и ' + a[a.length - 1] : a.join('');      // «А», «Б» и «В»
+
   // нажали value в группе key. Такого сочетания нет → ближайшее готовое: нажатое остаётся, остальное сохраняем, сколько можем, по порядку групп
   const choose = (list, st, key, value) => {
     if (!can(list, st, key, value)) return {st, note: ''};
@@ -35,7 +37,7 @@ const Pick = (() => {
       left = left.filter(s => s.opt[g.id] === v);
       const alien = w && !fits(w, m);                        // у модели такого варианта нет вовсе
       if (!alien) delete keep[g.id];
-      if (alien && key === 'model') note.push(`«${w.name}» — только для ${list.models.filter(x => fits(w, x.id)).map(x => `«${x.name}»`).join(' и ')}, ${g.shown} «${item(g, v).name}».`);
+      if (alien && key === 'model') note.push(`«${w.name}» — только для ${and(list.models.filter(x => fits(w, x.id)).map(x => `«${x.name}»`))}, ${g.shown} «${item(g, v).name}».`);
       else if (w && !alien && v !== w.id) note.push(`${w.say ? '' : g.name + ' '}«${w.name}» в разработке, ${g.shown} «${item(g, v).name}».`);
     }
     return {st: {model: m, opt, keep}, note: note.join(' ')};
