@@ -1,5 +1,5 @@
 # снимки для страницы из оригиналов (в репозиторий оригиналы не идут): python photos.py head — вырез головы и её контур для наложения;
-# python photos.py gallery — 7 крупных (g-*) и 7 миниатюр (s-*); python photos.py bonya — 6 крупных (g-b*) и 6 миниатюр (s-b*)
+# python photos.py gallery — 7 крупных (g-*) и 7 миниатюр (s-*); python photos.py bonya — 15 крупных (g-b*) и 15 миниатюр (s-b*)
 import os,sys,numpy as np,cv2
 SRC=os.environ.get('ESKIZY_PHOTOS','C:/Work/StartUp/проекты/овчарка-фото/')
 OUT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'../../eskizy-t8w2k/photo/')
@@ -35,7 +35,11 @@ def gallery():
         im=read(n+'.jpg');pair(k,im,x,y,a,max(im.shape[:2])/500,1600,(82,))
 # раздел «Фото Бони»: снимок и квадрат миниатюры (левый верх и сторона) в пикселях самого снимка; крупные не увеличиваем
 BONYA={'b1':('1_na_stole',0,185,820),'b2':('2_sidit',0,110,364),'b3':('3_sneg_vlevo',50,-75,577),'b4':('4_sneg_vpravo',40,0,589),
-       'b5':('5_sneg_anfas',0,90,618),'b6':('6_lezhit',0,150,621)}
+       'b5':('5_sneg_anfas',0,90,618),'b6':('6_lezhit',0,150,621),
+       # 21.12: остальные из папки; photo_2026-12-17_02-19-46 и 02-20-06 — копии b5 и b6, их нет
+       'b7':('7 боня.jpg',30,190,900),'b8':('8 боня.jpg',100,200,860),'b9':('photo_2026-12-17_02-20-20.jpg',0,150,588),
+       'b10':('photo_2026-12-17_02-20-23.jpg',0,130,588),'b11':('photo_2026-12-17_02-20-27.jpg',0,240,835),'b12':('photo_2026-12-17_02-20-37.jpg',0,187,960),
+       'b13':('photo_2026-12-21_01-15-12.jpg',0,220,960),'b14':('photo_2026-12-21_01-15-19.jpg',50,272,700),'b15':('photo_2026-12-21_01-15-23.jpg',70,213,820)}
 def bonya():
-    for k,(n,x,y,a) in BONYA.items(): pair(k,read('боня/'+n+'.png'),x,y,a,1,1600,(88,))
+    for k,(n,x,y,a) in BONYA.items(): pair(k,read('боня/'+(n if '.' in n else n+'.png')),x,y,a,1,1600,(88,))
 if __name__=='__main__': {'head':head,'gallery':gallery,'bonya':bonya}[sys.argv[1]]()
