@@ -137,7 +137,7 @@ all('[data-c]').forEach(b => b.onclick = () => view(b.dataset.c)); all('[data-ea
 $('ed').onclick = () => { lines = !lines; draw(); }; all('[data-base]').forEach(b => b.onclick = () => { const x = b.dataset.base; split = !(two() && base === x); base = x; view(last); }); $('op').oninput = draw;
 const btn = (t, i) => { const b = el('button', {type: 'button', textContent: t, onclick: () => { id = i; show(); }}); b.dataset.id = i; return b; };
 $('main').append(btn('Сейчас', 'seichas'), btn('Новая голова', LAST)); $('steps').append(...SHAGI.map(x => btn(x.n, x.id)));
-(async () => { KAM = await get('kam.json'); for (const n of [6, 9, 1, 2, 3, 5]) { const b = el('button', {type: 'button', onclick: () => { foto = foto === n ? 0 : n; if (foto) img.src = 'foto/' + n + '.jpg'; show(); }}, el('img', {src: 'foto/' + n + '.jpg', alt: 'Фото ' + n})); b.dataset.foto = n; $('photos').append(b); }
+(async () => { KAM = await get('kam.json'); for (const n of [6, 9, 1, 2, 3, 5]) { const b = el('button', {type: 'button', onclick: () => { foto = foto === n ? 0 : n; if (foto) img.src = 'foto/' + n + '.jpg'; show(); }}, el('img', {src: 'foto/mini-' + n + '.jpg', alt: 'Фото ' + n})); b.dataset.foto = n; $('photos').append(b); }
   const h = location.hash.slice(1).split('/'), ok = i => i === 'seichas' || SHAGI.some(x => x.id === i);          // ссылка сразу на место: #шаг/вид/с чем сравнить
   if (ok(h[0])) id = h[0]; if (ok(h[2])) base = h[2]; view(document.querySelector(`[data-c="${h[1]}"]`) ? h[1] : 'tq'); })().catch(e => { $('err').textContent = 'Страница не загрузилась: ' + e.message; $('err').hidden = false; });
 </script>
