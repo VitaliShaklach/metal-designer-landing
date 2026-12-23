@@ -1,5 +1,6 @@
 # ползунки «Бони» на краях: нет ли новых пересечений и вывернутых граней. python tools/eskizy/polz.py [что искать в названии] (~40 с); код выхода 1 — нашлись.
-# Дыр не бывает: ползунки только двигают точки. «Новые» — которых нет у той же сетки без ползунков. «Корень выше» поворачивает две грани у корня хвоста — так и надо, это не складка
+# Дыр не бывает: ползунки только двигают точки. «Новые» — которых нет у той же сетки без ползунков. «Корень выше» поворачивает две грани у корня хвоста — так и надо, это не складка.
+# Игла тоньше 0,3 мм и до ползунка, и после — тоже не складка: куда она повёрнута, глазом не видно
 import json,os,subprocess,sys,numpy as np
 from concurrent.futures import ProcessPoolExecutor
 HERE=os.path.dirname(os.path.abspath(__file__));sys.path.insert(0,HERE)
@@ -14,8 +15,8 @@ def cross(V,F,m):                                                  # как chk.
         P|={(int(min(a,b)),int(max(a,b))) for a,b in zip(i[hit],j[hit])}
     return P
 def one(job):
-    n,V,B,F=job;V,B=(np.array(x,float).reshape(-1,3) for x in (V,B));N=lambda X:np.cross(X[F][:,1]-X[F][:,0],X[F][:,2]-X[F][:,0]);m=np.nonzero((np.abs(V-B).max(1)>1e-6)[F].any(1))[0]
-    return n,cross(V,F,m)-cross(B,F,m) if len(m) else set(),np.nonzero((N(V)*N(B)).sum(1)<0)[0].tolist(),[int(x) for x in m]
+    n,V,B,F=job;V,B=(np.array(x,float).reshape(-1,3) for x in (V,B));N=lambda X:np.cross(X[F][:,1]-X[F][:,0],X[F][:,2]-X[F][:,0]);m=np.nonzero((np.abs(V-B).max(1)>1e-6)[F].any(1))[0];thin=lambda X:np.linalg.norm(N(X),axis=1)<.3*np.linalg.norm(X[F]-X[F][:,[1,2,0]],axis=2).max(1)
+    return n,cross(V,F,m)-cross(B,F,m) if len(m) else set(),np.nonzero(((N(V)*N(B)).sum(1)<0)&~(thin(V)&thin(B)))[0].tolist(),[int(x) for x in m]
 if __name__=='__main__':
     J=json.loads(subprocess.run(['node',os.path.join(HERE,'polz.js')],capture_output=True,check=True).stdout);F={k:np.array(f).reshape(-1,3) for k,f in J['F'].items()};key=lambda o:(o['k'],o['pose']);B={key(o):o['V'] for o in J['out'] if not o['what']}
     O=[o for o in J['out'] if o['what'] and (not sys.argv[1:] or sys.argv[1] in ' '.join((o['k'],o['pose'],o['what'])))];bad=0

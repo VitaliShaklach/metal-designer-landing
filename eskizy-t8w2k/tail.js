@@ -42,15 +42,18 @@
     return out;
   };
 
-  // Первая точка каждой цепочки — внутри крупа, сразу под его верхним краем, от ползунков не зависит. Дальше цепочки идут по самому хвосту,
+  // Первая точка каждой цепочки — внутри крупа, сразу под его верхним краем, двигает её только «Ширина у корня». Дальше цепочки идут по самому хвосту,
   // а он начинается только на 11–22 % оси: без этих точек между крупом и хвостом просвет
   const CROUP = {90: [0, 613, -392], 30: [36, 596, -388], '-30': [34, 530, -384], '-90': [0, 490, -384]};
+  // «Ширина у корня»: у крупа действует вся, к середине хвоста сходит на нет. Верхние края заодно опускаются на SKAT мм за каждый мм вбок — как скаты крупа, иначе углы торчат
+  const SKAT = .5, fade = t => 1 - smooth(clamp((t - .1) / .5, 0, 1));
+  const croup = (key, more) => { const [x, y, z] = CROUP[key]; return [x * (1 + more), y - (key > 0 ? x * more * SKAT : 0), z + (x ? 6.5 * more : 0)]; };
 
   // Треугольники хвоста: Float32Array из троек вершин (x, y, z), по 9 чисел на грань.
-  // base — описание хвоста (tail.json); shape — {ax, tip}, по умолчанию как в base
+  // base — описание хвоста (tail.json); shape — {ax, tip, more}, по умолчанию как в base; more — на сколько шире корень: 0 — как есть, 1 — вдвое
   const mesh = (base, shape) => {
     shape = shape || base;
-    const {fs, cu} = curve(shape.ax, base.sm), tip = shape.tip;
+    const {fs, cu} = curve(shape.ax, base.sm), tip = shape.tip, more = shape.more || 0;
     // доли s0, s1 — от длины оси; ось стала длиннее или короче — пересчитываем, чтобы видимый корень остался на том же расстоянии от Q0
     const arc = a => a.reduce((s, p, i) => i ? s + Math.hypot(p[0] - a[i - 1][0], p[1] - a[i - 1][1]) : 0, 0), rs = arc(base.ax) / arc(shape.ax);
     const s0 = base.s0 * rs, s1 = base.s1 * rs;
@@ -62,13 +65,13 @@
       return [c, nn];
     };
     const pt = (t, ang, drop) => {
-      const [c, nn] = sec(t), g = ang * Math.PI / 180, s = Math.sin(g) * c[2] - drop;
-      return [Math.cos(g) * c[3], c[1] + nn[1] * s, c[0] + nn[0] * s];
+      const [c, nn] = sec(t), g = ang * Math.PI / 180, x = Math.cos(g) * c[3], side = x * more * fade(t), s = Math.sin(g) * c[2] - drop - (Math.sin(g) > 0 ? Math.abs(side) * SKAT : 0);
+      return [x + side, c[1] + nn[1] * s, c[0] + nn[0] * s];
     };
     const X = [], add = p => (X.push(p), X.length - 1), CH = {};
     for (const key of Object.keys(base.ch)) {
       const a = +key, b0 = s0 + (s1 - s0) * (1 - Math.sin(a * Math.PI / 180)) / 2;
-      for (const sg of Math.abs(a) === 90 ? [1] : [1, -1]) CH[a + ',' + sg] = [add([sg * CROUP[key][0], CROUP[key][1], CROUP[key][2]]), ...base.ch[key].map((t, k) => {
+      for (const sg of Math.abs(a) === 90 ? [1] : [1, -1]) CH[a + ',' + sg] = [add(croup(key, more).map((c, i) => i ? c : sg * c)), ...base.ch[key].map((t, k) => {
         const [tt, drop] = Array.isArray(t) ? t : [t, 0];
         const g = a + (Math.abs(a) === 90 || k === 0 ? 0 : base.jit * ((k % 2 === 0) === (a > 0) ? 1 : -1));
         return add(pt(b0 + (1 - b0) * tt, sg > 0 ? g : 180 - g, drop));
@@ -101,8 +104,8 @@
 
 
   // ---------- ползунки → ось
-  // [мин, макс, по умолчанию]; L, r, t, w — проценты, top, bot, up — градусы
-  const LIMITS = {L: [70, 160, 100], top: [-40, 40, 0], bot: [-40, 40, 0], up: [0, 45, 0], r: [40, 130, 100], t: [40, 130, 100], w: [50, 130, 100]};
+  // [мин, макс, по умолчанию]; L, r, t, w, wr — проценты, top, bot, up — градусы
+  const LIMITS = {L: [70, 160, 100], top: [-40, 40, 0], bot: [-40, 40, 0], up: [0, 45, 0], r: [40, 130, 100], t: [40, 130, 100], w: [50, 130, 100], wr: [60, 200, 100]};
   const LEGS = ['asis', 'step2', 'step', 'show', 'stand'], MUZ = ['orig', 'deep'];
   const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
   const smooth = s => s * s * (3 - 2 * s);
@@ -138,7 +141,7 @@
       const u = clamp((cum[j] / total - q1) / (q7 - q1), 0, 1), k = (p.r + (p.t - p.r) * u) / 100;
       return [P[j][0], P[j][1], a[2] * k, a[3] * p.w / 100];
     });
-    return {ax, tip: P[n]};
+    return {ax, tip: P[n], more: p.wr / 100 - 1};
   };
 
   // размеры в мм

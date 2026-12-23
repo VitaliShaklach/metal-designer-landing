@@ -44,8 +44,8 @@ const shape = M => {
   const {legs, tail, muzzle} = st.opt, V = Morph.apply(M, {head: !!vid(st).full, sabre: tail === 'sabre', raw: HV.sabre});
   return NOGI[legs] ? Bonya.legs(V, NOGI[legs], muzzle) : V;
 };
-// хвост «ползунками» строится отдельно по описанию tail.json (tail.js) и приставлен к телу. Последнее число — с чего ползунок начинает (решение Виталия 21.12)
-const TAILK = [['L', 'Длина', '%', 114], ['top', 'Отвес сверху', '°', -8], ['bot', 'Назад внизу', '°', 19], ['up', 'Загиб кончика', '°', 0], ['r', 'Толщина у корня', '%', 87], ['t', 'Толщина на кончике', '%', 65], ['w', 'Ширина', '%', 118]]
+// хвост «ползунками» строится отдельно по описанию tail.json (tail.js) и приставлен к телу. Последнее число — с чего ползунок начинает и куда его возвращает сброс (решение Виталия 23.12)
+const TAILK = [['L', 'Длина', '%', 97], ['top', 'Отвес сверху', '°', -8], ['bot', 'Назад внизу', '°', 19], ['up', 'Загиб кончика', '°', 0], ['r', 'Толщина у корня', '%', 87], ['wr', 'Ширина у корня', '%', 119], ['t', 'Толщина на кончике', '%', 52], ['w', 'Ширина', '%', 118]]
   .map(([id, name, unit, start]) => ({id, name, unit, start, min: Tail.LIMITS[id][0], max: Tail.LIMITS[id][1], step: 1}));
 const TP = Object.fromEntries(TAILK.map(a => [a.id, a.start]));
 const drop = q => { if (q) { s.remove(q); q.traverse(o => { if (o.geometry) o.geometry.dispose(); }); } };

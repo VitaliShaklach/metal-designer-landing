@@ -1,7 +1,7 @@
-# «Боня» для «Эскизов»: 30 сеток models/bonya-<вид>.json, хвосты-заплатки hvosty.json и ноги nogi.json. Что в файлах — README.md.
+# «Боня» для «Эскизов»: 31 сетка models/bonya-<вид>.json, хвосты-заплатки hvosty.json и ноги nogi.json. Что в файлах — README.md.
 # python tools/eskizy/bonya.py — собрать и проверить (~1 мин), … bonya.py check — только проверить; код выхода 1 — что-то не так.
-# Вид: 0…27 — варианты; prev и lips — прежние морды «как была» и «опущенная» на теле 27. Сетки вариантов лежат в ESKIZY_BONYA: seichas.json — вариант 0,
-# дальше v1.json … v27.json. Новый вариант — v28.json в ту же папку и строка в TELO.
+# Вид: 0…28 — варианты; prev и lips — прежние морды «как была» и «опущенная» на теле 27. Сетки вариантов лежат в ESKIZY_BONYA: seichas.json — вариант 0,
+# дальше v1.json … v27.json; 28 — без файла, он считается из 25 и 27. Новый вариант — v29.json в ту же папку и строка в TELO.
 import json,os,subprocess,sys,numpy as np
 from collections import Counter
 from concurrent.futures import ProcessPoolExecutor
@@ -11,12 +11,14 @@ import nogi
 from chk import inter
 SRC=os.environ.get('ESKIZY_BONYA','C:/Work/StartUp/landing-232/.superpowers/golova-21-12/page/m/')
 OUT=os.path.join(HERE,'../../eskizy-t8w2k/')
-TELO={**{str(n):'25' for n in range(26)},'26':'26','27':'27'}      # вариант → чьё у него тело: от тела зависят заплатки хвостов
+TELO={**{str(n):'25' for n in range(26)},'26':'26','27':'27','28':'25'}      # вариант → чьё у него тело: от тела зависят заплатки хвостов
 OLD=('prev','lips');TAILS=('live','down','out','bonya');HVOSTY=('sabre',*TAILS)
 
 # ---------- общее
 mesh=lambda M:(np.array(M['V'],float).reshape(-1,3),np.array(M['F'],int).reshape(-1,3))
-src=lambda n:json.load(open(os.path.join(SRC,('v'+n if n!='0' else 'seichas')+'.json')))
+def src(n):                                                        # исходная сетка варианта; 28 — это 25, у которого горло отходит назад, как у 27
+    if n!='28': return json.load(open(os.path.join(SRC,('v'+n if n!='0' else 'seichas')+'.json')))
+    M=src('25');V,W=mesh(M)[0],mesh(src('27'))[0];g=(V[:,1]>480)&(V[:,2]>300)&(W[:,2]<V[:,2]-.005);V[g,2]=W[g,2];return {**M,'V':V.ravel().tolist()}
 opened=lambda F:sum(1 for n in Counter(map(tuple,np.sort(np.concatenate([F[:,[0,1]],F[:,[1,2]],F[:,[2,0]]]),1).tolist())).values() if n!=2)
 
 # ---------- проверка: всё читаем с диска, как это сделает страница
@@ -42,17 +44,17 @@ def check():
         five=[sew(M,tail(t)) for t in HVOSTY];jobs.append((v,five));[ok(opened(G)==0,f'{v} {t}: открытые рёбра') for t,(_,G) in zip(HVOSTY,five)]
         for p,N in NG.items():
             if v not in N: continue
-            i=np.array(N[v]);D=np.array(N['d']).reshape(-1,3);R=V.copy();R[i]+=D;still=set(M['hv'])|set(range(a,a+n))|set(np.nonzero(V[:,2]>480)[0])
-            low=[R[(R[:,0]*s>0)&(R[:,2]*e>0)&(V[:,1]<30),1].min() for e in (1,-1) for s in (1,-1)];ok(len(i)==len(D) and not still&set(i.tolist()) and np.abs(np.array(low)+27).max()<=.5,f'{v} {p}: лапы не на полу или сдвинуты хвост, голова')
+            i=np.array(N[v]);D=np.array(N.get('d'+v,N['d'])).reshape(-1,3);R=V.copy();R[i]+=D;still=set(M['hv'])|set(range(a,a+n))|set(np.nonzero(V[:,2]>480)[0])
+            low=[R[(R[:,0]*s>0)&(R[:,2]*e>0)&(V[:,1]<30),1].min() for e in (1,-1) for s in (1,-1)];ok(len(i)==len(D) and not still&set(i.tolist()) and np.abs(np.array(low)-M.get('pol',0)).max()<=.5,f'{v} {p}: лапы не на полу или сдвинуты хвост, голова')
             five=[sew(M,tail(t)) for t in HVOSTY];jobs.append((f'{v} {p}',five))
             for W,_ in five: W[i]+=D
     with ProcessPoolExecutor(6) as ex:
         R=dict(ex.map(one,jobs));own={v:len(inter(*mesh(src(v)))) for v in TELO if R[v][0]}      # есть пересечения — сверяем с исходной сеткой: столько было и в ней
     for n,k in R.items(): ok(all(q<=own.get(n,0)+3*(t=='down') for t,q in zip(HVOSTY,k)),f'{n}: пересечений {k}')
-    kb=lambda *f:sum(os.path.getsize(OUT+x) for x in f)/1024;m,g=kb(*(f'models/bonya-{v}.json' for v in B)),kb('nogi.json');ok(m<=2560,'сетки тяжелее 2,5 МБ');ok(g<=100,'nogi.json тяжелее 100 КБ')
+    kb=lambda *f:sum(os.path.getsize(OUT+x) for x in f)/1024;m,g=kb(*(f'models/bonya-{v}.json' for v in B)),kb('nogi.json');ok(m<=2560,'сетки тяжелее 2,5 МБ');ok(g<=120,'nogi.json тяжелее 120 КБ')
     print('вид'.ljust(6),'точек граней тело  от исходной, мм  пересечений: саблей, ползунками, опущен, вытянут, Бони')
     for v,M in B.items(): print(v.ljust(6),str(len(M['V'])//3).ljust(5),str(len(M['F'])//3).ljust(6),M['telo'].ljust(5),(f'{part[v]:.4f}' if v in part else '—').ljust(16),*R[v],f'· в исходной {own[v]}' if v in own else '')
-    for p in NG: print(p.ljust(6),'двигаем точек',len(NG[p]['27']),'| пересечений у 27, prev, lips:',*(' '.join(map(str,R[f'{v} {p}']))+' ·' for v in ('27',*OLD)))
+    for p in NG: print(p.ljust(6),'двигаем точек',len(NG[p]['27']),'| пересечений у 27, 28, prev, lips:',*(' '.join(map(str,R[f'{v} {p}']))+' ·' for v in ('27','28',*OLD)))
     print('сочетаний',5*len(R),'| сетки %.0f КБ, hvosty.json %.0f КБ, nogi.json %.0f КБ'%(m,kb('hvosty.json'),g));[print('НЕ ТАК:',b) for b in bad];return not bad
 
 # ---------- сборка
@@ -107,12 +109,14 @@ def build():
         t=TELO.get(v,'27');M={} if v in OLD else src(v);W,F,ok=weld(*(old[v] if v in OLD else mesh(M)));dark=np.zeros(len(ok),bool);dark[M.get('T',[])]=1
         j=pairs(W,ref[t],.02,v);W,F,h,T=arrange(W,F,j[:20],j[20:],under,np.nonzero(dark[ok])[0]);W=np.round(W,2);out[v]=(W,F,h)
         put(f'models/bonya-{v}.json',{'V':num(W),'F':F.ravel().tolist(),'hv':h.tolist(),'tail':[len(W)-n,n],'telo':t,**({'pol':int(nogi.FLOOR)} if t=='27' else {}),**({'T':T} if T else {})})
-    # ноги: сдвиги точек тела 27 и номера тех же точек у трёх сеток
-    U,F,h=out['27'];nb=[set() for _ in U];NG={}
+    # ноги: сдвиги точек тела 27 и номера тех же точек у трёх сеток; у 28 тело другое — сдвиги свои
+    U,F,h=out['27'];W,F28,h28=out['28'];assert (F28==F).all() and (h28==h).all();nb=[set() for _ in U];NG={};moved=lambda D:np.nonzero(np.abs(D).max(1)>.005)[0];hold=lambda X:np.r_[X[h],X[-n:]]
     for t in F.tolist():
         for i in range(3): nb[t[i]].update((t[i-1],t[i-2]))
+    nb=[np.array(sorted(s)) for s in nb]
     for p,q in nogi.POSE.items():
-        D=nogi.pose(U,q,np.r_[U[h],U[-n:]],[np.array(sorted(s)) for s in nb])-U;m=np.nonzero(np.abs(D).max(1)>.005)[0];NG[p]={'d':num(D[m]),**{v:pairs(out[v][0],U[m],.02,p+' '+v).tolist() for v in ('27',*OLD)}}
+        D=nogi.pose(U,q,hold(U),nb)-U;m=moved(D);NG[p]={'d':num(D[m]),**{v:pairs(out[v][0],U[m],.02,p+' '+v).tolist() for v in ('27',*OLD)}}
+        D=nogi.pose28(W,q,hold(W),nb,out['26'][0],U)-W;m=moved(D);NG[p].update({'28':m.tolist(),'d28':num(D[m])})
     put('nogi.json',NG)
 
 if __name__=='__main__':

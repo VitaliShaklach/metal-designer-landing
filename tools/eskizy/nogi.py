@@ -1,5 +1,6 @@
 # Ноги «Бони» на теле 27: четыре позы поверх стойки. Скелет — в боковой плоскости (z, y), сетка та же: двигаются только точки ног, бёдер, паха
 # и плеча, кости той же длины. Голова, хвост и край у хвоста на месте, все четыре лапы на полу. Собирает nogi.json скрипт bonya.py.
+# Ноги у тела 28 — те же, что у 27 (pose28): тело своё, лапы короче на 2,7 см, чтобы рост остался как в стойке.
 # Поправить позу: числа в POSE, потом python tools/eskizy/bonya.py. Сменилось тело — сначала новые суставы и рёбра лап ниже.
 import numpy as np
 ss=lambda a,b,x:(lambda t:t*t*(3-2*t))(np.clip((np.asarray(x,float)-a)/(b-a),0,1))
@@ -38,9 +39,10 @@ def rib(P,B,E):                                                  # место т
     return r
 def hind(pz,tilt,drop):                                          # лапа: где пясть и наклон плюсны вперёд, ° → колено, скакательный, пясть
     n=np.array([pz,N[1]+drop]);t=np.radians(tilt);c=n+Lm*np.array([-np.sin(t),np.cos(t)]);v=c-H;d=np.linalg.norm(v);a=np.arccos((Lf*Lf+d*d-Ls*Ls)/(2*Lf*d));k=H+Lf*np.array([np.cos(ang(v)+a),np.sin(ang(v)+a)]);return k,c,n
-def pose(U,p,hv,nb):
-    """U — точки тела 27 в стойке, p — строка POSE, hv — точки, которые стоят на месте (край у хвоста и сабля), nb — соседи каждой точки → новые точки"""
-    x,y,z=U.T;P=U[:,[2,1]];R=P.copy();ax=np.abs(x);near=np.min(np.linalg.norm(U[:,None]-hv[None],axis=2),axis=1);keep=ss(0,55,near)      # у края хвоста — на месте
+def pose(U,p,hv,nb,U27=None):
+    """U — точки в стойке, ноги — тела 27; p — строка POSE, hv — точки, которые стоят на месте (край у хвоста и сабля), nb — соседи каждой точки → новые точки.
+    U27 — те же точки на теле 27, если U — другое тело: где бедро, где пах, где лапа, решаем по нему"""
+    x,y,z=(U if U27 is None else U27).T;P=U[:,[2,1]];R=P.copy();ax=np.abs(x);near=np.min(np.linalg.norm(U[:,None]-hv[None],axis=2),axis=1);keep=ss(0,55,near)      # у края хвоста — на месте
     for s,k in ((-1,'b'),(1,'d')):
         side=x*s>0;leg=side&(z<-235)&(z>-600)&(y<330)&(near>1);paw=leg&(y<26);low=FLOOR-U[paw,1].min()
         if p.get(k) is None: ks,cs,ns=K,C,N+[0,low]
@@ -66,4 +68,8 @@ def pose(U,p,hv,nb):
     m=(y>=330)*(near>1)*np.exp(-(((z+205)/80)**2+((y-405)/70)**2));m=np.where(z>0,(y>=300)*np.exp(-(((z-270)/110)**2+((y-385)/75)**2)),m);D=R-P
     for _ in range(5): D=D+m[:,None]*(np.array([D[q].mean(0) for q in nb])-D)*.6
     R=P+D
-    return np.c_[x,R[:,1],R[:,0]]
+    return np.c_[U[:,0],R[:,1],R[:,0]]
+def pose28(U,p,hv,nb,U26,U27):
+    """U — точки тела 28 в стойке; U26 и U27 — те же точки на телах 26 и 27: разница между ними на лапах и есть «ноги 27» → новые точки"""
+    x,y,z=U27.T;leg=(np.abs(x)>28)&(((z<-235)&(z>-600)&(y<365))|((z>150)&(z<375)&(y<420)))&(np.min(np.linalg.norm(U[:,None]-hv[None],axis=2),axis=1)>1)      # без сабли
+    R=pose(U+(U27-U26)*leg[:,None],p,hv,nb,U27);R[:,1]-=FLOOR*(1-np.clip((R[:,1]-FLOOR)/(330-FLOOR),0,1))*leg;return R
