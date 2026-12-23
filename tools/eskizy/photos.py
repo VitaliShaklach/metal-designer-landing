@@ -1,5 +1,5 @@
 # снимки для страницы из оригиналов (в репозиторий оригиналы не идут): python photos.py head — вырез головы и её контур для наложения;
-# python photos.py gallery — 7 крупных (g-*) и 7 миниатюр (s-*); python photos.py bonya — 15 крупных (g-b*) и 15 миниатюр (s-b*)
+# python photos.py gallery — 7 крупных (g-*) и 7 миниатюр (s-*); python photos.py bonya — 25 крупных (g-b*) и 25 миниатюр (s-b*)
 import os,sys,numpy as np,cv2
 SRC=os.environ.get('ESKIZY_PHOTOS','C:/Work/StartUp/проекты/овчарка-фото/')
 OUT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'../../eskizy-t8w2k/photo/')
@@ -40,6 +40,9 @@ BONYA={'b1':('1_na_stole',0,185,820),'b2':('2_sidit',0,110,364),'b3':('3_sneg_vl
        'b7':('7 боня.jpg',30,190,900),'b8':('8 боня.jpg',100,200,860),'b9':('photo_2026-12-17_02-20-20.jpg',0,150,588),
        'b10':('photo_2026-12-17_02-20-23.jpg',0,130,588),'b11':('photo_2026-12-17_02-20-27.jpg',0,240,835),'b12':('photo_2026-12-17_02-20-37.jpg',0,187,960),
        'b13':('photo_2026-12-21_01-15-12.jpg',0,220,960),'b14':('photo_2026-12-21_01-15-19.jpg',50,272,700),'b15':('photo_2026-12-21_01-15-23.jpg',70,213,820)}
+# голова крупно, 21.12, снимки 720 × 1280: номер снимка и верх миниатюры. На b16…b21 ложится модель, их камеры — boni в cams.json
+for k,(n,y) in {16:(6,90),17:(9,150),18:(1,200),19:(2,60),20:(3,180),21:(5,130),22:(4,190),23:(7,170),24:(8,20),25:(10,170)}.items():
+    BONYA['b%d'%k]=('Боня морда/photo_%d_2026-12-21_23-09-09.jpg'%n,0,y,720)
 def bonya():
     for k,(n,x,y,a) in BONYA.items(): pair(k,read('боня/'+(n if '.' in n else n+'.png')),x,y,a,1,1600,(88,))
 if __name__=='__main__': {'head':head,'gallery':gallery,'bonya':bonya}[sys.argv[1]]()

@@ -9,7 +9,7 @@ def pack(M):
     return dict(V=[int(v) if v==int(v) else v for k in K for v in k],F=F)
 def cams(C):
     row=lambda d:',\n'.join('  %s:%s'%(json.dumps(k),json.dumps(v,separators=(',',':'))) for k,v in d.items())
-    open(PAGE+'cams.json','w',newline='\n').write('{\n "views":{\n%s\n },\n "models":{\n%s\n }\n}\n'%(row(C['views']),row(C['models'])))
+    open(PAGE+'cams.json','w',newline='\n').write('{\n'+',\n'.join(' %s:{\n%s\n }'%(json.dumps(k),row(d)) for k,d in C.items())+'\n}\n')
 short=lambda c:[float('%.7g'%x) for x in c]
 if __name__=='__main__':
     if sys.argv[1]=='cams':                                        # новая модель: камера сбоку своя, морды спереди — общая

@@ -437,7 +437,7 @@ for (const f of ['list.json', 'cams.json', 'hvosty.json', 'nogi.json']) test('б
 
 test('заказчик не уйдёт: ни ссылок, ни упоминаний, ничего со стороны', async ({page}) => {
   for (const f of fs.readdirSync(DIR, {recursive: true}).filter(f => /\.(html|js|css|json)$/.test(f)))
-    expect(fs.readFileSync(path.join(DIR, f), 'utf8'), f).not.toMatch(/workshop|мастерск|\.superpowers|tools\/|editor|кобел|kobel|zara|(?<![а-яё])зар[аыуе](?![а-яё])/i);
+    expect(fs.readFileSync(path.join(DIR, f), 'utf8'), f).not.toMatch(/workshop|мастерск|\.superpowers|tools\/|editor|кобел|kobel|ревьюер|zara|(?<![а-яё])зар[аыуе](?![а-яё])/i);
   const asked = [];
   page.on('request', r => asked.push(new URL(r.url())));
   await open(page);
@@ -460,9 +460,9 @@ test('раскладка: на десктопе панель слева, фиг�
     expect(s.height).toBeGreaterThan(H * .7);
     return;
   }
-  await opt(page, 'muzzle', 'deep');
-  await shown(page, 'step2-out-deep');
-  await page.locator('#bonya').scrollIntoViewIfNeeded();   // самый низ панели
+  await opt(page, 'tail', 'sabre');
+  await shown(page, 'was-asis-sabre-orig');
+  await page.locator('#old').scrollIntoViewIfNeeded();     // самый низ панели
   const [s, t] = [await box('#stage'), await box('#title')];
   expect(s.y).toBeGreaterThanOrEqual(0);
   expect(s.height).toBeGreaterThan(H * .3);
@@ -470,7 +470,17 @@ test('раскладка: на десктопе панель слева, фиг�
 });
 
 // ---------- совместить с фото
-const look = (page, v) => page.click(`button[data-view="${v}"]`);
+const OVER = ['b16', 'b17', 'b18', 'b19', 'b20', 'b21'];         // снимки Бони, на которые ложится модель
+const unfold = async page => { if (!await page.locator('#old').evaluate(d => d.open)) await page.click('#old summary'); };      // раскрыть «Прежнюю овчарку»
+const look = async (page, v) => { if (!OVER.includes(v)) await unfold(page); await page.click(`button[data-view="${v}"]`); };
+const seen = page => page.evaluate(() => document.body.dataset.view);
+// снимок и модель на сцене: наибольшее расхождение их краёв, px; снимок мелкий или вылез за сцену — бесконечность
+const apart = page => page.evaluate(() => {
+  const b = e => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }, i = [...document.querySelectorAll('#stage img')].find(i => !i.hidden);
+  if (!i) return Infinity;
+  const S = b(stage), P = b(i), M = b(cv);
+  return P[2] - P[0] > 80 && P[0] >= S[0] - 1 && P[1] >= S[1] - 1 && P[2] <= S[2] + 1 && P[3] <= S[3] + 1 ? Math.max(...P.map((v, k) => Math.abs(v - M[k]))) : Infinity;
+});
 const slide = (page, t) => page.locator('#op').fill(String(t));
 // что видно: непрозрачность снимка и модели, 0 — если слой скрыт
 const layers = page => page.evaluate(() => {
@@ -479,13 +489,108 @@ const layers = page => page.evaluate(() => {
 });
 const onPhoto = page => expect.poll(() => page.evaluate(() => { const i = [...document.querySelectorAll('#stage img')].find(i => !i.hidden); return !!i && i.complete && i.naturalWidth > 0; })).toBe(true);
 
-test('наложение: каждая модель ложится на оба снимка, разница цветом считается', async ({page}) => {
+test('камеры снимков Бони: нос модели там же, где на фото, голова целиком в кадре', () => {
+  const {boni, models, views} = json('cams.json'), V = vid('27').V;
+  // мочка на снимках 720 × 1280, замерено по самим снимкам
+  const NOSE = {b16: [405, 541], b17: [360, 708], b18: [447, 675], b19: [670, 790], b20: [621, 727], b21: [583, 526]};
+  expect(Object.keys(boni)).toEqual(OVER);
+  expect(LIST.models.find(m => m.id === 'bonya').views).toEqual(OVER);
+  expect(LIST.bonya.filter(f => f.view).map(f => [f.id, f.view])).toEqual(OVER.map(v => [v, v]));
+  expect([Object.keys(models), Object.keys(views)]).toEqual([['was'], ['side', 'head']]);      // камеры убранных моделей не нужны
+  for (const id of OVER) {
+    const M = Bonya.proj(boni[id].P, 720, 1280, 100, 20000);
+    expect(M, id).toHaveLength(16);
+    const at = (x, y, z) => { const [a, b, c, w] = [0, 4, 8, 12].map(k => M[k] * x + M[k + 1] * y + M[k + 2] * z + M[k + 3]); return [(a / w + 1) * 360, (1 - b / w) * 640, c / w]; };
+    const [x, y] = at(0, 752, 702);
+    expect(Math.hypot(x - NOSE[id][0], y - NOSE[id][1]), id + ' нос ' + [x, y].map(Math.round)).toBeLessThan(45);
+    for (let i = 0; i < V.length; i += 3) if (V[i + 1] > 692 && V[i + 2] > 470) {
+      const [x, y, z] = at(V[i], V[i + 1], V[i + 2]);
+      expect(x > 0 && x < 720 && y > 0 && y < 1280 && z > -1 && z < 1, id + ' ' + [x, y, z]).toBe(true);
+    }
+    expect(at(0, 752, 702)[2], id + ': нос ближе затылка или наравне').toBeLessThanOrEqual(at(0, 900, 470)[2] + .01);
+    expect(Math.hypot(...boni[id].view), id).toBeCloseTo(1, 1);
+  }
+});
+
+test('«Наложить на фото»: шесть снимков Бони, модель ровно на снимке, ещё раз нажали — убрали', async ({page}) => {
+  const errs = await open(page, '', START), lay = page.locator('#lay button');
+  await side(page, 'tq');
+  const at = await eye(page), on = () => lay.evaluateAll(b => b.filter(x => x.getAttribute('aria-pressed') === 'true').map(x => x.dataset.view));
+  await expect(page.locator('#lay h2')).toHaveText('Наложить на фото');
+  await expect(lay).toHaveCount(6);
+  await expect.poll(() => lay.locator('img').evaluateAll(a => a.every(i => i.complete && i.naturalWidth === 160))).toBe(true);
+  await expect(page.locator('#under')).toBeHidden();
+  for (const id of OVER) {
+    await look(page, id);
+    await onPhoto(page);
+    expect(await seen(page)).toBe(id);
+    expect(await on()).toEqual([id]);
+    await expect.poll(() => apart(page), id).toBeLessThan(1);
+    expect(await page.evaluate(() => { const i = [...document.querySelectorAll('#stage img')].filter(i => !i.hidden); return i.map(i => [i.src.split('/').pop(), i.naturalWidth, i.naturalHeight]); })).toEqual([['g-' + id + '.jpg', 720, 1280]]);
+    await expect(page.locator('#turn')).toBeHidden();
+  }
+  await expect(page.locator('#df')).toBeHidden();               // контуров для этих снимков нет
+  await expect(page.locator('#mix')).toHaveText(/^\s*Фото\s*Модель\s*$/);
+  await expect(page.locator('#op')).toHaveValue('60');
+  expect(await layers(page)).toEqual({photo: 1, model: .6});
+  const [st, un] = [await page.locator('#stage').boundingBox(), await page.locator('#under').boundingBox()];
+  expect(Math.abs(un.y - st.y - st.height), 'ползунок сразу под сценой').toBeLessThan(1);
+  await expect(page.locator('#op')).toBeInViewport();
+  await noScroll(page);
+  await look(page, 'b21');                                      // ещё раз — убрать
+  expect(await seen(page)).toBe('free');
+  expect(await on()).toEqual([]);
+  expect(await eye(page)).toEqual(at);
+  expect(await layers(page)).toEqual({photo: 0, model: 1});
+  await expect(page.locator('#turn')).toBeVisible();
+  await expect(page.locator('#under')).toBeHidden();
+  await look(page, 'b17');                                      // и кнопкой под сценой
+  await page.click('#off');
+  expect(await seen(page)).toBe('free');
+  expect(await eye(page)).toEqual(at);
+  expect(errs).toEqual([]);
+});
+
+test('«Сравнить» и фото: на снимке собака одна, сняли фото — сравнение вернулось', async ({page}) => {
+  const errs = await open(page, '#bonya-asis-sabre-17', 'bonya-asis-sabre-17');
+  await page.click('#cmp');
+  await opt(page, 'muzzle', '27');
+  await shown(page, START);
+  const alone = async what => {
+    expect(await tags(page), what).toEqual([]);
+    expect(await page.evaluate(() => [left.visible, dog.visible]), what).toEqual([false, true]);
+    await expect.poll(() => apart(page), what).toBeLessThan(1);
+  };
+  const both = async what => {
+    expect(await seen(page), what).toBe('free');
+    expect(await tags(page), what).toEqual(['Вариант 17', 'Вариант 27']);
+    expect(await inFrame(page), what).toBeLessThan(1);
+  };
+  await look(page, 'b16');
+  await onPhoto(page);
+  await alone('фото');
+  await page.click('#off');
+  await both('фото убрали');
+  await look(page, 'b19');
+  await onPhoto(page);
+  const was = page.viewportSize();
+  await page.setViewportSize({width: 844, height: 390});       // повернули телефон с фото на сцене
+  await alone('повернули');
+  await page.click('#off');
+  await both('повернули и убрали');
+  await page.setViewportSize(was);
+  await expect.poll(() => page.evaluate(() => Math.abs(cam.aspect - stage.clientWidth / 2 / stage.clientHeight) < .001)).toBe(true);
+  await both('повернули обратно');
+  expect(errs).toEqual([]);
+});
+
+test('наложение: «Было» ложится на оба снимка в любой позе, разница цветом считается', async ({page}) => {
   test.setTimeout(180000);
   const errs = await open(page);
   for (const [v, min] of [['head', .85], ['side', .6]]) {
     await look(page, v);
     if (v === 'head') await page.click('#df');
-    for (const id of IDS.filter(i => !/^(bonya|original|ears)-/.test(i))) {      // у «Бони», «Оригинала» и «Ушей Бони» наложения нет
+    for (const id of WAS) {
       await pick(page, id);
       await page.waitForFunction(k => document.body.dataset.diff === k, v + ':' + id);
       expect(await page.evaluate(() => match), v + ' ' + id).toBeGreaterThan(min);
@@ -497,35 +602,37 @@ test('наложение: каждая модель ложится на оба �
 test('ползунок: слева только фото, справа только модель, сначала 60', async ({page}) => {
   await open(page);
   await expect(page.locator('#mix')).toBeHidden();
+  const ends = async what => { for (const [t, photo, m] of [[60, 1, .6], [0, 1, 0], [100, 0, 1]]) { await slide(page, t); expect(await layers(page), what + ' ' + t).toEqual({photo, model: m}); } };
   for (const v of ['side', 'head']) {
     await look(page, v);
     await onPhoto(page);
     if (v === 'side') await expect(page.locator('#op')).toHaveValue('60');
     await expect(page.locator('#mix')).toHaveText(/^\s*Фото\s*Модель\s*$/);
-    await slide(page, 60);
-    expect(await layers(page)).toEqual({photo: 1, model: .6});
-    await slide(page, 0);
-    expect(await layers(page)).toEqual({photo: 1, model: 0});
-    await slide(page, 100);
-    expect(await layers(page)).toEqual({photo: 0, model: 1});
+    await ends(v);
   }
   await look(page, 'free');
   expect(await layers(page)).toEqual({photo: 0, model: 1});
+  await model(page, 'bonya');
+  await look(page, 'b18');
+  await onPhoto(page);
+  await ends('b18');
+  await page.click('#off');
+  expect(await layers(page)).toEqual({photo: 0, model: 1});
 });
 
-test('режим не сбивается, «Выключено» возвращает прежний ракурс', async ({page}) => {
+test('режим не сбивается, «Выключено» возвращает прежний вид', async ({page}) => {
   const errs = await open(page);
-  await page.click('[data-c="tq"]');
+  await side(page, 'tq');
   const at = await eye(page);
   await look(page, 'head');
   await expect(page.locator('#turn')).toBeHidden();
   await slide(page, 30);
   await page.click('#df');
   await expect(page.locator('#mix')).toBeHidden();
-  for (const [go, id] of [[() => model(page, 'show'), 'show-out-orig'], [() => opt(page, 'tail', 'sabre'), 'show-sabre-orig'], [() => opt(page, 'muzzle', 'deep'), 'show-sabre-deep'], [() => model(page, 'was'), 'was-asis-sabre-deep'], [() => opt(page, 'legs', 'stand'), 'was-stand-sabre-deep']]) {
+  for (const [go, id] of [[() => opt(page, 'legs', 'show'), 'was-show-out-orig'], [() => opt(page, 'tail', 'sabre'), 'was-show-sabre-orig'], [() => opt(page, 'legs', 'stand'), 'was-stand-sabre-orig']]) {
     await go();
     await page.waitForFunction(k => document.body.dataset.diff === k, 'head:' + id);
-    expect(await page.evaluate(() => document.body.dataset.view)).toBe('head');
+    expect(await seen(page)).toBe('head');
     await expect(page.locator('#df')).toHaveAttribute('aria-pressed', 'true');
   }
   await page.click('#df');
@@ -538,91 +645,92 @@ test('режим не сбивается, «Выключено» возвращ�
   expect(errs).toEqual([]);
 });
 
-test('у «Бони» нет наложения, «Было» возвращает режим и ползунок', async ({page}) => {
+test('наложение у каждой модели своё: ушли к другой — снимка нет, вернулись — он снова на месте', async ({page}) => {
   const errs = await open(page, '#was', WAS0);
+  const none = async what => {
+    expect(await seen(page), what).toBe('free');
+    expect(await layers(page), what).toEqual({photo: 0, model: 1});
+    await expect(page.locator('#turn'), what).toBeVisible();
+    await expect(page.locator('#under'), what).toBeHidden();
+    expect(await page.evaluate(() => [document.body.dataset.diff, document.getElementById('dc').hidden]), what).toEqual([undefined, true]);
+  };
+  await expect(page.locator('#lay')).toBeHidden();              // шесть снимков — только у «Бони»
   await look(page, 'side');
   await onPhoto(page);
   await slide(page, 30);
   await page.click('#df');
   await page.waitForFunction(k => document.body.dataset.diff === k, 'side:' + WAS0);
-  await page.click('#df');
-  await page.waitForFunction(() => !document.body.dataset.diff);
-  const none = async what => {
-    await expect(page.locator('#overlay'), what).toBeHidden();
-    expect(await page.evaluate(() => document.body.dataset.view), what).toBe('free');
-    expect(await layers(page), what).toEqual({photo: 0, model: 1});
-    await expect(page.locator('#turn'), what).toBeVisible();
-  };
-  await model(page, 'bonya');
-  await shown(page, 'bonya-asis-down-orig');
-  await none('Боня');
-  for (const [width, height] of [[844, 390], [390, 844]]) {   // повернули экран
+  for (const [m, id] of [['original', 'original-asis-down-orig'], ['bonya', 'bonya-asis-down-27']]) {
+    await model(page, m);
+    await shown(page, id);
+    await none(m);
+    await expect(page.locator('#overlay'), m).toBeHidden();
+  }
+  const size = page.viewportSize();
+  for (const [width, height] of [[844, 390], [size.width, size.height]]) {      // повернули экран
     await page.setViewportSize({width, height});
     await page.waitForTimeout(100);
     await none(width + '×' + height);
   }
-  // крупные фото: «Совместить с моделью» нет ни у одного
-  await thumb(page, 1).click();
-  for (let i = 1; i <= 7; i++) {
-    await expect.poll(() => page.locator('#shot').evaluate(i => i.complete && i.naturalWidth > 0)).toBe(true);
-    await expect(page.locator('#match'), 'фото ' + i).toBeHidden();
-    await page.click('#next');
-  }
-  await page.click('#close');
-  await model(page, 'was');
-  await shown(page, WAS0);
+  await model(page, 'was');                                     // «Было» возвращает и снимок, и разницу, и ползунок
+  await page.waitForFunction(k => document.body.dataset.diff === k, 'side:' + WAS0);
   await expect(page.locator('#overlay')).toBeVisible();
-  expect(await page.evaluate(() => document.body.dataset.view)).toBe('side');
   await expect(page.locator('button[data-view="side"]')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('#op')).toHaveValue('30');
-  await onPhoto(page);
-  expect((await layers(page)).model).toBe(.3);
-  // «Разница цветом» на «Боне» включить нельзя, у «Было» она снова считается
-  await page.click('#df');
-  await page.waitForFunction(k => document.body.dataset.diff === k, 'side:' + WAS0);
-  await model(page, 'bonya');
-  await shown(page, 'bonya-asis-down-orig');
-  expect(await page.evaluate(() => [document.body.dataset.view, document.body.dataset.diff, document.getElementById('dc').hidden])).toEqual(['free', undefined, true]);
-  await model(page, 'was');
-  await page.waitForFunction(k => document.body.dataset.diff === k, 'side:' + WAS0);
   await expect(page.locator('#df')).toHaveAttribute('aria-pressed', 'true');
   await page.click('#df');
-  await thumb(page, 1).click();
-  await expect(page.locator('#match')).toBeVisible();
+  await expect(page.locator('#op')).toHaveValue('30');
+  expect((await layers(page)).model).toBe(.3);
+  await page.click('#df');                                      // разница включена, а у снимков Бони её нет
+  await model(page, 'bonya');
+  await shown(page, 'bonya-asis-down-27');
+  await look(page, 'b16');
+  await onPhoto(page);
+  await expect(page.locator('#df')).toBeHidden();
+  expect(await layers(page)).toEqual({photo: 1, model: .3});
+  await model(page, 'was');
+  await shown(page, WAS0);
+  await none('Было после b16');
+  await model(page, 'bonya');
+  await shown(page, 'bonya-asis-down-27');
+  expect(await seen(page)).toBe('b16');
+  await onPhoto(page);
+  await expect.poll(() => apart(page)).toBeLessThan(1);
   expect(errs).toEqual([]);
 });
 
 test('сменили хвост, ноги или морду — собака на снимке не прыгает', async ({page}) => {
-  await open(page, '#step2-down-orig');
-  await look(page, 'side');
+  await open(page, '#was', WAS0);
   const lens = () => page.evaluate(() => [...pc.matrixWorld.elements, ...pc.projectionMatrix.elements]);
-  const was = await lens();
-  for (const t of ['out', 'sabre']) {
-    await opt(page, 'tail', t);
-    await shown(page, `step2-${t}-orig`);
-    expect(await lens()).toEqual(was);
-  }
-  await pick(page, WAS0);
-  await shown(page, WAS0);
+  await look(page, 'side');
   const first = await lens();
   for (const id of WAS) {
     await pick(page, id);
     await shown(page, id);
     expect(await lens(), id).toEqual(first);
   }
+  await model(page, 'bonya');
+  await look(page, 'b16');
+  const second = await lens();
+  expect(second).not.toEqual(first);
+  for (const id of ['bonya-stand-down-27', 'bonya-asis-sabre-17', 'bonya-asis-live-0', 'bonya-step-live-prev']) {
+    await pick(page, id);
+    await shown(page, id);
+    expect(await lens(), id).toEqual(second);
+  }
 });
 
 test('повернули экран в наложении — снимок и модель по-прежнему совмещены', async ({page}) => {
   await open(page);
-  await look(page, 'side');
-  await onPhoto(page);
-  for (const [width, height] of [[844, 390], [390, 844], [1100, 700]]) {
-    await page.setViewportSize({width, height});
-    await expect.poll(() => page.evaluate(() => {
-      const b = e => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; };
-      const S = b(document.getElementById('stage')), P = b([...document.querySelectorAll('#stage img')].find(i => !i.hidden)), M = b(document.querySelector('#stage canvas'));
-      return P.every((v, i) => Math.abs(v - M[i]) < 1) && P[2] - P[0] > 100 && P[0] >= S[0] - 1 && P[1] >= S[1] - 1 && P[2] <= S[2] + 1 && P[3] <= S[3] + 1;
-    }), width + '×' + height).toBe(true);
+  const size = page.viewportSize();
+  for (const v of ['side', 'b16']) {
+    if (v === 'b16') await model(page, 'bonya');
+    await look(page, v);
+    await onPhoto(page);
+    for (const [width, height] of [[844, 390], [390, 844], [1100, 700], [size.width, size.height]]) {
+      await page.setViewportSize({width, height});
+      await expect.poll(() => apart(page), v + ' ' + width + '×' + height).toBeLessThan(1);
+      await noScroll(page);
+    }
   }
 });
 
@@ -642,42 +750,67 @@ test('снимок не загрузился: сообщение, и кнопк�
   await expect(page.locator('#df')).toHaveAttribute('aria-pressed', 'false');
   await page.unroute('**/photo/side-mask.png');
   await page.click('#df');
-  await page.waitForFunction(() => document.body.dataset.diff === 'side:step2-out-orig');
+  await page.waitForFunction(() => document.body.dataset.diff === 'side:was-asis-out-orig');
+  await expect(page.locator('#err')).toBeHidden();
+  // и со снимком Бони
+  await model(page, 'bonya');
+  await page.route('**/photo/g-b17.jpg', r => r.fulfill({status: 503, body: ''}));
+  await look(page, 'b17');
+  await expect(page.locator('#err')).toHaveText('Фото не загрузилось. Нажмите ещё раз.');
+  await page.unroute('**/photo/g-b17.jpg');
+  await look(page, 'b17');                                      // нажатая кнопка снимает фото, ещё одно нажатие пробует снова
+  await expect(page.locator('#err')).toBeHidden();
+  await look(page, 'b17');
+  await onPhoto(page);
   await expect(page.locator('#err')).toBeHidden();
 });
 
 // ---------- раздел «Фото»
-const thumb = (page, n) => page.locator('#photos [data-photo]').nth(n - 1);
+const thumb = (page, n) => page.locator('#photos [data-photo]').nth(n - 1);      // сначала unfold: раздел свёрнут
 const bthumb = (page, n) => page.locator('#bonya [data-photo]').nth(n - 1);
 const big = page => page.locator('#big');
 
-test('7 фото: миниатюры загрузились, подписаны без имён', async ({page}) => {
-  await open(page);
-  const pics = page.locator('#photos [data-photo] img');
+test('«Прежняя овчарка»: свёрнута в самом низу; внутри 7 фото, автор и «Совместить с фото»', async ({page}) => {
+  const errs = await open(page, '', START), old = page.locator('#old'), pics = page.locator('#photos [data-photo] img');
+  expect(await old.evaluate(d => [d.open, d === document.querySelector('#list').lastElementChild])).toEqual([false, true]);
+  await expect(old.locator('summary')).toHaveText('Прежняя овчарка: 7 фото');
+  await expect(page.locator('#photos')).toBeHidden();
+  expect(await page.locator('#list > section').evaluateAll(l => l.map(x => x.querySelector('h2').textContent))).toEqual(['Наложить на фото', 'Фото Бони']);
+  await unfold(page);
   await expect(pics).toHaveCount(7);
   expect(await pics.evaluateAll(a => a.map(i => i.alt))).toEqual([1, 2, 3, 4, 5, 6, 7].map(n => `Фото овчарки, ${n} из 7`));
+  await expect(old.locator('#credit')).toHaveText('Фото: gomagoti, Flickr, CC BY-SA 2.0. Снимки обрезаны и уменьшены, контуры собак сняты с них же.');
   await page.locator('#credit').scrollIntoViewIfNeeded();
   await expect.poll(() => pics.evaluateAll(a => a.every(i => i.complete && i.naturalWidth > 0))).toBe(true);
+  // раскрыта рукой — от выбора модели не закрывается; «Совместить с фото» — только у «Было»
+  for (const [m, id, has] of [['was', 'was-asis-sabre-orig', true], ['original', 'original-asis-sabre-orig', false], ['bonya', START, false]]) {
+    await model(page, m);
+    await shown(page, id);
+    expect(await old.evaluate(d => d.open), m).toBe(true);
+    await expect(old.locator('#overlay'), m)[has ? 'toBeVisible' : 'toBeHidden']();
+  }
+  await noScroll(page);
+  expect(errs).toEqual([]);
 });
 
 test('фото крупно: листается по кругу, закрывается, под ним всё прежнее', async ({page}) => {
-  const errs = await open(page, '#show-sabre-orig');
+  const errs = await open(page, '#was-show-sabre-orig');
   await look(page, 'head');
   const count = page.locator('#count');
   const same = async n => {
     await expect(big(page)).toBeHidden();
     await expect.poll(() => page.evaluate(() => document.activeElement.dataset.photo)).toBe(await thumb(page, n).getAttribute('data-photo'));
-    expect(await page.evaluate(() => [document.body.dataset.shown, document.body.dataset.view])).toEqual(['show-sabre-orig', 'head']);
+    expect(await page.evaluate(() => [document.body.dataset.shown, document.body.dataset.view])).toEqual(['was-show-sabre-orig', 'head']);
   };
   await thumb(page, 1).click();
   await expect(count).toHaveText('1 из 7');
-  const seen = new Set();
+  const src = new Set();
   for (let i = 0; i < 7; i++) {
     await expect.poll(() => page.locator('#shot').evaluate(i => i.complete && i.naturalWidth > 0)).toBe(true);
-    seen.add(await page.locator('#shot').getAttribute('src'));
+    src.add(await page.locator('#shot').getAttribute('src'));
     await page.click('#next');
   }
-  expect(seen.size).toBe(7);
+  expect(src.size).toBe(7);
   await expect(count).toHaveText('1 из 7');
   await page.keyboard.press('ArrowLeft');
   await expect(count).toHaveText('7 из 7');
@@ -695,28 +828,47 @@ test('фото крупно: листается по кругу, закрыва�
   expect(errs).toEqual([]);
 });
 
-test('«Совместить с моделью» — только у двух снимков, включает свой вид', async ({page}) => {
+test('«Совместить с моделью» — у снимков, на которые ложится показанная модель', async ({page}) => {
   await open(page);
-  await thumb(page, 1).click();
-  const has = [];
-  const arrow = await page.locator('#next').boundingBox();
-  for (let i = 1; i <= 7; i++) {
-    if (await page.locator('#match').isVisible()) has.push(i);
-    await page.click('#next');
-    expect(await page.locator('#next').boundingBox()).toEqual(arrow);      // стрелка не убегает из-под пальца
+  await unfold(page);
+  // где есть кнопка, если пролистать весь альбом; стрелка при этом не убегает из-под пальца
+  const can = async (first, n) => {
+    await first.click();
+    const has = [], arrow = await page.locator('#next').boundingBox();
+    for (let i = 1; i <= n; i++) {
+      if (await page.locator('#match').isVisible()) has.push(i);
+      await page.click('#next');
+      expect(await page.locator('#next').boundingBox()).toEqual(arrow);
+    }
+    await page.click('#close');
+    return has;
+  };
+  expect(await can(thumb(page, 1), 7)).toEqual([1, 4]);
+  expect(await can(bthumb(page, 1), 25)).toEqual([]);           // снимки Бони — не для «Было»
+  for (const [n, v] of [[1, 'side'], [4, 'head']]) {
+    await thumb(page, n).click();
+    await page.click('#match');
+    await expect(big(page)).toBeHidden();
+    expect(await seen(page)).toBe(v);
+    await onPhoto(page);
   }
-  expect(has).toEqual([1, 4]);
-  await page.click('#match');
-  await expect(big(page)).toBeHidden();
-  expect(await page.evaluate(() => document.body.dataset.view)).toBe('side');
-  await onPhoto(page);
-  await thumb(page, 4).click();
-  await page.click('#match');
-  expect(await page.evaluate(() => document.body.dataset.view)).toBe('head');
+  await model(page, 'bonya');
+  await shown(page, 'bonya-asis-out-27');
+  expect(await can(thumb(page, 1), 7)).toEqual([]);
+  expect(await can(bthumb(page, 1), 25)).toEqual([16, 17, 18, 19, 20, 21]);
+  for (const k of [1, 2]) {                                     // второй раз — фото остаётся, а не снимается
+    await bthumb(page, 18).click();
+    await page.click('#match');
+    await expect(big(page)).toBeHidden();
+    expect(await seen(page), k + '').toBe('b18');
+    await onPhoto(page);
+    await expect.poll(() => apart(page)).toBeLessThan(1);
+  }
 });
 
 test('фото крупно: снимок и кнопки целиком на экране', async ({page}) => {
   await open(page);
+  await unfold(page);
   const {width, height} = page.viewportSize();
   for (const n of [1, 3, 4]) {
     await thumb(page, n).click();
@@ -730,28 +882,26 @@ test('фото крупно: снимок и кнопки целиком на э
   }
 });
 
-test('фото Бони: 6 снимков, листаются только между собой', async ({page}) => {
+test('фото Бони: 25 снимков, листаются только между собой', async ({page}) => {
   const errs = await open(page, '#was-step2-down-orig');
   await page.locator('#bonya').scrollIntoViewIfNeeded();
   const pics = page.locator('#bonya [data-photo] img');
-  await expect(pics).toHaveCount(6);
+  await expect(pics).toHaveCount(25);
   await noScroll(page);
-  expect(await pics.evaluateAll(a => a.map(i => i.alt))).toEqual([1, 2, 3, 4, 5, 6].map(n => `Фото Бони, ${n} из 6`));
-  await expect.poll(() => pics.evaluateAll(a => a.every(i => i.complete && i.naturalWidth > 0))).toBe(true);
+  expect(await pics.evaluateAll(a => a.map(i => i.alt))).toEqual([...Array(25).keys()].map(n => `Фото Бони, ${n + 1} из 25`));
+  await expect.poll(() => pics.evaluateAll(a => a.every(i => i.complete && i.naturalWidth === 160 && i.naturalHeight === 160))).toBe(true);
   await bthumb(page, 2).click();
-  await expect(page.locator('#count')).toHaveText('2 из 6');
-  const seen = [];
-  for (let i = 0; i < 6; i++) {
+  await expect(page.locator('#count')).toHaveText('2 из 25');
+  const src = [];
+  for (let i = 0; i < 25; i++) {
     await page.click('#next');
     await expect.poll(() => page.locator('#shot').evaluate(i => i.complete && i.naturalWidth > 0)).toBe(true);
-    seen.push(await page.locator('#shot').getAttribute('src'));
-    await expect(page.locator('#match')).toBeHidden();
+    src.push(await page.locator('#shot').getAttribute('src'));
   }
-  await expect(page.locator('#count')).toHaveText('2 из 6');
-  expect(seen.every(u => /\/g-b[1-6]\.jpg/.test(u))).toBe(true);
-  expect(new Set(seen).size).toBe(6);
+  await expect(page.locator('#count')).toHaveText('2 из 25');
+  expect(src.sort()).toEqual([...Array(25).keys()].map(n => `photo/g-b${n + 1}.jpg`).sort());
   await page.keyboard.press('ArrowLeft');
-  await expect(page.locator('#count')).toHaveText('1 из 6');
+  await expect(page.locator('#count')).toHaveText('1 из 25');
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('Escape');
   await expect(big(page)).toBeHidden();
@@ -766,6 +916,7 @@ test('фото Бони: фокус возвращается на открыты
   await page.click('#next'); await page.click('#next');
   await page.click('#close');
   await expect.poll(() => page.evaluate(() => document.activeElement.dataset.photo)).toBe('b3');
+  await unfold(page);
   await thumb(page, 4).click();
   await expect(page.locator('#count')).toHaveText('4 из 7');
   await expect(page.locator('#match')).toBeVisible();
@@ -773,18 +924,9 @@ test('фото Бони: фокус возвращается на открыты
   await expect.poll(() => page.evaluate(() => [document.activeElement.dataset.photo, !!document.activeElement.closest('#photos')])).toEqual(['0345', true]);
 });
 
-test('подпись об авторе относится к прежним снимкам', async ({page}) => {
-  await open(page);
-  await expect(page.locator('#credit')).toHaveText('Фото: gomagoti, Flickr, CC BY-SA 2.0. Снимки обрезаны и уменьшены, контуры собак сняты с них же.');
-  expect(await page.evaluate(() => !!(document.querySelector('#photos').compareDocumentPosition(document.querySelector('#credit')) & 4) && !!(document.querySelector('#credit').compareDocumentPosition(document.querySelector('#bonya')) & 4))).toBe(true);
-  expect(await page.locator('#bonya').evaluate(e => e.closest('#list').lastElementChild.contains(e))).toBe(true);
-  await expect(page.locator('#bonya').locator('xpath=..')).toContainText('Фото Бони');
-  await expect(page.locator('#credit')).not.toContainText('Боня');
-});
-
 test('фото Бони крупно не растягиваются сверх исходного размера', async ({page}) => {
   await open(page);
-  for (const n of [1, 2, 3, 4, 5, 6]) {
+  for (const n of [1, 2, 3, 4, 5, 6, 16, 25]) {
     await bthumb(page, n).click();
     await expect.poll(() => page.locator('#shot').evaluate(i => i.complete && i.naturalWidth > 0)).toBe(true);
     const [w, nat] = await page.locator('#shot').evaluate(i => [i.getBoundingClientRect().width, i.naturalWidth]);
@@ -1024,7 +1166,7 @@ test('снимок не загрузился — сообщение держит
   await look(page, 'side');
   await expect(page.locator('#err')).toBeVisible();
   await opt(page, 'tail', 'sabre');
-  await shown(page, 'step2-sabre-orig');
+  await shown(page, 'was-asis-sabre-orig');
   await expect(page.locator('#err')).toBeVisible();
   await page.unroute('**/photo/side.jpg');
   await opt(page, 'tail', 'out');
@@ -1033,14 +1175,14 @@ test('снимок не загрузился — сообщение держит
 });
 
 test('ошибку сетки не гасит загрузившееся фото', async ({page}) => {
-  await page.route('**/models/step-*.json', r => r.fulfill({status: 503, body: ''}));
+  await page.route('**/models/was-step-*.json', r => r.fulfill({status: 503, body: ''}));
   await open(page);
-  await model(page, 'step');
-  await expect(page.locator('#err')).toContainText('Шаг · хвост вытянут');
+  await opt(page, 'legs', 'step');
+  await expect(page.locator('#err')).toContainText('Было · ноги: шаг · хвост вытянут');
   await look(page, 'side');
   await onPhoto(page);
   await expect(page.locator('#err')).toBeVisible();
-  await expect(page.locator('#err')).toContainText('Шаг · хвост вытянут');
+  await expect(page.locator('#err')).toContainText('Было · ноги: шаг · хвост вытянут');
 });
 
 test('упал контур одного вида — разница в другом работает', async ({page}) => {
@@ -1049,7 +1191,7 @@ test('упал контур одного вида — разница в друг
   await look(page, 'side');
   await page.click('#df');
   await look(page, 'head');
-  await page.waitForFunction(() => document.body.dataset.diff === 'head:step2-out-orig');
+  await page.waitForFunction(() => document.body.dataset.diff === 'head:was-asis-out-orig');
   await page.waitForTimeout(800);
   await expect(page.locator('#df')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('#err')).toBeHidden();
@@ -1063,36 +1205,43 @@ test('разница: пока новый вид считается, стары�
   await expect(page.locator('#dc')).toBeVisible();
   await look(page, 'head');
   await expect(page.locator('#dc')).toBeHidden();
-  await page.waitForFunction(() => document.body.dataset.diff === 'head:step2-out-orig');
+  await page.waitForFunction(() => document.body.dataset.diff === 'head:was-asis-out-orig');
   await expect(page.locator('#dc')).toBeVisible();
 });
 
 test('первая сетка не загрузилась: выбор из ссылки не теряется', async ({page}) => {
-  await page.route('**/models/*.json', r => r.fulfill({status: 503, body: ''}));
-  await page.goto(URL_ + '#step-sabre-deep');
-  await expect(page.locator('#err')).toContainText('Выберите модель');
-  await look(page, 'side');
-  await expect(page.locator('#err')).toBeVisible();
-  await expect(page.locator('button[data-view="side"]')).toHaveAttribute('aria-pressed', 'true');
-  await page.unroute('**/models/*.json');
-  await model(page, 'stand');
-  await shown(page, 'stand-sabre-deep');
-  await expect(page.locator('#err')).toBeHidden();
-  await onPhoto(page);
+  for (const [h, v, go, id] of [['#was-step-sabre-orig', 'side', () => opt(page, 'legs', 'stand'), 'was-stand-sabre-orig'], ['#bonya-asis-sabre-12', 'b16', () => opt(page, 'muzzle', '17'), 'bonya-asis-sabre-17']]) {
+    await page.route('**/models/*.json', r => r.fulfill({status: 503, body: ''}));
+    await page.goto('about:blank');
+    await page.goto(URL_ + h);
+    await expect(page.locator('#err')).toContainText('Выберите модель');
+    await zoom(page, 'head');                                 // собаки нет — кнопки над сценой ничего не ломают
+    await page.click('#cmp');
+    await expect(page.locator('#cmp')).toHaveAttribute('aria-pressed', 'false');
+    await look(page, v);
+    await expect(page.locator('#err')).toBeVisible();
+    await expect(page.locator(`button[data-view="${v}"]`)).toHaveAttribute('aria-pressed', 'true');
+    await page.unroute('**/models/*.json');
+    await go();
+    await shown(page, id);
+    await expect(page.locator('#err')).toBeHidden();
+    await onPhoto(page);
+  }
 });
 
 test('адрес вернули, пока грузилась другая модель, — открыт адрес', async ({page}) => {
-  await page.route('**/models/show-*.json', async r => { await new Promise(f => setTimeout(f, 500)); await r.continue(); });
-  await open(page, '#step2-out-orig');
-  await model(page, 'show');
-  await page.evaluate(() => { location.hash = ''; location.hash = '#step2-out-orig'; });
+  await page.route('**/models/was-show-*.json', async r => { await new Promise(f => setTimeout(f, 500)); await r.continue(); });
+  await open(page, '#was-asis-out-orig');
+  await opt(page, 'legs', 'show');
+  await page.evaluate(() => { location.hash = ''; location.hash = '#was-asis-out-orig'; });
   await page.waitForTimeout(900);
-  expect(await page.evaluate(() => document.body.dataset.shown)).toBe('step2-out-orig');
+  expect(await page.evaluate(() => document.body.dataset.shown)).toBe('was-asis-out-orig');
 });
 
 test('фото крупно: стрелки работают и после «Совместить», о сбое сказано', async ({page}) => {
   await page.route('**/photo/g-9921.jpg', r => r.fulfill({status: 503, body: ''}));
   await open(page);
+  await unfold(page);
   await thumb(page, 1).click();
   await page.locator('#match').focus();
   await page.keyboard.press('ArrowRight');

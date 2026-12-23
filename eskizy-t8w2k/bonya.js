@@ -13,6 +13,11 @@ const Bonya = (() => {
     (N[vid] || []).forEach((i, k) => { for (let c = 0; c < 3; c++) V[3 * i + c] += N.d[3 * k + c]; });
     return V;
   };
-  return {sew, legs};
+  // камера снимка Бони: P — матрица 3 × 4, мм → точки снимка w × h (y вниз), подобрана по самому снимку. Ответ — матрица проекции по строкам, как её берёт Matrix4.set
+  const proj = ([a, b, c], w, h, near, far) => {
+    const k = (far + near) / (far - near), t = [0, 0, 0, 2 * far * near / (far - near)];
+    return [...a.map((x, i) => 2 * x / w - c[i]), ...b.map((x, i) => c[i] - 2 * x / h), ...c.map((x, i) => k * x - t[i]), ...c];
+  };
+  return {sew, legs, proj};
 })();
 if (typeof module !== 'undefined') module.exports = Bonya;

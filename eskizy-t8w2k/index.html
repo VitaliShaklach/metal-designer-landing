@@ -18,11 +18,19 @@
   <div class="set"><button type="button" id="cmp" aria-pressed="false">Сравнить</button><button type="button" id="ed" aria-pressed="false">Линии</button></div>
  </div>
  <div id="stage"><canvas id="dc" hidden></canvas><div id="two" hidden><div><b id="t1"></b></div><div><b id="t2"></b></div></div><div id="err" role="alert" hidden></div><p id="note" role="status" hidden></p></div>
+ <div id="under" hidden>
+  <label id="mix"><span>Фото</span><input id="op" type="range" min="0" max="100" value="60" aria-label="Слева только фото, справа только модель"><span>Модель</span></label>
+  <p id="leg" hidden><b class="less"></b>у модели не хватает <b class="more"></b>лишнее</p>
+  <button type="button" id="df" aria-pressed="false">Разница цветом</button><button type="button" id="off">Убрать фото</button>
+ </div>
  <p id="title" aria-live="polite"></p>
 </main>
 <div id="list">
  <h1>Овчарка</h1>
  <div id="pick"></div>
+ <section id="lay">
+  <h2>Наложить на фото</h2>
+ </section>
  <section>
   <h2>Фото Бони</h2>
   <div id="bonya"></div>
@@ -34,9 +42,6 @@
   <div id="overlay">
    <h3>Совместить с фото</h3>
    <div class="btns wrap"><button type="button" data-view="free">Выключено</button><button type="button" data-view="side">Сбоку</button><button type="button" data-view="head">Морда спереди</button></div>
-   <label id="mix" hidden><span>Фото</span><input id="op" type="range" min="0" max="100" value="60" aria-label="Слева только фото, справа только модель"><span>Модель</span></label>
-   <button type="button" id="df" aria-pressed="false" hidden>Разница цветом</button>
-   <p id="leg" hidden><b class="less"></b>у модели не хватает <b class="more"></b>лишнее</p>
   </div>
  </details>
 </div>

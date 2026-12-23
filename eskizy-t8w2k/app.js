@@ -17,7 +17,7 @@ const ink = new THREE.LineBasicMaterial({color: 0x3a312a});
 let LIST = null, CAMS = null, HV = null, NOGI = null, TB = null;      // состав страницы, камеры снимков, хвосты и ноги «Бони», хвост «ползунками»
 let st = null, dog = null;                                  // что на экране: выбор и его сетка
 let want = null;                                            // что нажали последним; пока сетка грузится, st прежний
-let v = 'free', lines = false, df = false, match = 0;         // v — выбранный режим: free | side | head; match — доля совпадения с контуром на снимке
+let v = 'free', lines = false, df = false, match = 0;         // v — выбранный режим: free или снимок, на который ложится модель (side, head, b16…); match — доля совпадения с контуром на снимке
 let dir = 'side', part = 'all', left = null;                 // откуда смотрим и на что: all | head | eye; left — собака слева в «Сравнить»
 
 // ---------- собака
@@ -58,9 +58,9 @@ const put = M => {
 
 // что не загрузилось: сетка, снимок или контур вида. Каждую ошибку гасит только свой успех; снимок и контур видны лишь в своём виде
 const lost = {mesh: '', photo: {}, mask: {}};
-// что показано на деле: у модели без наложения всегда free, выбранный режим v ждёт возврата
-const lap = () => (LIST.models.find(m => m.id === (st || aim()).model).views || []).includes('side');
-const mode = () => LIST && lap() ? v : 'free';
+// что показано на деле: снимки у каждой модели свои (views в list.json), на чужом — free, а выбранный режим v ждёт возврата
+const views = () => LIST.models.find(m => m.id === (st || aim()).model).views || [];
+const mode = () => LIST && views().includes(v) ? v : 'free';
 const tell = () => { const t = lost.mesh || lost.photo[mode()] || lost.mask[mode()] || ''; $('err').textContent = t; $('err').hidden = !t; };
 
 // показать выбор: старая собака остаётся, пока не загрузится новая; нажали ещё раз — важна только последняя
@@ -151,14 +151,14 @@ let size = '';
 const fit = (w, h, p) => { const q = [w, h, p].join(); if (q !== size) { size = q; r.setPixelRatio(p); r.setSize(w, h); } };
 const light = d => sun.position.copy(d).normalize().add(new THREE.Vector3(.35, .7, 0));
 const draw = () => {
-  const m = mode(), f = m === 'free';
-  document.body.dataset.view = m; $('overlay').hidden = !!LIST && !lap();
+  const m = mode(), f = m === 'free', can = !f && m in CAMS.views, d = can && df;      // «Разница цветом» — только у снимков, с которых снят контур
+  document.body.dataset.view = m; if (LIST) { $('overlay').hidden = !views().includes('side'); $('lay').hidden = !views().some(n => n in CAMS.boni); }
   all('button[data-view]').forEach(b => press(b, b.dataset.view === v)); press($('ed'), lines); press($('df'), df); press($('cmp'), left);
   all('[data-c]').forEach(b => press(b, b.dataset.c === dir)); all('[data-part]').forEach(b => press(b, b.dataset.part === part));
-  $('turn').hidden = !f; $('df').hidden = v === 'free'; $('mix').hidden = v === 'free' || df; $('leg').hidden = v === 'free' || !df;
-  for (const n in snaps) snaps[n].hidden = n !== m || df;
-  if (f || !df) delete document.body.dataset.diff;
-  cv.style.visibility = !f && df ? 'hidden' : ''; oc.enabled = f; tell();
+  $('turn').hidden = !f; $('under').hidden = f; $('df').hidden = !can; $('mix').hidden = d; $('leg').hidden = !d;
+  for (const n in snaps) snaps[n].hidden = n !== m || d;
+  if (!d) delete document.body.dataset.diff;
+  cv.style.visibility = d ? 'hidden' : ''; oc.enabled = f; tell();
   $('two').hidden = !(left && f); if (left) { $('t1').textContent = left.say; $('t2').textContent = tag(); }
   if (!dog) { dc.hidden = true; return; }
   dc.hidden = document.body.dataset.diff !== m + ':' + Pick.id(LIST, st);                                 // силуэт от прошлого выбора не показываем
@@ -198,29 +198,40 @@ $('cmp').onclick = () => {
 const snaps = {};                                            // снимки грузим, когда понадобились
 const snap = n => {
   if (snaps[n]) return;
-  const i = snaps[n] = el('img', {alt: n === 'head' ? 'Фото овчарки: морда спереди' : 'Фото овчарки сбоку', hidden: true, src: 'photo/' + n + '.jpg'});
+  const i = snaps[n] = el('img', {alt: {side: 'Фото овчарки сбоку', head: 'Фото овчарки: морда спереди'}[n] || 'Фото Бони', hidden: true, src: 'photo/' + (n in CAMS.boni ? 'g-' : '') + n + '.jpg'});
   i.onload = () => { lost.photo[n] = ''; if (mode() === n) draw(); };
   i.onerror = () => { i.remove(); delete snaps[n]; lost.photo[n] = 'Фото не загрузилось. Нажмите ещё раз.'; tell(); };      // следующая отрисовка попробует снова
   stage.insertBefore(i, cv);
 };
+const N = 100, F = 20000;                                    // ближе и дальше этого камера снимка не видит, мм
+// камера снимка: поворот, наклон, 1/расстояние, масштаб, сдвиг — подобраны по контуру собаки; у модели одна на все ноги, хвосты и морды
+const byOutline = m => {
+  const {size: [W, H], o, cut} = CAMS.views[m], [yw, pt, iD, sc, X0, Y0] = CAMS.models[st.model][m];
+  const D = 1 / iD, a = yw * Math.PI / 180, b = pt * Math.PI / 180;
+  const d = new THREE.Vector3(-Math.cos(a) * Math.cos(b), Math.sin(b), Math.sin(a) * Math.cos(b));
+  pc.position.set(...o).addScaledVector(d, D); pc.lookAt(...o);
+  pc.projectionMatrix.set(2 * sc * D / W, 0, 1 - 2 * X0 / W, 0, 0, 2 * sc * D / H, 2 * Y0 / H - 1, 0, 0, 0, -(F + N) / (F - N), -2 * F * N / (F - N), 0, 0, -1, 0);
+  skin.clippingPlanes = cut ? [new THREE.Plane(new THREE.Vector3(0, cut[1], cut[0]), -cut[2])] : null;      // морда спереди — видна только голова
+  return {W, H, k: 1, d};
+};
+// камера снимка Бони — готовая матрица. Снимок небольшой: модель рисуем вдвое крупнее, чтобы края были чёткие
+const byMatrix = m => {
+  const W = 720, H = 1280, {P, view} = CAMS.boni[m];
+  pc.position.set(0, 0, 0); pc.quaternion.identity(); pc.projectionMatrix.set(...Bonya.proj(P, W, H, N, F)); skin.clippingPlanes = null;
+  return {W, H, k: 2, d: new THREE.Vector3(...view)};
+};
 const over = () => {
   const m = mode();
   snap(m);
-  // камера снимка: поворот, наклон, 1/расстояние, масштаб, сдвиг — подобраны по контуру собаки; у модели одна на все ноги, хвосты и морды
-  const {size: [W, H], o, cut} = CAMS.views[m], [yw, pt, iD, sc, X0, Y0] = CAMS.models[st.model][m];
-  const D = 1 / iD, a = yw * Math.PI / 180, b = pt * Math.PI / 180, n = 100, F = 20000;
-  const d = new THREE.Vector3(-Math.cos(a) * Math.cos(b), Math.sin(b), Math.sin(a) * Math.cos(b));
-  fit(W, H, 1); pc.position.set(...o).addScaledVector(d, D); pc.lookAt(...o); pc.updateMatrixWorld();
-  pc.projectionMatrix.set(2 * sc * D / W, 0, 1 - 2 * X0 / W, 0, 0, 2 * sc * D / H, 2 * Y0 / H - 1, 0, 0, 0, -(F + n) / (F - n), -2 * F * n / (F - n), 0, 0, -1, 0);
-  pc.projectionMatrixInverse.copy(pc.projectionMatrix).invert();
-  skin.clippingPlanes = cut ? [new THREE.Plane(new THREE.Vector3(0, cut[1], cut[0]), -cut[2])] : null;      // морда спереди — видна только голова
+  const {W, H, k, d} = m in CAMS.boni ? byMatrix(m) : byOutline(m);      // снимок W × H, модель — в k раз подробнее, d — откуда снято
+  fit(W * k, H * k, 1); pc.updateMatrixWorld(); pc.projectionMatrixInverse.copy(pc.projectionMatrix).invert();
   dog.visible = true; if (left) left.visible = false;
   light(d); r.setClearColor(0, 0); r.render(s, pc);
   const W0 = stage.clientWidth, H0 = stage.clientHeight, z = Math.min(W0 / W, H0 / H), t = +$('op').value;
-  for (const e of [cv, dc, snaps[m]]) Object.assign(e.style, {transform: 'scale(' + z + ')', left: (W0 - W * z) / 2 + 'px', top: (H0 - H * z) / 2 + 'px'});
+  for (const e of [cv, dc, snaps[m]]) Object.assign(e.style, {transform: 'scale(' + (e === cv ? z / k : z) + ')', left: (W0 - W * z) / 2 + 'px', top: (H0 - H * z) / 2 + 'px'});
   // до 60 проявляется модель поверх снимка, дальше уходит снимок: слева только фото, справа только модель
   cv.style.opacity = t / 100; snaps[m].style.opacity = t <= 60 ? 1 : (100 - t) / 40;
-  if (df) diff(m, Pick.id(LIST, st));
+  if (df && m in CAMS.views) diff(m, Pick.id(LIST, st));
 };
 
 const masks = {};
@@ -264,12 +275,13 @@ oc.addEventListener('change', draw); addEventListener('resize', draw);
 $('ed').onclick = () => { lines = !lines; draw(); }; $('df').onclick = () => { lost.mask[v] = ''; df = !df; draw(); }; $('op').oninput = draw;
 const overlay = n => { v = n; draw(); };
 all('button[data-view]').forEach(b => b.onclick = () => overlay(b.dataset.view));
+$('off').onclick = () => { overlay('free'); document.querySelector('[data-part]').focus({preventScroll: true}); };      // кнопка спряталась вместе со снимком — фокус на первую над собакой
 all('[data-c]').forEach(b => b.onclick = () => view(b.dataset.c, part)); all('[data-part]').forEach(b => b.onclick = () => view(dir, b.dataset.part));
 
 // ---------- все фото: миниатюры и просмотр крупно
 const big = $('big'), shot = $('shot');
 // два альбома: прежние семь снимков и фото Бони; крупно листается только открытый альбом
-const ALBUMS = () => ({photos: {box: 'photos', list: LIST.photos, say: 'Фото овчарки', match: true}, bonya: {box: 'bonya', list: LIST.bonya, say: 'Фото Бони'}});
+const ALBUMS = () => ({photos: {box: 'photos', list: LIST.photos, say: 'Фото овчарки'}, bonya: {box: 'bonya', list: LIST.bonya, say: 'Фото Бони'}});
 let album = null, at = 0;                                    // какой альбом и какой снимок в нём открыты
 const name = (a, k) => `${a.say}, ${k + 1} из ${a.list.length}`;
 const turn = k => {
@@ -277,17 +289,19 @@ const turn = k => {
   shot.src = 'photo/g-' + album.list[at].id + '.jpg'; shot.alt = name(album, at);
   shot.hidden = false; $('lost').hidden = true; $('count').textContent = at + 1 + ' из ' + n;
   // кнопку прячем, а место держим, чтобы стрелки не прыгали; фокус с неё — на стрелку, иначе клавиши замолчат
-  const can = album.match && album.list[at].view && lap();
+  const can = views().includes(album.list[at].view);
   if (!can && document.activeElement === $('match')) $('next').focus();
   $('match').style.visibility = can ? '' : 'hidden';
 };
 shot.onerror = () => { shot.hidden = true; $('lost').hidden = false; };
-const gallery = () => { const A = ALBUMS(); for (const key in A) {
-  const a = A[key]; $(a.box).append(...a.list.map((f, k) => {
-    const b = el('button', {type: 'button', onclick: () => { album = a; turn(k); big.showModal(); }}, el('img', {src: 'photo/s-' + f.id + '.jpg', width: 160, height: 160, alt: name(a, k)}));
-    b.dataset.photo = f.id; return b;
-  }));
-} };
+const gallery = () => {
+  const A = ALBUMS(), mini = (a, f, onclick) => el('button', {type: 'button', onclick}, el('img', {src: 'photo/s-' + f.id + '.jpg', width: 160, height: 160, alt: name(a, a.list.indexOf(f))}));
+  for (const key in A) {
+    const a = A[key]; $(a.box).append(...a.list.map((f, k) => { const b = mini(a, f, () => { album = a; turn(k); big.showModal(); }); b.dataset.photo = f.id; return b; }));
+  }
+  // «Наложить на фото»: нажал — модель поверх снимка, нажал ещё раз — убрал
+  $('lay').append(el('div', {}, ...A.bonya.list.filter(f => f.view).map(f => { const b = mini(A.bonya, f, () => overlay(v === f.view ? 'free' : f.view)); b.dataset.view = f.view; return b; })));
+};
 $('prev').onclick = () => turn(at - 1); $('next').onclick = () => turn(at + 1); $('close').onclick = () => big.close();
 $('match').onclick = () => { const n = album.list[at].view; big.close(n); overlay(n); };
 big.onkeydown = e => { const d = {ArrowLeft: -1, ArrowRight: 1}[e.key]; if (d) { e.preventDefault(); turn(at + d); } };
