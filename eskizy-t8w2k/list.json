@@ -22,8 +22,8 @@
    {"id": "bonya", "name": "Хвост Бони", "say": "Бони"}]},
   {"id": "muzzle", "name": "Морда", "shown": "показана", "items": [
    {"id": "orig", "name": "как была", "for": ["original", "was"], "quiet": true},
-   {"id": "prev", "name": "как была", "for": ["bonya"], "quiet": true},
-   {"id": "lips", "name": "опущенная", "for": ["bonya"], "quiet": true},
+   {"id": "prev", "name": "как была", "for": ["bonya"], "quiet": true, "note": "Прежняя морда на новом теле."},
+   {"id": "lips", "name": "опущенная", "for": ["bonya"], "quiet": true, "note": "Прежняя морда на новом теле."},
    {"id": "0", "name": "0", "full": "вариант 0", "for": ["bonya"], "quiet": true, "note": "Голова, которая была до новых."},
    {"id": "1", "name": "1", "full": "вариант 1", "for": ["bonya"], "quiet": true, "note": "Вся голова, кроме ушей, заново по фото."},
    {"id": "2", "name": "2", "full": "вариант 2", "for": ["bonya"], "quiet": true, "note": "Глаз темнее."},

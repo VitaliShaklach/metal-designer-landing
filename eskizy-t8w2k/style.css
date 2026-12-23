@@ -10,17 +10,18 @@ button:disabled{background:var(--bg);border-color:var(--line);color:var(--muted)
 button small{display:block;font-size:11px;line-height:1.2}
 
 /* панель */
-#old{padding:8px 0 12px;border-top:1px solid var(--line)}
-#old summary{min-height:38px;padding:8px 12px;border:1px solid var(--line);background:#fff;font-size:14px;cursor:pointer}
-#old[open] summary{margin-bottom:6px}
 #list{grid-area:1/1;overflow-y:auto;padding:14px 16px;background:var(--panel);border-right:1px solid var(--line)}
 h1{margin:0 0 10px;font:600 26px/1.1 "Oswald","Arial Narrow",sans-serif;text-transform:uppercase}
-section{padding:8px 0 12px;border-top:1px solid var(--line)}
-h2{margin:0 0 6px;font-size:13px;font-weight:600;color:var(--muted)}
+section,#old{padding:8px 0 14px}
+h2,#old summary{margin:0 0 8px;padding:0 0 4px;border-bottom:2px solid var(--accent);font-size:19px;font-weight:700;line-height:1.25;color:var(--ink)}
+#old summary{min-height:38px;padding-top:7px;cursor:pointer}
+h3{margin:14px 0 6px;font-size:14px;font-weight:600}
 .btns{display:flex;gap:6px}
 .btns button{flex:1 1 0;padding-inline:4px}
 .btns.col{flex-direction:column;gap:4px}
 .btns.col button{flex:none;padding-inline:12px;text-align:left}
+.btns.nums{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.btns.nums button{padding-inline:0}
 .btns.wrap{flex-wrap:wrap}
 .btns.wrap :first-child{flex-basis:100%}
 #mix{display:flex;gap:10px;align-items:center;min-height:44px;font-size:13px}
@@ -29,8 +30,8 @@ h2{margin:0 0 6px;font-size:13px;font-weight:600;color:var(--muted)}
 #leg{margin:8px 0 0;font-size:13px}
 #leg b{display:inline-block;width:12px;height:12px;margin:0 5px 0 0;vertical-align:-1px}
 #leg .less{background:#2878d6}#leg .more{margin-left:10px;background:#e13c3c}
-#note{margin:0 0 12px;padding:6px 10px;border-left:3px solid var(--accent);background:#fff;font-size:13px}
-#credit{margin:0;padding-top:8px;border-top:1px solid var(--line);font-size:12px;color:var(--muted)}
+#cap{margin:8px 0 0;padding:6px 10px;min-height:67px;border-left:3px solid var(--accent);background:#fff;font-size:13px}      /* три строки: кнопки ниже не прыгают от номера к номеру */
+#credit{margin:8px 0 0;font-size:12px;color:var(--muted)}
 
 #photos,#bonya{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 #photos button,#bonya button{min-height:0;padding:0;line-height:0}
@@ -52,6 +53,7 @@ main{grid-area:1/2;display:flex;flex-direction:column;min-width:0;min-height:0}
 #stage{position:relative;flex:1;min-height:0;overflow:hidden;background:var(--stage)}
 #stage>*{position:absolute;left:0;top:0;transform-origin:0 0;max-width:none}
 #stage>#err{left:12px;top:12px;max-width:calc(100% - 24px);padding:8px 12px;background:#fff;border:1px solid var(--accent)}
+#stage>#note{left:12px;top:auto;bottom:12px;max-width:calc(100% - 24px);margin:0;padding:8px 12px;border-left:3px solid var(--accent);background:#fff;font-size:14px}
 #title{margin:0;min-height:40px;padding:9px 12px;background:var(--stage);text-align:center;font-weight:600}
 
 /* узкая сцена: у подписи всегда две строки, иначе от длинной сцена сжимается и ракурс прыгает */
@@ -63,8 +65,8 @@ main{grid-area:1/2;display:flex;flex-direction:column;min-width:0;min-height:0}
  main{position:sticky;top:0;z-index:2;height:56dvh;background:var(--bg);border-bottom:1px solid var(--line)}
  .bar{padding:6px;gap:4px}#turn button{flex:1 1 auto;padding:5px 1px;font-size:12px}
  #list{border:0}
- .btns button{min-height:44px}#old summary{min-height:44px;padding-block:11px}
+ .btns button{min-height:44px}#old summary{min-height:44px;padding-top:11px}
  .btns.col{display:grid;grid-template-columns:1fr 1fr;gap:6px}
  #list button,#list summary{scroll-margin-top:58dvh}                      /* фокус не прячется под прилипшей сценой */
 }
-.knob{display:grid;grid-template-columns:7.5em 1fr 3.5em;align-items:center;gap:8px;margin-top:8px}.knob input{min-width:0;accent-color:var(--accent)}.knob span{font-size:13px}.knob output{font-size:13px;text-align:right}
+.knob{display:grid;grid-template-columns:7.5em 1fr 3.5em;align-items:center;gap:8px;margin-top:8px}.knob input{min-width:0;accent-color:var(--accent)}.knob span{font-size:14px}.knob output{font-size:13px;text-align:right}
