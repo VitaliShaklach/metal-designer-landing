@@ -18,6 +18,7 @@ let LIST = null, CAMS = null, HV = null, NOGI = null, TB = null;      // сос�
 let st = null, dog = null;                                  // что на экране: выбор и его сетка
 let want = null;                                            // что нажали последним; пока сетка грузится, st прежний
 let v = 'free', lines = false, df = false, match = 0;         // v — выбранный режим: free | side | head; match — доля совпадения с контуром на снимке
+let dir = 'side', part = 'all', left = null;                 // откуда смотрим и на что: all | head | eye; left — собака слева в «Сравнить»
 
 // ---------- собака
 const get = async u => { const q = await fetch(u, {cache: 'no-cache'}); if (!q.ok) throw new Error(u + ': ' + q.status); return q.json(); };
@@ -47,10 +48,10 @@ const shape = M => {
 const TAILK = [['L', 'Длина', '%', 114], ['top', 'Отвес сверху', '°', -8], ['bot', 'Назад внизу', '°', 19], ['up', 'Загиб кончика', '°', 0], ['r', 'Толщина у корня', '%', 87], ['t', 'Толщина на кончике', '%', 65], ['w', 'Ширина', '%', 118]]
   .map(([id, name, unit, start]) => ({id, name, unit, start, min: Tail.LIMITS[id][0], max: Tail.LIMITS[id][1], step: 1}));
 const TP = Object.fromEntries(TAILK.map(a => [a.id, a.start]));
+const drop = q => { if (q) { s.remove(q); q.traverse(o => { if (o.geometry) o.geometry.dispose(); }); } };
 // собака на сцене по сетке M вместо прежней: зовём и при новом выборе, и при каждом движении ползунка
 const put = M => {
-  if (dog) { s.remove(dog); dog.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
-  dog = figure(geo(shape(M), M.F, M.T)); dog.M = M;
+  drop(dog); dog = figure(geo(shape(M), M.F, M.T)); dog.M = M;
   if (TB && st.opt.tail === 'live') { const d = Morph.shift(); dog.add(dog.tail = figure(solid(Tail.mesh(TB, Tail.shape(TB, TP))))); dog.tail.position.set(0, d.y, d.z); }
   s.add(dog);
 };
@@ -73,6 +74,7 @@ const show = async (next, note = '') => {
     return;
   }
   if (want !== w) return;
+  if (st && part !== 'all') { const d = HEAD(next.model).sub(HEAD(st.model)); cam.position.add(d); oc.target.add(d); }      // крупный план — за головой новой модели
   st = next; want = null; if (vid(st).full) num = st.opt.muzzle;
   put(own(st.model) ? Bonya.sew(M, HV[M.telo][st.opt.tail]) : M);
   lost.mesh = ''; $('note').textContent = note; $('note').hidden = !note; $('title').textContent = Pick.title(LIST, st);
@@ -112,17 +114,17 @@ const sliders = (id, list, val, reset) => {
   return el('div', {id}, ...rows.map(({a, i, o}) => el('label', {className: 'knob'}, el('span', {textContent: a.name}), i, o)), back);
 };
 const build = () => {
-  const [legs, tail, muzzle] = LIST.options, part = (title, ...kids) => el('section', {}, el('h2', {textContent: title}), ...kids);
+  const [legs, tail, muzzle] = LIST.options, sect = (title, ...kids) => el('section', {}, el('h2', {textContent: title}), ...kids);
   const morph = (id, p) => sliders(id, Morph.axes.filter(a => a.part === p), Morph.val, () => Morph.reset(p));
   const opts = (g, items, look = 'col') => el('div', {className: 'btns ' + look}, ...items.map(i => button(i.name, {opt: g.id, val: i.id}, () => choose(g.id, i.id))));
-  const head = part(muzzle.name, opts(muzzle, muzzle.items.filter(i => !i.full)), morph('morph', 'head')), body = part('Тело и уши', morph('bodyk', 'body'));
+  const head = sect(muzzle.name, opts(muzzle, muzzle.items.filter(i => !i.full)), morph('morph', 'head')), body = sect('Тело и уши', morph('bodyk', 'body'));
   head.querySelector('.btns').append(Object.assign(button('Морда Бони', {}, () => choose('muzzle', vid(aim()).full ? aim().opt.muzzle : num)), {id: 'boni'}));
   body.id = 'body';
   $('pick').append(
-    part('Модель', el('div', {className: 'btns'}, ...LIST.models.map(m => button(m.name, {model: m.id}, () => choose('model', m.id))))),
-    part('Варианты Бони', opts(muzzle, muzzle.items.filter(i => i.full), 'nums'), el('p', {id: 'cap', role: 'status'})),
-    part(legs.name, opts(legs, legs.items), morph('legsk', 'legs')),
-    part(tail.name, opts(tail, tail.items), sliders('tailk', TAILK, TP, () => TAILK.forEach(a => { TP[a.id] = a.start; })), morph('sabrek', 'tail')),
+    sect('Модель', el('div', {className: 'btns'}, ...LIST.models.map(m => button(m.name, {model: m.id}, () => choose('model', m.id))))),
+    sect('Варианты Бони', opts(muzzle, muzzle.items.filter(i => i.full), 'nums'), el('p', {id: 'cap', role: 'status'})),
+    sect(legs.name, opts(legs, legs.items), morph('legsk', 'legs')),
+    sect(tail.name, opts(tail, tail.items), sliders('tailk', TAILK, TP, () => TAILK.forEach(a => { TP[a.id] = a.start; })), morph('sabrek', 'tail')),
     body, head);
   panel();
 };
@@ -151,26 +153,45 @@ const light = d => sun.position.copy(d).normalize().add(new THREE.Vector3(.35, .
 const draw = () => {
   const m = mode(), f = m === 'free';
   document.body.dataset.view = m; $('overlay').hidden = !!LIST && !lap();
-  all('button[data-view]').forEach(b => press(b, b.dataset.view === v)); press($('ed'), lines); press($('df'), df);
+  all('button[data-view]').forEach(b => press(b, b.dataset.view === v)); press($('ed'), lines); press($('df'), df); press($('cmp'), left);
+  all('[data-c]').forEach(b => press(b, b.dataset.c === dir)); all('[data-part]').forEach(b => press(b, b.dataset.part === part));
   $('turn').hidden = !f; $('df').hidden = v === 'free'; $('mix').hidden = v === 'free' || df; $('leg').hidden = v === 'free' || !df;
   for (const n in snaps) snaps[n].hidden = n !== m || df;
   if (f || !df) delete document.body.dataset.diff;
   cv.style.visibility = !f && df ? 'hidden' : ''; oc.enabled = f; tell();
+  $('two').hidden = !(left && f); if (left) { $('t1').textContent = left.say; $('t2').textContent = tag(); }
   if (!dog) { dc.hidden = true; return; }
   dc.hidden = document.body.dataset.diff !== m + ':' + Pick.id(LIST, st);                                 // силуэт от прошлого выбора не показываем
-  dog.lines.visible = lines && f; if (dog.tail) dog.tail.lines.visible = lines && f;
+  for (const q of [dog, left]) if (q) q.traverse(o => { if (o.isLineSegments) o.visible = lines && f; });
   if (f) free(); else over();
 };
-// фигура вытянута вбок: на узкой сцене отходим дальше, чтобы влезла в ширину. Сцена сменила форму — отход пересчитываем
-// голова не вытянута, ей хватает одного расстояния на любой сцене
-let far = 1, zoomed = false;                                 // zoomed — вид «Голова»
-const back = () => zoomed ? 1 : Math.max(1, 1.45 * stage.clientHeight / stage.clientWidth);
+// фигура вытянута вбок: на узкой сцене или половине сцены отходим дальше, чтобы влезла в ширину. Сцена сменила форму — отход пересчитываем
+let far = 1;
+const half = () => stage.clientWidth / (left ? 2 : 1);
+const back = () => Math.max(1, {all: 1.45, head: .95, eye: .6}[part] * stage.clientHeight / half());
 const free = () => {
-  const W0 = stage.clientWidth, H0 = stage.clientHeight, b = back();
+  const W0 = half(), H0 = stage.clientHeight, b = back();
   if (b !== far) { cam.position.sub(oc.target).multiplyScalar(b / far).add(oc.target); far = b; }
   Object.assign(cv.style, {transform: '', left: 0, top: 0, opacity: 1}); skin.clippingPlanes = null;
-  fit(W0, H0, devicePixelRatio); cam.aspect = W0 / H0; cam.updateProjectionMatrix();
-  light(cam.position.clone().sub(oc.target)); r.setClearColor(0xdce0dd, 1); r.render(s, cam);
+  fit(stage.clientWidth, H0, devicePixelRatio); cam.aspect = W0 / H0; cam.updateProjectionMatrix();
+  light(cam.position.clone().sub(oc.target)); r.setClearColor(0xdce0dd, 1);
+  if (!left) { r.render(s, cam); return; }
+  // камера на обе половины одна; головы у моделей на разной высоте — вблизи сдвигаем левую собаку, чтобы и её голова была посередине
+  left.position.set(0, 0, 0); if (part !== 'all') left.position.copy(HEAD(st.model)).sub(HEAD(left.model));
+  r.setScissorTest(true);
+  for (const [q, x] of [[left, 0], [dog, W0]]) { left.visible = q === left; dog.visible = q === dog; r.setViewport(x, 0, W0, H0); r.setScissor(x, 0, W0, H0); r.render(s, cam); }
+  r.setScissorTest(false); r.setViewport(0, 0, 2 * W0, H0);
+};
+
+// ---------- «Сравнить»: показанная собака остаётся слева какая есть, с ползунками и хвостом; справа — такая же, дальше меняется она
+const tag = () => {                                          // подпись половины: «Вариант 27 · шаг», «Морда как была», «Было»
+  const i = vid(st), legs = LIST.options.find(g => g.id === 'legs').items.find(l => l.id === st.opt.legs);
+  return (own(st.model) ? (i.full ? 'Вариант ' : 'Морда ') + i.name : LIST.models.find(m => m.id === st.model).name) + (legs.id === 'asis' ? '' : ' · ' + legs.name);
+};
+$('cmp').onclick = () => {
+  if (left) { drop(left); left = null; dog.visible = true; }
+  else if (dog) { left = Object.assign(dog, {say: tag(), model: st.model}); dog = null; put(left.M); }
+  draw();
 };
 
 // ---------- совместить с фото
@@ -193,6 +214,7 @@ const over = () => {
   pc.projectionMatrix.set(2 * sc * D / W, 0, 1 - 2 * X0 / W, 0, 0, 2 * sc * D / H, 2 * Y0 / H - 1, 0, 0, 0, -(F + n) / (F - n), -2 * F * n / (F - n), 0, 0, -1, 0);
   pc.projectionMatrixInverse.copy(pc.projectionMatrix).invert();
   skin.clippingPlanes = cut ? [new THREE.Plane(new THREE.Vector3(0, cut[1], cut[0]), -cut[2])] : null;      // морда спереди — видна только голова
+  dog.visible = true; if (left) left.visible = false;
   light(d); r.setClearColor(0, 0); r.render(s, pc);
   const W0 = stage.clientWidth, H0 = stage.clientHeight, z = Math.min(W0 / W, H0 / H), t = +$('op').value;
   for (const e of [cv, dc, snaps[m]]) Object.assign(e.style, {transform: 'scale(' + z + ')', left: (W0 - W * z) / 2 + 'px', top: (H0 - H * z) / 2 + 'px'});
@@ -227,16 +249,22 @@ const diff = async (n, id) => {
   match = both / any; document.body.dataset.diff = n + ':' + id; dc.hidden = false; tell();
 };
 
-const view = n => {
-  const [c, d, l] = {side: [[0, 480, -100], [-1, 0, 0], 2900], left: [[0, 480, -100], [1, 0, 0], 2900], tq: [[0, 470, 0], [-1, .22, .85], 2700], front: [[0, 500, 0], [0, .06, 1], 2700], back: [[0, 470, 0], [-.8, .2, -.9], 2700], head: [[0, 887, 545], [-.45, .1, 1], 720]}[n];
-  zoomed = n === 'head';
-  oc.target.set(...c); cam.position.copy(new THREE.Vector3(...d).normalize().multiplyScalar(l * (far = back())).add(oc.target)); oc.update(); draw();
+// ---------- ракурсы: направление, для собаки целиком — середина и расстояние; последнее — направление вблизи, если оно другое
+const DIRS = {
+  side: [[-1, 0, 0], [0, 480, -100], 2900], left: [[1, 0, 0], [0, 480, -100], 2900], tq: [[-1, .22, .85], [0, 470, 0], 2700], front: [[0, .06, 1], [0, 500, 0], 2700],
+  back: [[-.8, .2, -.9], [0, 470, 0], 2700], top: [[-.01, 1, 0], [0, 480, -100], 2900, [-.3, .75, .8]]};
+const HEAD = m => new THREE.Vector3(...(own(m) ? [0, 838, 555] : [0, 887, 545]));      // середина головы: у «Бони» она ниже
+const view = (d, p) => {
+  dir = d; part = p;
+  const [way, mid, dist, near = way] = DIRS[d], n = new THREE.Vector3(...(p === 'all' ? way : near)).normalize(), c = p === 'all' ? new THREE.Vector3(...mid) : HEAD((st || aim()).model);
+  if (p === 'eye') c.add(new THREE.Vector3(n.x > 0 ? 34 : -34, -17, 15));      // глаз — с той стороны, откуда смотрим
+  oc.target.copy(c); cam.position.copy(n).multiplyScalar({all: dist, head: 760, eye: 250}[p] * (far = back())).add(c); oc.update(); draw();
 };
 oc.addEventListener('change', draw); addEventListener('resize', draw);
 $('ed').onclick = () => { lines = !lines; draw(); }; $('df').onclick = () => { lost.mask[v] = ''; df = !df; draw(); }; $('op').oninput = draw;
 const overlay = n => { v = n; draw(); };
 all('button[data-view]').forEach(b => b.onclick = () => overlay(b.dataset.view));
-all('[data-c]').forEach(b => b.onclick = () => view(b.dataset.c));
+all('[data-c]').forEach(b => b.onclick = () => view(b.dataset.c, part)); all('[data-part]').forEach(b => b.onclick = () => view(dir, b.dataset.part));
 
 // ---------- все фото: миниатюры и просмотр крупно
 const big = $('big'), shot = $('shot');
@@ -270,6 +298,6 @@ big.onclose = () => { (document.querySelector(`button[data-view="${big.returnVal
 addEventListener('hashchange', () => { if (LIST && !((want || st) && location.hash === '#' + Pick.id(LIST, aim()))) show(Pick.parse(LIST, location.hash)); });
 (async () => {
   [LIST, CAMS, HV, NOGI, TB] = await Promise.all([...['list', 'cams', 'hvosty', 'nogi'].map(f => get(f + '.json')), get('tail.json').catch(() => null)]);      // без tail.json пропадает только хвост «ползунками»
-  build(); gallery(); view('side');
+  build(); gallery(); view(dir, part);
   await show(Pick.parse(LIST, location.hash));
 })().catch(() => { lost.mesh = 'Страница не загрузилась, обновите её.'; tell(); });

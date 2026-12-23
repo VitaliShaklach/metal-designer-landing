@@ -827,29 +827,50 @@ test('повернули экран без наложения — собака �
   }
 });
 
-// ---------- вид «Голова»
-// голова с ушами на сцене: m — дальняя от середины точка (1 — край), nose — ширина мочки в точках экрана
-const headBox = page => page.evaluate(() => {
-  const g = dog.children[0].geometry.attributes.position; let m = 0, a = 9, b = -9;
+// ---------- ракурсы: что показать (собака, голова, глаз) и откуда
+const DIRS = [['side', 'Сбоку', 'x', -1], ['left', 'Другой бок', 'x', 1], ['tq', '3/4', 'z', 1], ['front', 'Спереди', 'z', 1], ['back', 'Сзади', 'z', -1], ['top', 'Сверху', 'y', 1]];      // куда от собаки отходит камера
+const zoom = (page, p) => page.click(`[data-part="${p}"]`), side = (page, c) => page.click(`[data-c="${c}"]`);
+const from = page => page.evaluate(() => { const {x, y, z} = cam.position.clone().sub(oc.target).normalize(); return {x, y, z}; });
+// голова с ушами и без шеи (она ниже и сзади) на сцене: m — дальняя от середины точка (1 — край), nose — ширина мочки в точках экрана.
+// down — на сколько голова ниже прежней: у «Бони» 50 мм, у «Было» 0; other — собака слева в «Сравнить»
+const headBox = (page, down = 50, other = false) => page.evaluate(([down, other]) => {
+  const o = (other ? left : dog).children[0], g = o.geometry.attributes.position; let m = 0, a = 9, b = -9;
   for (let i = 0; i < g.count; i++) {
-    const q = new THREE.Vector3().fromBufferAttribute(g, i), {x, y, z} = q, p = q.project(cam);
-    if (y > 742 && z > 385) m = Math.max(m, Math.abs(p.x), Math.abs(p.y));
+    const q = new THREE.Vector3().fromBufferAttribute(g, i), {x, z} = q, y = q.y + down, p = q.applyMatrix4(o.matrixWorld).project(cam);
+    if (y > 742 && z > 385 && z + .7 * y > 987) m = Math.max(m, Math.abs(p.x), Math.abs(p.y));
     if (y > 799 && y < 837 && z > 676 && Math.abs(x) < 37) { a = Math.min(a, p.x); b = Math.max(b, p.x); }
   }
   return [m, (b - a) / 2 * stage.clientWidth];
+}, [down, other]);
+
+test('ракурсы: вся собака и голова целиком с любой стороны, нажатое подсвечено', async ({page}) => {
+  const errs = await open(page, '', START), on = () => page.locator('#turn [aria-pressed="true"]').allTextContents();
+  await expect(page.locator('#turn button')).toHaveText(['Вся собака', 'Голова', 'Глаз', 'Сбоку', 'Другой бок', '3/4', 'Спереди', 'Сзади', 'Сверху', 'Сравнить', 'Линии']);
+  expect(await on()).toEqual(['Вся собака', 'Сбоку']);
+  for (const [c, name, axis, sign] of DIRS) {
+    await side(page, c);
+    expect(await on(), name).toEqual(['Вся собака', name]);
+    expect(await inFrame(page), name).toBeLessThan(1);
+    expect((await from(page))[axis] * sign, name).toBeGreaterThan(.6);
+    await zoom(page, 'head');
+    expect(await on(), name).toEqual(['Голова', name]);
+    const [m] = await headBox(page);
+    expect(m, name + ': голова крупно').toBeGreaterThan(.6);
+    expect(m, name + ': голова целиком').toBeLessThan(1);
+    expect((await from(page))[axis] * sign, name).toBeGreaterThan(.6);
+    await zoom(page, 'all');
+  }
+  expect(errs).toEqual([]);
 });
 
-test('вид «Голова»: нос крупно, голова целиком; выбор и поворот экрана не сбивают', async ({page}) => {
-  const errs = await open(page, '#bonya-asis-down-orig');
-  await page.click('[data-c="front"]');
+test('ракурс «Голова»: номер, хвост, ноги, ползунок и поворот экрана его не сбивают', async ({page}) => {
+  const errs = await open(page, '', START);
+  await side(page, 'front');
   const [, nose0] = await headBox(page);
-  await page.click('[data-c="head"]');
-  const [m, nose] = await headBox(page), at = await eye(page);
-  expect(m).toBeGreaterThan(.75);
-  expect(m).toBeLessThan(1);
+  await zoom(page, 'head');
+  const [, nose] = await headBox(page), at = await eye(page);
   expect(nose).toBeGreaterThan(nose0 * 2.5);
-  expect(await page.evaluate(() => oc.target.y)).toBeGreaterThan(800);      // крутится вокруг головы
-  for (const [go, id] of [[() => opt(page, 'muzzle', 'deep'), 'bonya-asis-down-deep'], [() => opt(page, 'legs', 'step'), 'bonya-step-down-deep'], [() => opt(page, 'tail', 'out'), 'bonya-step-out-deep'], [() => model(page, 'show'), 'show-out-deep']]) {
+  for (const [go, id] of [[() => opt(page, 'muzzle', '12'), 'bonya-asis-sabre-12'], [() => opt(page, 'tail', 'down'), 'bonya-asis-down-12'], [() => opt(page, 'legs', 'step'), 'bonya-step-down-27'], [() => opt(page, 'muzzle', 'prev'), 'bonya-step-down-prev'], [() => knob(page, 'Туловище').fill('-30'), 'bonya-step-down-prev']]) {
     await go();
     await shown(page, id);
     expect(await eye(page), id).toEqual(at);
@@ -859,23 +880,134 @@ test('вид «Голова»: нос крупно, голова целиком;
     await page.setViewportSize({width, height});
     await expect.poll(() => page.evaluate(() => Math.abs(cam.aspect - stage.clientWidth / stage.clientHeight) < .001)).toBe(true);      // страница уже перерисовалась
     const [q] = await headBox(page);
-    expect(q, width + '×' + height).toBeGreaterThan(.75);
+    expect(q, width + '×' + height).toBeGreaterThan(.6);
     expect(q, width + '×' + height).toBeLessThan(1);
   }
-  await page.click('[data-c="side"]');
+  await side(page, 'side');
+  await zoom(page, 'all');
   expect(await inFrame(page)).toBeLessThan(1);
-  expect(await page.evaluate(() => oc.target.y)).toBeLessThan(600);
   expect(errs).toEqual([]);
 });
 
-test('телефон: все виды в одну строку', async ({page, isMobile}) => {
+test('ракурс «Голова»: «Боня» ↔ «Было» — голова остаётся посередине', async ({page}) => {
+  const errs = await open(page, '', START);
+  await side(page, 'tq');
+  await zoom(page, 'head');
+  const at = await eye(page), way = await from(page), size = (await headBox(page))[0];
+  await model(page, 'was');
+  await shown(page, 'was-asis-sabre-orig');
+  expect((await headBox(page, 0))[0]).toBeLessThan(1);      // она выше на 5 см: без сдвига камеры уши срезает
+  expect(await from(page)).toEqual({x: expect.closeTo(way.x, 5), y: expect.closeTo(way.y, 5), z: expect.closeTo(way.z, 5)});
+  await model(page, 'bonya');
+  await shown(page, START);
+  expect(await eye(page)).toEqual(at);
+  expect((await headBox(page))[0]).toBeCloseTo(size, 5);
+  expect(errs).toEqual([]);
+});
+
+test('ракурс «Глаз»: крупно и с той стороны, откуда смотрим', async ({page}) => {
+  const errs = await open(page, '', START);
+  await zoom(page, 'eye');
+  for (const [m, id] of [['bonya', START], ['was', 'was-asis-sabre-orig']]) {
+    await model(page, m);
+    await shown(page, id);
+    for (const [c, x] of [['side', -34], ['left', 34], ['tq', -34], ['front', -34]]) {
+      await side(page, c);
+      // луч из камеры в середину сцены упирается в морду у самого глаза: его ничто не закрывает
+      const [mid, miss, far] = await page.evaluate(() => { const q = new THREE.Raycaster(); q.setFromCamera({x: 0, y: 0}, cam); return [oc.target.x, q.intersectObject(dog.children[0])[0].point.distanceTo(oc.target), cam.position.distanceTo(oc.target)]; });
+      expect(mid, id + ' ' + c).toBe(x);
+      expect(miss, id + ' ' + c).toBeLessThan(35);
+      expect(far, id + ' ' + c).toBeLessThan(400);
+    }
+  }
+  // у 20 глаз — отдельные тёмные грани: они и должны быть посередине
+  await model(page, 'bonya');
+  await opt(page, 'muzzle', '20');
+  await shown(page, 'bonya-asis-sabre-20');
+  for (const [c, k] of [['side', -1], ['left', 1], ['tq', -1], ['front', -1]]) {
+    await side(page, c);
+    const at = await page.evaluate(k => {
+      const g = dog.children[0].geometry, p = g.attributes.position, {start, count} = g.groups[1], q = new THREE.Vector3(); let n = 0;
+      for (let i = start; i < start + count; i++) if (p.getX(i) * k > 0) { q.add(new THREE.Vector3().fromBufferAttribute(p, i)); n++; }
+      return Math.hypot(...q.divideScalar(n).project(cam).toArray().slice(0, 2));
+    }, k);
+    expect(at, 'глаз 20, ' + c).toBeLessThan(.3);
+  }
+  expect(errs).toEqual([]);
+});
+
+// ---------- «Сравнить»
+// половины сцены: сколько % точек сменилось в левой и в правой с прошлого вызова и сколько у них разных между собой
+const halves = page => page.evaluate(() => {
+  const w = cv.width >> 1, h = cv.height, c = Object.assign(document.createElement('canvas'), {width: w, height: h}), g = c.getContext('2d', {willReadFrequently: true});
+  const now = [0, cv.width - w].map(x => { g.clearRect(0, 0, w, h); g.drawImage(cv, -x, 0); return g.getImageData(0, 0, w, h).data; }), was = window.halvesWas || now;
+  window.halvesWas = now;
+  return [[now[0], was[0]], [now[1], was[1]], now].map(([a, b]) => { let n = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) > 8) n++; return 400 * n / a.length; });
+});
+const tags = page => page.locator('#t1:visible, #t2:visible').allTextContents();
+
+test('«Сравнить»: слева — собака, что была на экране, дальше меняется только правая', async ({page}) => {
+  const errs = await open(page, '#bonya-asis-live-17', 'bonya-asis-live-17'), cmp = page.locator('#cmp');
+  expect(await tags(page)).toEqual([]);
+  await page.locator('[data-k="dlina"]').fill('30');         // «Лапы»
+  await cmp.click();
+  await expect(cmp).toHaveAttribute('aria-pressed', 'true');
+  expect(await tags(page)).toEqual(['Вариант 17', 'Вариант 17']);
+  expect(await inFrame(page)).toBeLessThan(1);
+  expect((await halves(page))[2], 'сначала обе одинаковые: и ползунок, и приставной хвост').toBeLessThan(.2);
+  for (const [go, id, say] of [
+    [() => opt(page, 'muzzle', '27'), 'bonya-asis-live-27', 'Вариант 27'],
+    [() => knob(page, 'Туловище').fill('-30'), 'bonya-asis-live-27', 'Вариант 27'],
+    [() => opt(page, 'legs', 'step'), 'bonya-step-live-27', 'Вариант 27 · шаг'],
+    [() => opt(page, 'tail', 'down'), 'bonya-step-down-27', 'Вариант 27 · шаг'],
+    [() => opt(page, 'muzzle', 'prev'), 'bonya-step-down-prev', 'Морда как была · шаг'],
+    [() => opt(page, 'muzzle', 'lips'), 'bonya-step-down-lips', 'Морда опущенная · шаг'],
+    [() => model(page, 'was'), 'was-step-down-orig', 'Было · шаг'],
+    [() => opt(page, 'legs', 'asis'), 'was-asis-down-orig', 'Было'],
+    [() => model(page, 'original'), 'original-asis-down-orig', 'Оригинал']]) {
+    await go();
+    await shown(page, id);
+    const [l, r] = await halves(page);
+    expect(l, say + ': левая на месте').toBe(0);
+    expect(r, say + ': правая сменилась').toBeGreaterThan(0);
+    expect(await tags(page)).toEqual(['Вариант 17', say]);
+  }
+  await noScroll(page);
+  await cmp.click();
+  await expect(cmp).toHaveAttribute('aria-pressed', 'false');
+  expect(await tags(page)).toEqual([]);
+  expect(await page.evaluate(() => s.children.filter(o => o.type === 'Group').length), 'собака одна').toBe(1);
+  expect(await inFrame(page)).toBeLessThan(1);
+  await cmp.click();                                          // ещё раз — запоминает уже другую
+  expect(await tags(page)).toEqual(['Оригинал', 'Оригинал']);
+  expect(errs).toEqual([]);
+});
+
+test('«Сравнить» и «Голова»: обе головы целиком, каждая посередине своей половины', async ({page}) => {
+  const errs = await open(page);
+  await zoom(page, 'head');
+  await page.click('#cmp');
+  await model(page, 'bonya');
+  await shown(page, 'bonya-asis-out-27');
+  expect(await tags(page)).toEqual(['Было', 'Вариант 27']);
+  const both = async what => { for (const m of [(await headBox(page, 0, true))[0], (await headBox(page))[0]]) { expect(m, what).toBeGreaterThan(.5); expect(m, what).toBeLessThan(1); } };
+  for (const [c, name] of DIRS) { await side(page, c); await both(name); }
+  for (const [width, height] of [[844, 390], [390, 844], [1440, 900]]) {
+    await page.setViewportSize({width, height});
+    await expect.poll(() => page.evaluate(() => Math.abs(cam.aspect - stage.clientWidth / 2 / stage.clientHeight) < .001)).toBe(true);
+    await both(width + '×' + height);
+    await noScroll(page);
+  }
+  expect(errs).toEqual([]);
+});
+
+test('телефон: кнопки над собакой в две строки', async ({page, isMobile}) => {
   test.skip(!isMobile, 'только телефон');
   await open(page, '', START);
-  await expect(page.locator('#turn button')).toHaveText(['Сбоку', 'Другой бок', '3/4', 'Спереди', 'Сзади', 'Голова', 'Линии']);
   for (const width of [390, 360]) {
     await page.setViewportSize({width, height: 700});
-    const tops = await page.locator('#turn button').evaluateAll(b => b.map(x => x.getBoundingClientRect().top));
-    expect(new Set(tops).size, width + ': ' + tops).toBe(1);
+    const rows = await page.locator('#turn button').evaluateAll(b => { const r = {}; b.forEach(x => (r[x.getBoundingClientRect().top] = r[x.getBoundingClientRect().top] || []).push(x.textContent)); return Object.values(r); });
+    expect(rows, width + '').toEqual([['Вся собака', 'Голова', 'Глаз', 'Сравнить', 'Линии'], ['Сбоку', 'Другой бок', '3/4', 'Спереди', 'Сзади', 'Сверху']]);
     await noScroll(page);
   }
 });

@@ -13,9 +13,11 @@
 <body>
 <main>
  <div class="bar" id="turn">
-  <button type="button" data-c="side">Сбоку</button><button type="button" data-c="left">Другой бок</button><button type="button" data-c="tq">3/4</button><button type="button" data-c="front">Спереди</button><button type="button" data-c="back">Сзади</button><button type="button" data-c="head">Голова</button><button type="button" id="ed" aria-pressed="false">Линии</button>
+  <div class="set"><button type="button" data-part="all">Вся собака</button><button type="button" data-part="head">Голова</button><button type="button" data-part="eye">Глаз</button></div>
+  <div class="set" id="dirs"><button type="button" data-c="side">Сбоку</button><button type="button" data-c="left">Другой бок</button><button type="button" data-c="tq">3/4</button><button type="button" data-c="front">Спереди</button><button type="button" data-c="back">Сзади</button><button type="button" data-c="top">Сверху</button></div>
+  <div class="set"><button type="button" id="cmp" aria-pressed="false">Сравнить</button><button type="button" id="ed" aria-pressed="false">Линии</button></div>
  </div>
- <div id="stage"><canvas id="dc" hidden></canvas><div id="err" role="alert" hidden></div><p id="note" role="status" hidden></p></div>
+ <div id="stage"><canvas id="dc" hidden></canvas><div id="two" hidden><div><b id="t1"></b></div><div><b id="t2"></b></div></div><div id="err" role="alert" hidden></div><p id="note" role="status" hidden></p></div>
  <p id="title" aria-live="polite"></p>
 </main>
 <div id="list">
