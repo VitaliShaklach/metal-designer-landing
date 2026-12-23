@@ -94,7 +94,7 @@ const ahead = async from => {
 const aim = () => want ? want.st : st || Pick.parse(LIST, location.hash);      // что выбрано с учётом ещё не загруженного
 const choose = (key, value) => { const c = Pick.choose(LIST, aim(), key, value); show(c.st, c.note); };
 const vid = q => LIST.options.find(g => g.id === 'muzzle').items.find(i => i.id === q.opt.muzzle);      // вид морды; у номеров «Бони» есть full — «вариант 12»
-let num = '27';                                              // последний показанный номер: его возвращает «Морда Бони»
+let num = '28';                                              // последний показанный номер: его возвращает «Морда Бони»
 const button = (text, data, onclick) => { const b = el('button', {type: 'button', textContent: text, onclick}); Object.assign(b.dataset, data); return b; };
 // подпись ползунка: «+1,5 см», «−3 см», «0» — у тех, что ходят от нуля в обе стороны; у остальных — само значение: «90 %», «−5°»
 const say = ({unit, min, start}, x) => {

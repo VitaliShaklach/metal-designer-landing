@@ -1,11 +1,11 @@
 {
  "title": "Овчарка",
- "start": "bonya-asis-sabre-27",
+ "start": "bonya-asis-live-28",
  "alias": {"was": "was-asis-down-orig"},
  "models": [
   {"id": "original", "name": "Оригинал"},
   {"id": "was", "name": "Было", "views": ["side", "head"]},
-  {"id": "bonya", "name": "Боня", "first": {"legs": "asis", "tail": "sabre", "muzzle": "27"}, "why": "Другие ноги — у вариантов 27 и 28.", "views": ["b16", "b17", "b18", "b19", "b20", "b21"]}
+  {"id": "bonya", "name": "Боня", "first": {"legs": "asis", "tail": "live", "muzzle": "28"}, "why": "Другие ноги — у вариантов 27 и 28.", "views": ["b16", "b17", "b18", "b19", "b20", "b21"]}
  ],
  "options": [
   {"id": "legs", "name": "Ноги", "say": "ноги:", "shown": "показаны", "items": [
