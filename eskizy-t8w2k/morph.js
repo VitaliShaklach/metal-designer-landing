@@ -1,188 +1,124 @@
-// «Уши Бони»: форма ползунками прямо в браузере, без готовых сеток. Каждая ось — сдвиг точек по формуле от исходной сетки.
-// Ползунки морды — только у морды «опущенная, брови и глаза», тела и ушей — у всех «Ушей Бони», хвоста — у хвоста «саблей».
-// Без ползунков, у всех «Ушей Бони»: убран бугор под животом, заполнены ямки на шее у плеча, у сабли сглажен верх хвоста у корня.
+// Ползунки «Бони»: форма меняется прямо в браузере, сдвигом точек по формулам. 0 — ровно как вылеплено, в обе стороны от него — меньше и больше;
+// у хвоста «саблей» начальные значения — те, с которыми он вылеплен. Сетка — в стойке, хвост уже пришит; другие ноги прибавляются после (bonya.js).
+// Формулы — в координатах x, y + 50, z: тело «Бони» опущено на 50 мм, а подобраны они на прежней высоте.
 const Morph = (() => {
-  const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  const UP = 50;
+  const cl = x => Math.min(1, Math.max(0, x)), ss = (a, b, x) => { const t = cl((x - a) / (b - a)); return t * t * (3 - 2 * t); };
   const lin = (x, P) => { if (x <= P[0][0]) return P[0][1]; for (let i = 1; i < P.length; i++) if (x <= P[i][0]) { const [a, p] = P[i - 1], [b, q] = P[i]; return p + (q - p) * (x - a) / (b - a); } return P[P.length - 1][1]; };
-  const TOP = [[538, 933.6], [570, 905.7], [587.5, 884.1], [616, 870.6], [661, 854.2], [696, 835.8], [717, 825.2]];      // верх морды по оси
-  const HUMP = [[560, 0], [616, 0], [661, -3.8], [696, -1.2], [717, 0], [800, 0]];           // горбинка: сколько опустить до прямой
+  const TOP = [[536, 927.8], [560, 912.1], [572, 904.7], [584, 891.1], [596, 873.7], [608, 862.2], [620, 854.8], [632, 847.9], [644, 843.5], [656, 839.1], [668, 833], [680, 826.5], [692, 820.9]];      // верх морды по оси
+  const HUMP = [[550, 0], [608, 0], [653, -3.8], [684, -1.2], [702, 0]];                          // горбинка: сколько опустить до прямой
+  const MOUTH = [[38.4, 741.3, 588], [36.4, 740, 599.9], [36.64, 749.61, 611.38], [30.33, 748.16, 637.48], [21.78, 750.74, 652.97], [9.58, 754.33, 663.02], [0, 759.67, 663.52]];      // край верхней губы, от угла рта к середине
+  const XC = [[570, 38], [600, 36.5], [611, 36.6], [637, 30], [653, 21.8], [663, 9.6], [670, 0]];   // он же снизу: |x| по длине
+  const arc = (y, R) => { const e = cl((807.6 - y) / 55.6); return 702.4 - R + R * Math.sqrt(1 - e * e); };      // перед морды: от кончика носа (y 807.6, z 702.4) вниз до губы (y 752)
+  const yc = z => lin(z, [[-400, 520], [0, 525], [200, 560], [350, 620], [450, 740], [550, 820]]);   // ось туловища
+  const pinch = (p, v, w, side) => { const c = yc(p[2]); if (p[1] < c) v[1] += (c - p[1]) * w; v[0] -= p[0] * side * w; };      // к оси туловища: снизу вверх и с боков
+
+  // go(p, v, k, i, X): p — исходная точка, v — куда она уходит, k — значение, i — её номер, X — край губы, оси лап и пол этой сетки
   const axes = [
-    {id: 'narrow', name: 'Уже', max: 15, unit: '%', go: (p, v, k) => { v[0] -= p[0] * k / 100 * ss(560, 620, p[2]) * ss(690, 740, p[1]); }},
-    {id: 'hump', name: 'Горбинка убрать', max: 100, unit: '%', go: (p, v, k) => {
-      const t = lin(p[2], TOP); v[1] += k / 100 * lin(p[2], HUMP) * ss(t - 40, t - 8, p[1]) * (p[1] > 780); }},
-    // переносица между глаз: плечи спинки носа опускаем, спинка сужается кверху и уходит во внутренние углы глаз
-    {id: 'bridge', name: 'Переносица уже', max: 20, unit: ' мм', go: (p, v, k) => {
-      const ax = Math.abs(p[0]), t = lin(p[2], TOP);
-      v[1] -= k * ss(572, 590, p[2]) * (1 - ss(615, 670, p[2])) * ss(4, 16, ax) * (1 - ss(30, 42, ax)) * ss(t - 34, t - 10, p[1]); }},
-    // нос ниже: всю морду перед глазами опускаем целиком — спинка остаётся прямой и параллельной лбу, у глаз выходит ступенька
-    // (стоп), как у овчарок на фото сбоку. У оси морда начинает опускаться с z 572, у глаз (|x| 32) — с z 594, чтобы глаз не тянуть
-    {id: 'stop', name: 'Нос ниже', max: 20, unit: ' мм', go: (p, v, k) => {
-      const z0 = lin(Math.abs(p[0]), [[15, 572], [32, 594]]);
-      v[1] -= k * ss(z0, z0 + 26, p[2]) * ss(690, 740, p[1]); }},
-    // морда короче: всё перед глазами (z > 590) сжимаем к глазам, кончик носа (z 717) уходит назад на k мм, челюсть — вместе
-    {id: 'short', name: 'Морда короче', max: 30, step: 2, unit: ' мм', go: (p, v, k) => {
-      v[2] -= k * Math.min(1, Math.max(0, (p[2] - 590) / (717 - 590))) * ss(690, 740, p[1]); }},
-    // губа полукругом: перед морды от кончика носа (y 828, z 717) вниз — четверть эллипса, по высоте до низа губы (y 752),
-    // назад на R мм («Крутость морды»): R меньше — перед отвесный, больше — пологий и длинный. Кончик носа всегда на дуге:
-    // нос никогда не выпирает. Всё перед z 540 сжимаем по длине к z 540 так, чтобы перед (ZS — силуэт сбоку) лёг на дугу:
-    // сжатие плавное, складок нет; низ морды и подбородок сжимаются вместе с губой. k % — насколько тянуть к дуге
-    {id: 'lip', name: 'Губа полукругом', max: 100, step: 10, unit: '%', go: (p, v, k) => {
-      if (p[1] < 690 || p[1] > 834 || p[2] <= ZB) return;
-      const R = val.round, e = Math.min(1, Math.max(0, (828 - p[1]) / (828 - 752))), zt = 717 - R + R * Math.sqrt(1 - e * e), zs = lin(p[1], ZS);
-      const s = 1 + k / 100 * ((zt - ZB) / (zs - ZB) - 1), w = ss(690, 715, p[1]) * (1 - ss(826, 834, p[1]));
-      v[2] += w * (p[2] - ZB) * (s - 1); }},
-    {id: 'round', name: 'Крутость морды', min: 20, max: 140, step: 5, unit: ' мм', go: () => {}},
-    // губы раздельно: по краю верхней губы (цепочка рёбер MOUTH — от угла рта вперёд и к середине спереди) — бороздка внутрь
-    // на k мм, а низ морды под ней опускаем и уводим внутрь на половину k: край губы нависает над нижней челюстью
-    {id: 'mouth', name: 'Губы раздельно', max: 12, unit: ' мм', go: (p, v, k, i, C, M) => {
-      if (M[i]) { const d = [-p[0], 790 - p[1], 640 - p[2]], n = Math.hypot(...d); v[0] += d[0] / n * k; v[1] += d[1] / n * k; v[2] += d[2] / n * k; return; }
-      if (p[1] > 772 || p[2] < 572 || p[2] > 690) return;
-      const xc = lin(p[2], XC), w = k / 2 * ss(3, 9, xc - Math.abs(p[0])) * ss(572, 590, p[2]) * (1 - ss(625, 655, p[2]));   // спереди подбородок не опускаем: он не вылезает из полукруга
-      v[1] -= w; v[0] -= Math.sign(p[0]) * w * .4; v[2] -= w * .5 * ss(660, 685, p[2]); }},
-    // глаза глубже: глаз и веки уходят назад и внутрь головы, бровь и край лба остаются — глаз уже не на самом краю лба
-    {id: 'eye', name: 'Глаза глубже', max: 12, unit: ' мм', go: (p, v, k) => {
-      const ax = Math.abs(p[0]), d = Math.hypot(ax - 41, p[1] - 870, p[2] - 576.5), w = k * (1 - ss(12, 28, d));
-      v[2] -= w; v[0] -= Math.sign(p[0]) * w * .5; }},
-    // уши короче: кончик опускается на k мм, основание у темени (y 955) на месте, между ними — по высоте пропорционально
-    {id: 'ears', body: true, name: 'Уши короче', max: 30, step: 2, unit: ' мм', go: (p, v, k) => {
-      if (p[1] > 955 && p[2] > 420 && p[2] < 530) v[1] -= k * (p[1] - 955) / (1052 - 955); }},
-    // лапы тоньше: точки лапы — к её оси (середина своей лапы на той же высоте), лапы — ниже 340 мм; низ лапы как был, кверху тоньше
-    {id: 'thin', body: true, name: 'Передние лапы тоньше', max: 30, unit: '%', go: (p, v, k, i, C) => {
-      if (C[2 * i] !== C[2 * i] || p[2] < 0) return;                 // не лапа или задняя: худеют только передние
-      const w = k / 100 * ss(110, 250, p[1]) * (1 - ss(318, 342, p[1]));      // низ лапы не трогаем, худеет верх (как у Бони)
-      v[0] -= (p[0] - C[2 * i]) * w; v[2] -= (p[2] - C[2 * i + 1]) * w; }},
-    // лапы выше: лапы тянем от земли до 330 мм, всё, что выше, поднимаем целиком
-    {id: 'tall', body: true, name: 'Лапы выше', min: -80, max: 50, step: 5, unit: ' мм', go: (p, v, k) => { v[1] += k * Math.min(1, Math.max(0, p[1]) / 330); }},
-    // тело — у всех «Ушей Бони», с любой мордой. Ось туловища по длине: yc(z); ниже оси — к оси, вширь — к середине
-    {id: 'chest', body: true, name: 'Грудь меньше', max: 30, unit: '%', go: (p, v, k) => {
-      const w = k / 100 * ss(-60, 80, p[2]) * (1 - ss(360, 440, p[2])) * ss(300, 380, p[1]), c = yc(p[2]);
-      if (p[1] < c) v[1] += (c - p[1]) * w; v[0] -= p[0] * .6 * w; }},
-    {id: 'neck', body: true, name: 'Шея тоньше', max: 30, unit: '%', go: (p, v, k) => {
-      const w = k / 100 * ss(340, 420, p[2]) * (1 - ss(500, 570, p[2])) * (1 - ss(860, 900, p[1])), c = yc(p[2]);
-      if (p[1] < c) v[1] += (c - p[1]) * w; v[0] -= p[0] * w; }},
-    {id: 'belly', body: true, name: 'Живот подтянуть', max: 30, unit: '%', go: (p, v, k) => {
-      const w = k / 100 * ss(-330, -200, p[2]) * (1 - ss(0, 120, p[2])) * ss(300, 360, p[1]), c = yc(p[2]);
-      if (p[1] < c) v[1] += (c - p[1]) * w; v[0] -= p[0] * .4 * w; }},
-  ];
-  const ZB = 540;                                            // с какой глубины (z) сжимаем перед морды
-  const ZS = [[755, 663.6], [760, 675.5], [765, 683.6], [770, 687.7], [775, 691.4], [780, 693.7], [785, 695.9], [790, 697.8], [795, 699.5], [800, 701.2], [805, 704.1], [810, 709.1], [815, 714.1], [820, 716.6], [825, 717.1], [830, 707.5]];
-  const XC = [[570, 42], [610, 36], [632, 35], [652, 30], [668, 22], [680, 10], [690, 0]];        // край верхней губы снизу: |x| по длине
-  const MOUTH = [[42.4, 770.9, 569.4], [41.7, 770.4, 590.6], [35.5, 767, 609.3], [40.5, 757, 632], [34.5, 753.5, 660], [24.5, 762.5, 681.5], [9.8, 772.5, 685], [0.4, 775.2, 682]];   // край верхней губы, правая сторона
-  const yc = z => lin(z, [[-400, 520], [0, 525], [200, 560], [350, 620], [450, 740], [550, 820]]);
-  // хвост «саблей» ползунками: длина, толщина, ширина, загиб. Хвост — 52 точки подряд в сетке (M.tail = [первая, сколько]),
-  // у всех ног одинаковый. Ось хвоста сбоку (z, y) — от корня к кончику, середина между верхом и низом хвоста. Точку хвоста
-  // раскладываем на «где по оси» и «насколько в сторону от оси», ось тянем (длина) и гнём (загиб к кончику нарастает),
-  // поперёк — масштаб (толщина в плоскости сбоку, ширина — по x). У корня толщина и ширина как были: хвост не отрывается
-  const tailAxes = [
-    {id: 'tlen', name: 'Длина', min: 60, max: 140, step: 5, unit: '%'},
-    {id: 'tthick', name: 'Толщина', min: 50, max: 150, step: 5, unit: '%'},
-    {id: 'twide', name: 'Ширина', min: 50, max: 150, step: 5, unit: '%'},
-    {id: 'tbend', name: 'Загиб кончика', min: -60, max: 60, step: 5, unit: '°'},
-    {id: 'troot', name: 'Шире у корня', min: 100, max: 200, step: 10, unit: '%'},     // толщина и ширина у корня, к середине хвоста — как было
-    {id: 'tup', name: 'Корень выше', min: 0, max: 80, step: 5, unit: ' мм'},        // хвост у корня поднимаем по крупу, кончик на месте
-  ];
-  const CL = (() => {                                       // ось хвоста, равные шаги
-    const P = [[-380, 500], [-405, 490], [-470, 462], [-520, 391], [-560, 335], [-610, 288], [-670, 262], [-730, 237], [-790, 232], [-840, 226]];
-    const d = [0]; for (let i = 1; i < P.length; i++) d.push(d[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
-    const N = 48, S = d[d.length - 1], Q = [];
-    for (let k = 0, j = 1; k <= N; k++) { const t = S * k / N; while (j < P.length - 1 && d[j] < t) j++; const f = (t - d[j - 1]) / (d[j] - d[j - 1]); Q.push([P[j - 1][0] + (P[j][0] - P[j - 1][0]) * f, P[j - 1][1] + (P[j][1] - P[j - 1][1]) * f]); }
-    const l = Q.slice(1).map((q, i) => Math.hypot(q[0] - Q[i][0], q[1] - Q[i][1])), u = [0];
-    for (const x of l) u.push(u[u.length - 1] + x);
-    return {Q, l, u, S: u[N]};
-  })();
-  const sabre = (p, out) => {                               // p — точка хвоста; out — куда положить новую
-    const {Q, l, u: U, S} = CL, L = val.tlen / 100, B = -val.tbend * Math.PI / 180;
-    let bi = 0, bt = 0, bd = Infinity;
-    for (let i = 0; i < Q.length - 1; i++) {
-      const az = Q[i + 1][0] - Q[i][0], ay = Q[i + 1][1] - Q[i][1], qz = p[2] - Q[i][0], qy = p[1] - Q[i][1];
-      let t = (qz * az + qy * ay) / (l[i] * l[i]); if (i > 0) t = Math.max(0, t); if (i < Q.length - 2) t = Math.min(1, t);
-      const dz = qz - az * t, dy = qy - ay * t, dd = dz * dz + dy * dy; if (dd < bd) { bd = dd; bi = i; bt = t; }
+    // лапы тянем от пола до 330 мм, тело и хвост на месте: от пола зависит, на сколько опустится лапа
+    {id: 'dlina', part: 'legs', name: 'Лапы', min: -50, max: 30, step: 5, unit: 'см', go: (p, v, k, i, X) => { if (!X.tail(i)) v[1] -= k * (1 - cl((p[1] - UP - X.pol) / (330 - X.pol))); }},
+    {id: 'lapy', part: 'legs', name: 'Передние лапы тоньше', min: -25, max: 30, step: 5, unit: '%', go: (p, v, k, i, X) => {      // к оси своей лапы; низ лапы как был
+      const x = X.os[2 * i], z = X.os[2 * i + 1]; if (x !== x || p[2] < 0) return;
+      const w = k / 100 * ss(110, 250, p[1]) * (1 - ss(318, 342, p[1])); v[0] -= (p[0] - x) * w; v[2] -= (p[2] - z) * w; }},
+    // зад, задние лапы и хвост едут целиком, туловище между лапами тянется
+    {id: 'telo', part: 'body', name: 'Туловище', min: -80, max: 80, step: 10, unit: 'см', go: (p, v, k) => { v[2] -= k * cl((150 - p[2]) / 390); }},
+    {id: 'ushi', part: 'body', name: 'Уши короче', min: -20, max: 30, step: 2, unit: 'мм', go: (p, v, k) => { if (p[1] > 955 && p[2] > 400 && p[2] < 530) v[1] -= k * (p[1] - 955) / 97; }},
+    {id: 'grud', part: 'body', name: 'Грудь меньше', min: -20, max: 30, step: 5, unit: '%', go: (p, v, k) => pinch(p, v, k / 100 * ss(-60, 80, p[2]) * (1 - ss(360, 440, p[2])) * ss(300, 380, p[1]), .6)},
+    {id: 'sheya', part: 'body', name: 'Шея тоньше', min: -15, max: 20, step: 5, unit: '%', go: (p, v, k) => pinch(p, v, k / 100 * ss(330, 440, p[2]) * (1 - ss(470, 560, p[2])) * (1 - ss(800, 890, p[1])), 1)},
+    {id: 'zhiv', part: 'body', name: 'Живот подтянуть', min: -15, max: 30, step: 5, unit: '%', go: (p, v, k) => pinch(p, v, k / 100 * ss(-330, -200, p[2]) * (1 - ss(0, 120, p[2])) * ss(300, 360, p[1]), .4)},
+    {id: 'uzhe', part: 'head', name: 'Морда уже', min: -15, max: 15, step: 1, unit: '%', go: (p, v, k) => { v[0] -= p[0] * k / 100 * ss(560, 620, p[2]) * ss(690, 740, p[1]); }},
+    {id: 'gorb', part: 'head', name: 'Горбинка убрать', min: -100, max: 100, step: 10, unit: '%', go: (p, v, k) => { const t = lin(p[2], TOP); v[1] += k / 100 * lin(p[2], HUMP) * ss(t - 40, t - 8, p[1]) * (p[1] > 770); }},
+    {id: 'kor', part: 'head', name: 'Морда короче', min: -16, max: 16, step: 2, unit: 'мм', go: (p, v, k) => { v[2] -= k * cl((p[2] - 590) / 112) * ss(690, 740, p[1]); }},
+    // кончик носа на месте, низ губы ходит вперёд и назад, всё впереди z 540 тянется за ним. 45 — радиус, как вылеплено
+    {id: 'krut', part: 'head', name: 'Крутость морды', min: -10, max: 10, step: 2, unit: 'мм', go: (p, v, k) => {
+      if (p[1] < 690 || p[1] > 813.6 || p[2] <= 540) return;
+      v[2] += ss(690, 715, p[1]) * (1 - ss(805.6, 813.6, p[1])) * (p[2] - 540) * ((arc(p[1], 45 - k) - 540) / (arc(p[1], 45) - 540) - 1); }},
+    // край верхней губы уходит внутрь и вверх, низ морды под ним — вниз. У номера 0 рот другой, края не найти: ползунок на него не действует
+    {id: 'guby', part: 'head', name: 'Губы раздельно', min: -6, max: 12, step: 1, unit: 'мм', go: (p, v, k, i, X) => {
+      if (!X.guba.size) return;
+      if (X.guba.has(i)) { const d = [-p[0], 790 - p[1], 640 - p[2]], n = Math.hypot(...d); for (let c = 0; c < 3; c++) v[c] += d[c] / n * k / 2; return; }
+      if (p[1] > 764 || p[2] < 566 || p[2] > 672) return;
+      const w = k / 2 * ss(2, 7, lin(p[2], XC) - Math.abs(p[0])) * ss(566, 584, p[2]) * (1 - ss(640, 668, p[2])); v[1] -= w; v[0] -= Math.sign(p[0]) * w * .4; }},
+    // хвост «саблей»: формула одна на все шесть — sabre
+    {id: 'tlen', part: 'tail', name: 'Длина', min: 60, max: 140, step: 5, unit: '%', start: 90},
+    {id: 'tthick', part: 'tail', name: 'Толщина', min: 50, max: 150, step: 5, unit: '%', start: 80},
+    {id: 'twide', part: 'tail', name: 'Ширина', min: 50, max: 150, step: 5, unit: '%', start: 90},
+    {id: 'tbend', part: 'tail', name: 'Загиб кончика', min: -60, max: 60, step: 5, unit: '°', start: -5},
+    {id: 'troot', part: 'tail', name: 'Шире у корня', min: 100, max: 180, step: 10, unit: '%', start: 150},      // к середине хвоста — как было
+    {id: 'tup', part: 'tail', name: 'Корень выше', min: 0, max: 80, step: 5, unit: 'мм', start: 20},             // поднимаем по крупу, кончик на месте
+  ].map(a => ({start: 0, ...a}));
+  const START = Object.fromEntries(axes.map(a => [a.id, a.start])), val = {...START};
+  const reset = part => axes.forEach(a => { if (a.part === part) val[a.id] = a.start; });
+
+  // что знаем о сетке: край верхней губы (точки не дальше 3 мм от MOUTH, с обеих сторон) и ось каждой лапы — середина этой лапы на высоте точки
+  const known = new WeakMap();
+  const about = M => {
+    if (known.has(M)) return known.get(M);
+    const V = M.V, n = V.length / 3, [t0, tn] = M.tail, tail = i => i >= t0 && i < t0 + tn, y = i => V[3 * i + 1] + UP, guba = new Set(), os = new Float64Array(2 * n).fill(NaN), L = [], leg = i => (V[3 * i] > 0) + 2 * (V[3 * i + 2] > 0);
+    for (const q of MOUTH) for (const s of [1, -1]) {
+      let b = -1, bd = 9;
+      for (let i = 0; i < n; i++) { const d = (V[3 * i] - s * q[0]) ** 2 + (y(i) - q[1]) ** 2 + (V[3 * i + 2] - q[2]) ** 2; if (d < bd) { bd = d; b = i; } }
+      if (b >= 0) guba.add(b);
     }
-    const h = l[bi], tz = (Q[bi + 1][0] - Q[bi][0]) / h, ty = (Q[bi + 1][1] - Q[bi][1]) / h;      // касательная и нормаль старой оси
-    const cz = Q[bi][0] + tz * h * bt, cy = Q[bi][1] + ty * h * bt, a = (p[2] - cz) * tz + (p[1] - cy) * ty, b = (p[2] - cz) * -ty + (p[1] - cy) * tz;
-    let z = Q[0][0], y = Q[0][1], nz = tz, ny = ty;                                     // новая ось — по шагам до нужного
-    for (let i = 0; i <= bi; i++) {
-      const oz = (Q[i + 1][0] - Q[i][0]) / l[i], oy = (Q[i + 1][1] - Q[i][1]) / l[i], u = (U[i] + l[i] / 2) / S, c = Math.cos(B * u), sn = Math.sin(B * u);
-      nz = oz * c - oy * sn; ny = oz * sn + oy * c;
-      const step = l[i] * L * (i < bi ? 1 : bt); z += nz * step; y += ny * step;
-    }
-    const s = U[bi] + bt * h, r = ss(0, 70, s), g = 1 + (val.troot / 100 - 1) * (1 - ss(60, 300, s));
-    const T = (1 + (val.tthick / 100 - 1) * r) * g, W = (1 + (val.twide / 100 - 1) * r) * g;
-    out[2] = z + nz * a * L - ny * b * T; out[1] = y + ny * a * L + nz * b * T + val.tup * (1 - ss(60, 380, s)); out[0] = p[0] * W;
-  };
-  const val = {narrow: 15, hump: 100, bridge: 0, stop: 11, short: 14, lip: 60, round: 140, mouth: 6, eye: 0, tlen: 90, tthick: 80, twide: 90, tbend: -5, troot: 150, tup: 20, ears: 20, chest: 20, neck: 0, belly: 15, thin: 25, tall: -50};                // с чего начинают ползунки (решение Виталия 21.12)
-  const head = id => /^ears-.*-brow$/.test(id), on = id => /^ears-/.test(id);      // морда — только «брови и глаза», тело — у всех «Ушей Бони»
-  // ось каждой лапы: на точку лапы — середина её лапы (та же четверть: лево/право, перед/зад) на высоте ±20 мм; не лапа — NaN
-  const legs = new WeakMap();
-  const axis = V => {
-    if (legs.has(V)) return legs.get(V);
-    const n = V.length / 3, C = new Float64Array(2 * n).fill(NaN), q = i => (V[3 * i] > 0) + 2 * (V[3 * i + 2] > 0), L = [];
-    for (let i = 0; i < n; i++) if (V[3 * i + 1] < 340 && Math.abs(V[3 * i]) > 36.9 && V[3 * i + 2] > -545) L.push(i);
+    for (let i = 0; i < n; i++) if (!tail(i) && y(i) < 340 && Math.abs(V[3 * i]) > 36.9 && V[3 * i + 2] > -545) L.push(i);
     for (const i of L) {
       let x = 0, z = 0, c = 0;
-      for (const j of L) if (q(j) === q(i) && Math.abs(V[3 * j + 1] - V[3 * i + 1]) < 20) { x += V[3 * j]; z += V[3 * j + 2]; c++; }
-      C[2 * i] = x / c; C[2 * i + 1] = z / c;
+      for (const j of L) if (leg(j) === leg(i) && Math.abs(y(j) - y(i)) < 20) { x += V[3 * j]; z += V[3 * j + 2]; c++; }
+      os[2 * i] = x / c; os[2 * i + 1] = z / c;
     }
-    legs.set(V, C); return C;
+    const X = {guba, os, tail, pol: M.pol || 0}; known.set(M, X); return X;
   };
-  const lips = new WeakMap();
-  const mouth = V => {
-    if (lips.has(V)) return lips.get(V);
-    const M = new Uint8Array(V.length / 3);
-    for (const q of MOUTH) for (const s of [1, -1]) {                  // ближайшая точка к каждой точке цепочки с каждой стороны: сетка не строго зеркальна
-      let best = -1, bd = 2.25;
-      for (let i = 0; i < M.length; i++) { const d = (V[3 * i] - s * q[0]) ** 2 + (V[3 * i + 1] - q[1]) ** 2 + (V[3 * i + 2] - q[2]) ** 2; if (d < bd) { bd = d; best = i; } }
-      if (best >= 0) M[best] = 1;
+  const lip = M => about(M).guba.size > 0;                   // есть ли у вида край губы, на который действуют «Губы раздельно»
+
+  // хвост «саблей»: точку раскладываем на «где по оси» и «насколько в сторону от неё»; ось тянем (длина) и гнём (загиб к кончику нарастает), поперёк — масштаб:
+  // толщина в плоскости сбоку, ширина — по x. У корня толщина и ширина как были: хвост не отрывается. Длина, а у толщины и ширины только прибавка
+  // набирают силу от 60 до 180 мм от корня: иначе короткий, толстый или широкий хвост заходит в тело
+  const CL = (() => {                                        // ось хвоста сбоку (z, y) от корня к кончику, равные шаги
+    const P = [[-380, 500], [-405, 490], [-470, 462], [-520, 391], [-560, 335], [-610, 288], [-670, 262], [-730, 237], [-790, 232], [-840, 226]], d = [0], N = 48, Q = [];
+    for (let i = 1; i < P.length; i++) d.push(d[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
+    for (let k = 0, j = 1; k <= N; k++) { const t = d[d.length - 1] * k / N; while (j < P.length - 1 && d[j] < t) j++; const f = (t - d[j - 1]) / (d[j] - d[j - 1]); Q.push([0, 1].map(c => P[j - 1][c] + (P[j][c] - P[j - 1][c]) * f)); }
+    const l = Q.slice(1).map((q, i) => Math.hypot(q[0] - Q[i][0], q[1] - Q[i][1])), u = [0]; for (const x of l) u.push(u[u.length - 1] + x);
+    return {Q, l, u, S: u[N]};
+  })();
+  const sabre = (p, t) => {                                  // p — точка хвоста до ползунков, t — их значения; ответ — где она с ними
+    const {Q, l, u: U, S} = CL, B = -t.tbend * Math.PI / 180; let bi = 0, bt = 0, bd = Infinity;
+    const far = (id, s, both) => START[id] / 100 + (t[id] - START[id]) / 100 * (both || t[id] > START[id] ? ss(60, 180, s) : 1);
+    for (let i = 0; i < Q.length - 1; i++) {
+      const az = Q[i + 1][0] - Q[i][0], ay = Q[i + 1][1] - Q[i][1], qz = p[2] - Q[i][0], qy = p[1] - Q[i][1];
+      let f = (qz * az + qy * ay) / (l[i] * l[i]); if (i > 0) f = Math.max(0, f); if (i < Q.length - 2) f = Math.min(1, f);
+      const dd = (qz - az * f) ** 2 + (qy - ay * f) ** 2; if (dd < bd) { bd = dd; bi = i; bt = f; }
     }
-    lips.set(V, M); return M;
+    const h = l[bi], tz = (Q[bi + 1][0] - Q[bi][0]) / h, ty = (Q[bi + 1][1] - Q[bi][1]) / h, cz = Q[bi][0] + tz * h * bt, cy = Q[bi][1] + ty * h * bt;      // касательная старой оси и точка на ней
+    const a = (p[2] - cz) * tz + (p[1] - cy) * ty, b = (p[2] - cz) * -ty + (p[1] - cy) * tz;
+    let z = Q[0][0], y = Q[0][1], nz = tz, ny = ty;          // новая ось — по шагам до нужного
+    for (let i = 0; i <= bi; i++) {
+      const oz = (Q[i + 1][0] - Q[i][0]) / l[i], oy = (Q[i + 1][1] - Q[i][1]) / l[i], f = B * (U[i] + l[i] / 2) / S, c = Math.cos(f), s = Math.sin(f); nz = oz * c - oy * s; ny = oz * s + oy * c;
+      const step = l[i] * far('tlen', U[i] + l[i] / 2, true) * (i < bi ? 1 : bt); z += nz * step; y += ny * step;
+    }
+    const s = U[bi] + bt * h, r = ss(0, 70, s), g = 1 + (t.troot / 100 - 1) * (1 - ss(60, 300, s)), L = far('tlen', s, true), T = (1 + (far('tthick', s) - 1) * r) * g, W = (1 + (far('twide', s) - 1) * r) * g;
+    return [p[0] * W, y + ny * a * L + nz * b * T + t.tup * (1 - ss(60, 380, s)), z + nz * a * L - ny * b * T];
   };
-  // ямки сбоку на шее у плеча (у исходной сетки — точка глубже соседей на 8–15 мм): ставим точку в середину её соседей
-  const pits = new WeakMap();
-  const pit = (V, F) => {
-    if (pits.has(V)) return pits.get(V);
-    const n = V.length / 3, nb = Array.from({length: n}, () => new Set()), N = new Float64Array(3 * n), D = new Map();
-    for (let k = 0; k < F.length; k += 3) {
-      const [a, b, c] = [F[k], F[k + 1], F[k + 2]]; nb[a].add(b).add(c); nb[b].add(a).add(c); nb[c].add(a).add(b);
-      const u = [0, 1, 2].map(d => V[3 * b + d] - V[3 * a + d]), w = [0, 1, 2].map(d => V[3 * c + d] - V[3 * a + d]);
-      const q = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]];
-      for (const i of [a, b, c]) for (let d = 0; d < 3; d++) N[3 * i + d] += q[d];
-    }
-    for (let i = 0; i < n; i++) {
-      const z = V[3 * i + 2], y = V[3 * i + 1]; if (z < 380 || z > 480 || y < 580 || y > 720) continue;
-      const m = [0, 1, 2].map(d => [...nb[i]].reduce((t, j) => t + V[3 * j + d], 0) / nb[i].size), L = Math.hypot(N[3 * i], N[3 * i + 1], N[3 * i + 2]);
-      if ([0, 1, 2].reduce((t, d) => t + (m[d] - V[3 * i + d]) * N[3 * i + d], 0) / L > 6) D.set(3 * i, m);
-    }
-    pits.set(V, D); return D;
-  };
-  const apply = (V, id, Mo) => {
-    const go = axes.filter(a => val[a.id] && (a.body || head(id)));
-    const t0 = Mo && Mo.tail && /-sabre-/.test(id) ? 3 * Mo.tail[0] : -1, t1 = t0 < 0 ? -1 : t0 + 3 * Mo.tail[1];
-    const C = go.some(a => a.id === 'thin') ? axis(V) : null;
-    const M = go.some(a => a.id === 'mouth') ? mouth(V) : null;                                         // V — исходные точки, плоский массив
-    const P = Mo && Mo.F ? pit(V, Mo.F) : null;
-    const W = V.slice(), p = [0, 0, 0], v = [0, 0, 0];
-    for (let i = 0; i < V.length; i += 3) {
-      p[0] = v[0] = V[i]; p[1] = v[1] = V[i + 1]; p[2] = v[2] = V[i + 2];
-      if (P && P.has(i)) { const m = P.get(i); p[0] = v[0] = m[0]; p[1] = v[1] = m[1]; p[2] = v[2] = m[2]; }
-      if (Math.abs(p[0]) < 3 && p[1] > 400 && p[1] < 426 && p[2] > -256 && p[2] < -217) p[1] = v[1] = p[2] < -240 ? 437 : 432;   // Боня — девочка: бугор под животом перед задними лапами убран, низ живота ровный (у всех ног одинаков)
-      if (i >= t0 && i < t1) { sabre(p, v); W[i] = v[0]; W[i + 1] = v[1] + val.tall; W[i + 2] = v[2]; continue; }   // хвост: свой сдвиг, «Лапы выше» — целиком
-      for (const a of go) a.go(p, v, val[a.id], i / 3, C, M);
-      W[i] = v[0]; W[i + 1] = v[1]; W[i + 2] = v[2];
-    }
-    // верх хвоста у корня — острый угол между крупом и хвостом: эту точку опускаем к прямой от верха крупа (середина, перед
-    // хвостом) до следующей точки верха хвоста — на 70 %, угол становится плавным
-    if (t0 >= 0) {
-      let k = t0; for (let j = t0; j < t1; j += 3) if (V[j + 1] > V[k + 1]) k = j;
-      let a = -1, b = -1;
-      for (let j = 0; j < V.length; j += 3) {
-        if (Math.abs(V[j]) > 1) continue;
-        const dz = V[j + 2] - V[k + 2], tail = j >= t0 && j < t1;
-        if (!tail && dz > 30 && dz < 100 && (a < 0 || V[j + 1] > V[a + 1])) a = j;
-        if (tail && dz < -30 && dz > -100 && (b < 0 || V[j + 1] > V[b + 1])) b = j;
+  // у тел 26 и 27 хвост опущен: повёрнут вокруг корня (z −393, y 550), дальше 170 мм от него — на 11°
+  const down = q => { const z = q[2] + 393, y = q[1] - 550, t = 11 * Math.PI / 180 * ss(0, 170, Math.hypot(z, y)), c = Math.cos(t), s = Math.sin(t); return [q[0], 550 + c * y + s * z, -393 + c * z - s * y]; };
+
+  // точки сетки M с ползунками. head — вид с номером, на него действуют ползунки морды; sabre — хвост «саблей», raw — его точки до ползунков
+  const apply = (M, {head, sabre: sab, raw}) => {
+    const V = M.V, W = V.slice(), go = axes.filter(a => a.go && val[a.id] && (head || a.part !== 'head')), p = [0, 0, 0], v = [0, 0, 0];
+    if (go.length) {
+      const X = about(M);
+      for (let i = 0; i < V.length / 3; i++) {
+        p[0] = v[0] = V[3 * i]; p[1] = v[1] = V[3 * i + 1] + UP; p[2] = v[2] = V[3 * i + 2];
+        for (const a of go) a.go(p, v, val[a.id], i, X);
+        W[3 * i] = v[0]; W[3 * i + 1] = v[1] - UP; W[3 * i + 2] = v[2];
       }
-      if (a >= 0 && b >= 0) { const f = (W[k + 2] - W[a + 2]) / (W[b + 2] - W[a + 2]); W[k + 1] += .7 * (W[a + 1] + f * (W[b + 1] - W[a + 1]) - W[k + 1]); }
+    }
+    if (sab && axes.some(a => a.part === 'tail' && val[a.id] !== a.start)) {      // хвост уже вылеплен с начальными значениями: добавляем только разницу
+      const at = (q, t) => M.telo === '25' ? sabre(q, t) : down(sabre(q, t));
+      for (let j = 0; j < M.tail[1]; j++) { const q = raw.slice(3 * j, 3 * j + 3), a = at(q, START), b = at(q, val); for (let c = 0; c < 3; c++) W[3 * (M.tail[0] + j) + c] += b[c] - a[c]; }
     }
     return W;
   };
-  return {axes, tailAxes, val, on, head, apply};
+  const shift = () => ({y: -UP, z: val.telo ? -val.telo : 0});      // куда поставить приставной хвост «ползунками»: он построен на прежнем теле и едет за крупом
+  return {axes, val, reset, lip, apply, shift};
 })();
+if (typeof module !== 'undefined') module.exports = Morph;

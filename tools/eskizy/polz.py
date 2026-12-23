@@ -1,0 +1,27 @@
+# ползунки «Бони» на краях: нет ли новых пересечений и вывернутых граней. python tools/eskizy/polz.py [что искать в названии] (~20 с); код выхода 1 — нашлись.
+# Дыр не бывает: ползунки только двигают точки. «Новые» — которых нет у той же сетки без ползунков. «Корень выше» поворачивает две грани у корня хвоста — так и надо, это не складка
+import json,os,subprocess,sys,numpy as np
+from concurrent.futures import ProcessPoolExecutor
+HERE=os.path.dirname(os.path.abspath(__file__));sys.path.insert(0,HERE)
+from chk import seg_tri
+def cross(V,F,m):                                                  # как chk.inter, но сразу для всех пар, где хоть одна грань из m (сдвинулась): пары, где не двигалась ни одна, — те же, что были
+    T=V[F];lo,hi=T.min(1),T.max(1);m=np.asarray(m);on=np.zeros(len(F),bool);on[m]=True;P=set()
+    for part in np.array_split(m,max(1,len(m)//400)):
+        i,j=np.nonzero(((lo[part][:,None]<=hi[None]).all(2))&((hi[part][:,None]>=lo[None]).all(2)));i=part[i];ok=(i!=j)&(~on[j]|(i<j));i,j=i[ok],j[ok];ok=~(F[i][:,:,None]==F[j][:,None,:]).any((1,2));i,j=i[ok],j[ok]
+        hit=np.zeros(len(i),bool)
+        for a,b in ((i,j),(j,i)):
+            for k in range(3): hit|=seg_tri(T[a,k],T[a,(k+1)%3],T[b,0],T[b,1],T[b,2])
+        P|={(int(min(a,b)),int(max(a,b))) for a,b in zip(i[hit],j[hit])}
+    return P
+def one(job):
+    n,V,B,F=job;V,B=(np.array(x,float).reshape(-1,3) for x in (V,B));N=lambda X:np.cross(X[F][:,1]-X[F][:,0],X[F][:,2]-X[F][:,0]);m=np.nonzero((np.abs(V-B).max(1)>1e-6)[F].any(1))[0]
+    return n,cross(V,F,m)-cross(B,F,m) if len(m) else set(),np.nonzero((N(V)*N(B)).sum(1)<0)[0].tolist(),[int(x) for x in m]
+if __name__=='__main__':
+    J=json.loads(subprocess.run(['node',os.path.join(HERE,'polz.js')],capture_output=True,check=True).stdout);F={k:np.array(f).reshape(-1,3) for k,f in J['F'].items()};key=lambda o:(o['k'],o['pose']);B={key(o):o['V'] for o in J['out'] if not o['what']}
+    O=[o for o in J['out'] if o['what'] and (not sys.argv[1:] or sys.argv[1] in ' '.join((o['k'],o['pose'],o['what'])))];bad=0
+    with ProcessPoolExecutor(6) as ex: R=list(ex.map(one,((i,o['V'],B[key(o)],F[o['k']]) for i,o in enumerate(O)),chunksize=8))
+    for (i,new,turn,_),o in zip(R,O):
+        if new or len(turn)>(2 if o['what'].startswith('Корень выше') else 0):
+            U=np.array(o['V']).reshape(-1,3);G=F[o['k']];at=lambda f:U[G[f]].mean(0).round().astype(int).tolist();bad+=1
+            print('НЕ ТАК:',o['k'],o['pose'],'|',o['what'],'| новых пересечений',len(new),[at(a) for a,_ in sorted(new)][:4],'| вывернуто',len(turn),[at(a) for a in turn[:3]])
+    print('положений',len(O),'| с замечаниями',bad);sys.exit(1 if bad else 0)
