@@ -1,6 +1,8 @@
 // Выбор на странице: что нажато ↔ какая сетка. Состояние st = {model, opt: {группа: значение}, keep: {группа: значение}}, функции его не меняют.
-// keep — выбранное, чего у этой модели нет («Ноги», «Хвост Бони» у прежних): вернётся вместе с моделью, у которой оно есть.
-// Названия групп здесь не зашиты: новая группа или модель — только строки в list.json; for — для каких моделей группа или вариант.
+// keep — выбранное, чего у этой модели нет (номер варианта Бони, хвост «ползунками»): вернётся вместе с моделью, у которой оно есть.
+// Названия групп здесь не зашиты: новая группа, модель или вариант — только строки в list.json. for — для каких моделей группа или вариант;
+// у варианта full — его слова в подписи целиком, quiet — о замене при смене модели молчим; у модели first — что показать, если прежний выбор
+// не подходит, why — строка, когда такого сочетания внутри модели нет.
 const Pick = (() => {
   const model = (list, m) => list.models.find(x => x.id === m);
   const fits = (x, m) => !x.for || x.for.includes(m);
@@ -33,24 +35,23 @@ const Pick = (() => {
     if (key !== 'model') left = left.filter(s => s.opt[key] === value);
     for (const g of groups(list, m)) {
       const has = v => left.some(s => s.opt[g.id] === v), w = item(list.options.find(o => o.id === g.id), want[g.id]);
-      const v = opt[g.id] = w && has(w.id) ? w.id : g.items.find(i => has(i.id)).id;
+      const own = (model(list, m).first || {})[g.id], v = opt[g.id] = w && has(w.id) ? w.id : has(own) ? own : g.items.find(i => has(i.id)).id;
       left = left.filter(s => s.opt[g.id] === v);
       const alien = w && !fits(w, m);                        // у модели такого варианта нет вовсе
       if (!alien) delete keep[g.id];
-      if (alien && key === 'model') note.push(`«${w.name}» — только для ${and(list.models.filter(x => fits(w, x.id)).map(x => `«${x.name}»`))}, ${g.shown} «${item(g, v).name}».`);
-      else if (w && !alien && v !== w.id) note.push(`${w.say ? '' : g.name + ' '}«${w.name}» в разработке, ${g.shown} «${item(g, v).name}».`);
+      if (alien && key === 'model' && !w.quiet) note.push(`«${w.name}» — только для ${and(list.models.filter(x => fits(w, x.id)).map(x => `«${x.name}»`))}, ${g.shown} «${item(g, v).name}».`);
+      if (w && !alien && v !== w.id) note.push(model(list, m).why || `${w.say ? '' : g.name + ' '}«${w.name}» в разработке, ${g.shown} «${item(g, v).name}».`);
     }
-    return {st: {model: m, opt, keep}, note: note.join(' ')};
+    return {st: {model: m, opt, keep}, note: [...new Set(note)].join(' ')};
   };
 
-  // готовые сочетания в одном клике от этого; прежние модели свёрнуты, для главных их не считаем
+  // готовые сочетания в одном клике от этого
   const near = (list, st) => {
     const go = (key, values) => values.filter(v => can(list, st, key, v)).map(v => id(list, choose(list, st, key, v).st));
-    const models = list.models.filter(m => !m.old || model(list, st.model).old).map(m => m.id);
-    return [...new Set([...groups(list, st.model).flatMap(g => go(g.id, g.items.map(i => i.id))), ...go('model', models)])].filter(i => i !== id(list, st));
+    return [...new Set([...groups(list, st.model).flatMap(g => go(g.id, g.items.map(i => i.id))), ...go('model', list.models.map(m => m.id))])].filter(i => i !== id(list, st));
   };
 
-  const title = (list, st) => [model(list, st.model).name, ...groups(list, st.model).map(g => { const i = item(g, st.opt[g.id]); return (g.say || g.name.toLowerCase()) + ' ' + (i.say || i.name); })].join(' · ');
+  const title = (list, st) => [model(list, st.model).name, ...groups(list, st.model).map(g => { const i = item(g, st.opt[g.id]); return i.full || (g.say || g.name.toLowerCase()) + ' ' + (i.say || i.name); })].join(' · ');
   return {id, parse, choose, can, title, groups, near};
 })();
 if (typeof module !== 'undefined') module.exports = Pick;
