@@ -584,6 +584,26 @@ test('«Сравнить» и фото: на снимке собака одна,
   expect(errs).toEqual([]);
 });
 
+test('«Сравнить», пока снимок ждёт «Боню»: вернулись к ней — сравнение на месте, фото не всплывает', async ({page}) => {
+  const errs = await open(page, '', START);
+  await look(page, 'b16');
+  await onPhoto(page);
+  await model(page, 'was');                                   // у «Было» такого снимка нет: на сцене просто собака
+  await shown(page, 'was-asis-sabre-orig');
+  expect(await seen(page)).toBe('free');
+  await page.click('#cmp');
+  await model(page, 'bonya');
+  await shown(page, START);
+  expect(await seen(page)).toBe('free');
+  expect(await tags(page)).toEqual(['Было', 'Вариант 27']);
+  await look(page, 'b16');                                    // а нажатый при сравнении — работает как всегда
+  await onPhoto(page);
+  expect(await tags(page)).toEqual([]);
+  await page.click('#off');
+  expect(await tags(page)).toEqual(['Было', 'Вариант 27']);
+  expect(errs).toEqual([]);
+});
+
 test('наложение: «Было» ложится на оба снимка в любой позе, разница цветом считается', async ({page}) => {
   test.setTimeout(180000);
   const errs = await open(page);
@@ -758,11 +778,12 @@ test('снимок не загрузился: сообщение, и кнопк�
   await look(page, 'b17');
   await expect(page.locator('#err')).toHaveText('Фото не загрузилось. Нажмите ещё раз.');
   await page.unroute('**/photo/g-b17.jpg');
-  await look(page, 'b17');                                      // нажатая кнопка снимает фото, ещё одно нажатие пробует снова
-  await expect(page.locator('#err')).toBeHidden();
-  await look(page, 'b17');
+  await look(page, 'b17');                                      // нажали ещё раз, как просит сообщение, — грузим снова, а не снимаем
   await onPhoto(page);
+  expect(await seen(page)).toBe('b17');
   await expect(page.locator('#err')).toBeHidden();
+  await look(page, 'b17');                                      // снимок на месте — теперь нажатие его снимает
+  expect(await seen(page)).toBe('free');
 });
 
 // ---------- раздел «Фото»
@@ -1273,6 +1294,8 @@ test('фото крупно: стрелки работают и после «С�
 
 // ---------- ползунки «Бони»: формулы (morph.js)
 const Morph = require('../../eskizy-t8w2k/morph.js');
+require('../../eskizy-t8w2k/tail.js');                        // без окна кладёт Tail в globalThis
+const Tail = globalThis.Tail, TAIL = json('tail.json');
 const bent = (Q, set, {head = true, sabre = false} = {}) => {      // точки сетки Q с ползунками set; остальные — на старте
   for (const p of ['legs', 'tail', 'body', 'head']) Morph.reset(p);
   Object.assign(Morph.val, set);
@@ -1344,6 +1367,34 @@ test('ползунки хвоста «саблей»: меняют только 
     expect(gone(M.V, W, tail)[1], what).toBeGreaterThan(3);
     const Q = sewn(M, 'out');
     expect(gone(Q.V, bent(Q, {[a.id]: k}))[0], what + ': вытянутый').toBe(0);
+  }
+});
+
+// точка внутри замкнутой сетки: луч от неё вбок пересекает сетку нечётное число раз. Сдвиг на доли миллиметра — чтобы не попасть точно в ребро
+const within = ({V, F}, [px, py, pz]) => {
+  let n = 0;
+  const y = py + .0137, z = pz + .0071;
+  for (let f = 0; f < F.length; f += 3) {
+    const [a, b, c] = [3 * F[f], 3 * F[f + 1], 3 * F[f + 2]], by = V[b + 1] - V[a + 1], bz = V[b + 2] - V[a + 2], cy = V[c + 1] - V[a + 1], cz = V[c + 2] - V[a + 2], d = by * cz - cy * bz;
+    const u = ((y - V[a + 1]) * cz - cy * (z - V[a + 2])) / d, w = (by * (z - V[a + 2]) - (y - V[a + 1]) * bz) / d;
+    if (u >= 0 && w >= 0 && u + w <= 1 && V[a] + u * (V[b] - V[a]) + w * (V[c] - V[a]) > px) n++;
+  }
+  return n % 2 === 1;
+};
+
+test('хвост «ползунками» растёт из крупа: просвета у корня нет, как ни двигай ползунки', () => {
+  const P0 = Object.fromEntries(LIVE_K.map(([, x], k) => [['L', 'top', 'bot', 'up', 'r', 't', 'w'][k], +x])), sets = [{}, ...Object.entries(Tail.LIMITS).flatMap(([k, [a, b]]) => [{[k]: a}, {[k]: b}])];
+  for (const v of ['0', '12', '26', '27', 'prev']) for (const [telo, l] of [[0], [-80], [80], ...(v === '27' ? [[0, 'step'], [0, 'show']] : [])]) {
+    const Q = sewn(vid(v), 'live'), B = bent(Q, {[axis('Туловище').id]: telo}), body = {V: l ? Bonya.legs(B, NOGI[l], v) : B, F: Q.F};
+    for (const q of sets) {
+      const sh = Tail.shape(TAIL, {...P0, ...q}), T = Tail.mesh(TAIL, sh), tail = {V: [...T].map((x, i) => x + [0, -50, -telo][i % 3]), F: [...Array(T.length / 3).keys()]}, {cu} = Tail.curve(sh.ax, TAIL.sm), empty = [];
+      // идём по оси от крупа до видимого хвоста: на ней, выше, ниже и по бокам от неё — либо тело, либо хвост
+      for (let i = 0; i <= 36; i += 3) for (const [x, y] of [[0, 0], [0, .6], [0, -.6], [.6, 0], [-.6, 0]]) {
+        const [z, h, hh, hw] = cu[i], p = [x * hw, h + y * hh - 50, z - telo];
+        if (!within(body, p) && !within(tail, p)) empty.push(p.map(Math.round).join(' '));
+      }
+      expect(empty, `${v} ${l || ''} туловище ${telo} ${JSON.stringify(q)}`).toEqual([]);
+    }
   }
 });
 

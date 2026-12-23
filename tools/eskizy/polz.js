@@ -2,6 +2,7 @@
 // node tools/eskizy/polz.js → JSON: F — грани сетки «вид хвост», out — положения {k: сетка, pose: ноги, what: ползунки, V}
 const fs = require('fs'), path = require('path'), E = path.join(__dirname, '../../eskizy-t8w2k/'), rd = f => JSON.parse(fs.readFileSync(E + f, 'utf8'));
 const Morph = require(E + 'morph.js'), Bonya = require(E + 'bonya.js'), HV = rd('hvosty.json'), NG = rd('nogi.json');
+const VIDY = fs.readdirSync(E + 'models').map(f => (/^bonya-(.+)\.json$/.exec(f) || [])[1]).filter(Boolean);      // все виды «Бони»: номера и прежние морды
 const PARTS = ['legs', 'body', 'head', 'tail'], of = (...p) => Morph.axes.filter(a => p.includes(a.part)), F = {}, out = [], files = {};
 const put = (vid, tail, pose, what, set) => {
   const k = vid + ' ' + tail, M = files[k] = files[k] || Bonya.sew(files[vid] = files[vid] || rd(`models/bonya-${vid}.json`), HV[files[vid] ? files[vid].telo : rd(`models/bonya-${vid}.json`).telo][tail]);
@@ -12,7 +13,7 @@ const put = (vid, tail, pose, what, set) => {
 const edges = (vid, tail, pose, list) => list.forEach(a => [a.min, a.max].forEach(x => { if (x !== a.start && !(a.id === 'guby' && vid === '0')) put(vid, tail, pose, `${a.name} ${x}`, {[a.id]: x}); }));      // каждый ползунок по одному
 const corners = (vid, tail, pose, what, list, bits) => bits.forEach(b => put(vid, tail, pose, what + ' ' + list.map((a, j) => b >> j & 1 ? '+' : '−').join(''), Object.fromEntries(list.map((a, j) => [a.id, b >> j & 1 ? a.max : a.min]))));      // все сразу на краях
 
-for (const v of ['0', '1', '12', '17', '20', '24', '26', '27', 'prev', 'lips']) { put(v, 'sabre', '', '', {}); edges(v, 'sabre', '', of('legs', 'body', 'tail', ...(/^\d/.test(v) ? ['head'] : []))); }
+for (const v of VIDY) { put(v, 'sabre', '', '', {}); edges(v, 'sabre', '', of('legs', 'body', 'tail', ...(/^\d/.test(v) ? ['head'] : []))); }
 corners('27', 'sabre', '', 'морда', of('head'), [...Array(32).keys()]);
 const TB = [0, 127, 85, 42, 99, 28];
 corners('27', 'sabre', '', 'тело и ноги', of('legs', 'body'), TB);

@@ -1,6 +1,6 @@
 // Хвост «Бони»: из описания (ось, цепочки по углам — как у Блендера, tail.json) строит треугольники.
 // Без DOM и three.js. Расчёт — тот же, что в step_blender.py (Блендер): ось по длине, сглаживание, сечения, цепочки по углам, полосы между ними.
-// Корень хвоста закрыт веером: к телу хвост приставлен, не вварен.
+// К телу хвост приставлен, не вварен: корень начинается внутри крупа и там закрыт веером.
 (function (root) {
   const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
   const lerp = (xs, ys, x) => {                                  // как np.interp: за краями — крайнее значение
@@ -42,6 +42,10 @@
     return out;
   };
 
+  // Первая точка каждой цепочки — внутри крупа, сразу под его верхним краем, от ползунков не зависит. Дальше цепочки идут по самому хвосту,
+  // а он начинается только на 11–22 % оси: без этих точек между крупом и хвостом просвет
+  const CROUP = {90: [0, 613, -392], 30: [36, 596, -388], '-30': [34, 530, -384], '-90': [0, 490, -384]};
+
   // Треугольники хвоста: Float32Array из троек вершин (x, y, z), по 9 чисел на грань.
   // base — описание хвоста (tail.json); shape — {ax, tip}, по умолчанию как в base
   const mesh = (base, shape) => {
@@ -64,11 +68,11 @@
     const X = [], add = p => (X.push(p), X.length - 1), CH = {};
     for (const key of Object.keys(base.ch)) {
       const a = +key, b0 = s0 + (s1 - s0) * (1 - Math.sin(a * Math.PI / 180)) / 2;
-      for (const sg of Math.abs(a) === 90 ? [1] : [1, -1]) CH[a + ',' + sg] = base.ch[key].map((t, k) => {
+      for (const sg of Math.abs(a) === 90 ? [1] : [1, -1]) CH[a + ',' + sg] = [add([sg * CROUP[key][0], CROUP[key][1], CROUP[key][2]]), ...base.ch[key].map((t, k) => {
         const [tt, drop] = Array.isArray(t) ? t : [t, 0];
         const g = a + (Math.abs(a) === 90 || k === 0 ? 0 : base.jit * ((k % 2 === 0) === (a > 0) ? 1 : -1));
         return add(pt(b0 + (1 - b0) * tt, sg > 0 ? g : 180 - g, drop));
-      });
+      })];
     }
     const e1 = add([0, tip[1], tip[0]]);
     const ks = [...new Set(Object.keys(CH).map(k => +k.split(',')[0]))].sort((p, q) => q - p), T = [];

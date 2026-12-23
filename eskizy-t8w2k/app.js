@@ -190,7 +190,7 @@ const tag = () => {                                          // подпись �
 };
 $('cmp').onclick = () => {
   if (left) { drop(left); left = null; dog.visible = true; }
-  else if (dog) { left = Object.assign(dog, {say: tag(), model: st.model}); dog = null; put(left.M); }
+  else if (dog) { v = 'free'; left = Object.assign(dog, {say: tag(), model: st.model}); dog = null; put(left.M); }      // снимок, который ждал свою модель, больше не ждём: он закрыл бы сравнение
   draw();
 };
 
@@ -299,8 +299,8 @@ const gallery = () => {
   for (const key in A) {
     const a = A[key]; $(a.box).append(...a.list.map((f, k) => { const b = mini(a, f, () => { album = a; turn(k); big.showModal(); }); b.dataset.photo = f.id; return b; }));
   }
-  // «Наложить на фото»: нажал — модель поверх снимка, нажал ещё раз — убрал
-  $('lay').append(el('div', {}, ...A.bonya.list.filter(f => f.view).map(f => { const b = mini(A.bonya, f, () => overlay(v === f.view ? 'free' : f.view)); b.dataset.view = f.view; return b; })));
+  // «Наложить на фото»: нажал — модель поверх снимка, нажал ещё раз — убрал; снимок не загрузился — пробуем снова
+  $('lay').append(el('div', {}, ...A.bonya.list.filter(f => f.view).map(f => { const b = mini(A.bonya, f, () => overlay(v === f.view && !lost.photo[f.view] ? 'free' : f.view)); b.dataset.view = f.view; return b; })));
 };
 $('prev').onclick = () => turn(at - 1); $('next').onclick = () => turn(at + 1); $('close').onclick = () => big.close();
 $('match').onclick = () => { const n = album.list[at].view; big.close(n); overlay(n); };
