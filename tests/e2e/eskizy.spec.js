@@ -969,6 +969,24 @@ test('повернули экран без наложения — собака �
   }
 });
 
+// ---------- страница головы переехала сюда
+test('старая ссылка на голову открывает тот же номер на «Эскизах»', async ({page, browser, baseURL}) => {
+  const errs = watch(page), old = path.join(__dirname, '../../golova-p5v9n');
+  for (const [h, n] of [['', 27], ['#v25/eye/v17', 25], ['#v1', 1], ['#seichas', 0], ['#v99', 27], ['#v0', 27], ['#%E0%A4%A', 27]]) {
+    await page.goto('about:blank');
+    await page.goto('/golova-p5v9n/' + h, {waitUntil: 'commit'});
+    await page.waitForURL('**' + URL_ + '#bonya-asis-sabre-' + n);
+    await shown(page, 'bonya-asis-sabre-' + n);
+  }
+  expect(errs).toEqual([]);
+  expect(fs.readdirSync(old)).toEqual(['index.html']);          // сетки и фото — теперь на «Эскизах»
+  const c = await browser.newContext({javaScriptEnabled: false}), p = await c.newPage();      // скрипты выключены — остаётся ссылка
+  await p.goto(baseURL + 'golova-p5v9n/');
+  await expect(p.getByRole('link', {name: 'Страница переехала'})).toHaveAttribute('href', '../eskizy-t8w2k/');
+  expect(await p.locator('meta[name="robots"]').getAttribute('content')).toBe('noindex');
+  await c.close();
+});
+
 // ---------- ракурсы: что показать (собака, голова, глаз) и откуда
 const DIRS = [['side', 'Сбоку', 'x', -1], ['left', 'Другой бок', 'x', 1], ['tq', '3/4', 'z', 1], ['front', 'Спереди', 'z', 1], ['back', 'Сзади', 'z', -1], ['top', 'Сверху', 'y', 1]];      // куда от собаки отходит камера
 const zoom = (page, p) => page.click(`[data-part="${p}"]`), side = (page, c) => page.click(`[data-c="${c}"]`);

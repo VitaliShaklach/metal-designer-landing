@@ -4,6 +4,7 @@ from scipy.spatial import cKDTree
 from stance import mesh,PAGE
 HERE=os.path.dirname(os.path.abspath(__file__))+'/'
 V0,_=mesh(HERE+'base.json')
+ROOT={'out':9.99,'sabre':9.58,'bonya':9.58}                       # излом у корня хвоста у образцов, ° — прежние step2-out-orig и step2-sabre-orig (в git, коммит 1da9413)
 CHEST=(245,12)                                                    # «Боня»: ширина груди, мм (у «Было» 263); низ груди выше, чем у «Было» с теми же ногами (у «как была» 334 → 346)
 def moved(V,model,legs,tail,muz):                                 # исходные точки вне разрешённых зон, от которых новая сетка дальше 1 мм
     x,y,z=V0.T;ok=np.zeros(len(V0),bool)
@@ -34,7 +35,7 @@ if __name__=='__main__':
             if abs(w-CHEST[0])>3: no.append('ширина груди %.0f мм, нужно %d ± 3'%(w,CHEST[0]))
             if abs(lo-lo0-CHEST[1])>3: no.append('низ груди выше, чем у «Было», на %.0f мм, нужно %d ± 3'%(lo-lo0,CHEST[1]))
         if tail!='down':
-            a,b=kink(V,F),kink(*mesh(PAGE+'models/step2-%s-orig.json'%(tail if tail!='bonya' else 'sabre')))
+            a,b=kink(V,F),ROOT[tail]
             if a>b+3: no.append('излом у корня хвоста %.0f°, у образца %.0f°'%(a,b))
         bad+=bool(no);print(i,'; '.join(no) or 'ок')
     sys.exit(bool(bad))
