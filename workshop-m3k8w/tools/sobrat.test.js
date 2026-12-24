@@ -30,3 +30,8 @@ test('выбор: файл → адрес → память → первая; ч�
 
 test('место номера — внутри грани, и у вогнутой тоже',()=>{const s=J(run('sbSpot([[0,0,0],[100,0,0],[100,10,0],[10,10,0],[10,100,0],[0,100,0]],[0,0,1])'));   // уголок шириной 10
   assert.ok(s.r>4.5&&s.r<8.5,'радиус '+s.r);const [x,y]=s.p;assert.ok(x>0&&y>0&&(x<10||y<10),s.p.join());assert.strictEqual(s.p[2],0);});
+
+test('«Сохранить»: в файле «Бони — собрать» — голова и тело, у любой другой фигуры файл разметки прежний',()=>{const src=/\nfunction owJSON\(\)\{[^\r\n]*/.exec(fs.readFileSync(JS+'owork.js','utf8'))[0];
+  const save=fig=>{const sb={};vm.createContext(sb);vm.runInContext(['mesh','models-poly','figures','tlines','ow-core','sobrat'].map(f=>fs.readFileSync(JS+f+'.js','utf8')).join('\n;\n')+`;var OW={on:true,src:'fig',id:'${fig}',fig:'${fig}',name:'Имя'},ST={name:'Рисунок',mk:[1]},mkSave=x=>JSON.stringify(x);SB.fig=FIGURES['${fig}'].parts?'${fig}':'';SB.golova=200;SB.telo=300;`+src,sb);return vm.runInContext('JSON.stringify(owJSON())',sb);};
+  ['shepherd7_orig','bonya4'].forEach(id=>assert.strictEqual(save(id),JSON.stringify({type:'md-art',v:1,ow:{src:'fig',id,name:'Имя'},name:'Рисунок',mk:[1]})));
+  assert.deepStrictEqual(JSON.parse(save('bonya_sobrat')).sobrat,{fig:'bonya_sobrat',golova:200,telo:300});});

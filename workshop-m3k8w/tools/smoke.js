@@ -657,8 +657,8 @@ ok(run("HN.every(h=>h.pieces>0&&h.items===h.pieces&&h.too===0&&h.cut>=h.items&&h
     ok(UI.includes('const on=ST.edit&&(OW.on||isPoly()&&!ST.orig)')&&/body\.owview #bMkApply/.test(owRule)&&UI.includes('owStrokes(raw,OW.G,owSnapSeg(),ST.magnet,end)')&&UI.includes('a.p=owSurf(a.p)')&&UI.includes("const a=at||ST.tool==='cross'?null:mkAim(h)")
       &&OWJ.includes('OW_PEN=0x22d65a')&&OWJ.includes('OW_FREE=0xd01f1f')&&OWJ.includes('owFreeEnds(')&&OWJ.includes('owDrape(OW.G,')&&!/bSave'\)\.disabled=true/.test(OWJ),
       'Овчарка 7 (#176): разметка в режиме — инструменты при «Править фигуру», перо по owPick с разрывом и магнитом к своим линиям, штрихи 0x22d65a, свободные концы 0xd01f1f, «Нарезать» скрыта, «Сохранить» включено');
-    ok(OWJ.includes("{type:'md-art',v:1,ow:{src:OW.src,id:OW.id,name:OW.name},name:ST.name,mk:")&&UI.includes('if(OW.on)return owJSON();')&&UI.includes('if(j.ow){setTimeout(()=>owFromJSON(j));return;}')&&UI.includes('if(j.ow){owVersion(j,base,+n);return;}'),
-      'Овчарка 7 (#176): «Сохранить» в режиме — файл только с разметкой (ow, name, mk — без V/F/P); .json и версия с ow открываются обратно в режим');}
+    ok(OWJ.includes("{type:'md-art',v:1,ow:{src:OW.src,id:OW.id,name:OW.name},...sbSave(),name:ST.name,mk:")&&UI.includes('if(OW.on)return owJSON();')&&UI.includes('if(j.ow){setTimeout(()=>owFromJSON(j));return;}')&&UI.includes('if(j.ow){owVersion(j,base,+n);return;}'),
+      'Овчарка 7 (#176): «Сохранить» в режиме — файл только с разметкой (ow, name, mk — без V/F/P; #288: у «Бони — собрать» ещё голова и тело, у остальных sbSave пуст — sobrat.test.js); .json и версия с ow открываются обратно в режим');}
   // #177: калька «Текстура» — шейдер на гипсе (светлое текстуры → тёмно-коричневые швы), по умолчанию, галочка «Калька» выключает; облако швов — при входе, магнит — к нему и к своим линиям
   {const OWJ=fs.readFileSync(P+'owork.js','utf8'),CSS=fs.readFileSync(__dirname+'/../css/style.css','utf8'),owRule=(CSS.match(/[^{}]*\{[^}]*\}/g)||[]).filter(r=>r.includes('body.owview')).join('');
     ok(OWJ.includes('OW_SEAM=[0.65,0.80]')&&OWJ.includes('OW_SEAM_C=0x2a1d14')&&/owSeamMips\([^;]*,OW_SEAM\),m=new THREE\.DataTexture\(/.test(OWJ)&&OWJ.includes('LinearMipmapLinearFilter')&&OWJ.includes("calka:src.T&&src.tex?'tex':''")&&OWJ.includes('owSeamCloud(')&&OWJ.includes('getImageData(')&&OWJ.includes("'Готовлю кальку…'"),
@@ -733,7 +733,7 @@ ok(run("HN.every(h=>h.pieces>0&&h.items===h.pieces&&h.too===0&&h.cut>=h.items&&h
       &&UI.includes("$('cModel').addEventListener('change',e=>{OW.modelOn=e.target.checked;owRender();});")
       &&OWJ.includes('depth=new THREE.MeshBasicMaterial({colorWrite:false,side:THREE.DoubleSide})')&&OWJ.includes('[f.mg,f.mh].forEach(m=>{m.uniforms.owOp.value=OW.modelOn?.5:1;});return OW.modelOn?o.plaster:o.depth;}')
       &&OWJ.includes("$('modelRow').hidden=!fl;")&&OWJ.includes("modelOn:true,seam:null,seamMs:0});$('cModel').checked=true;")&&OWJ.includes('o.depth.dispose();')
-      &&OWJ.includes("function owJSON(){return {type:'md-art',v:1,ow:{src:OW.src,id:OW.id,name:OW.name},name:ST.name,mk:JSON.parse(mkSave(ST.mk))};}"),
+      &&OWJ.includes("function owJSON(){return {type:'md-art',v:1,ow:{src:OW.src,id:OW.id,name:OW.name},...sbSave(),name:ST.name,mk:JSON.parse(mkSave(ST.mk))};}"),
       'Овчарка 7 (#184): галочка «Модель» — скрыта, пока нет плоской кальки; снята — модель только в глубину (заслоняет штрихи), фото 100 %; включена — гипс, 50 %; сброс при открытии; owJSON прежний');}
   // #188 задача 1: свет от камеры и «Тон гипса» только в мастерской — ползунок 1…6 в #origBox после «Текстуры» (у вида #146 строка скрыта правилом style.css), owOpen включает лампы «от камеры»
   // (lightRig(true)) и тон из браузера до сборки материалов, owLeave — свет сцены (lightRig(false)); лампы сцены (view3d.js) — те же четыре, лампы «от камеры» — по точкам из плана
