@@ -2,7 +2,7 @@
 import sys,os;sys.path[:0]=['tools/bonya']
 from plity import *;import styk
 CAP={('golova',100):100,('telo',140):140};SMALL=dict(golova=4,telo=12);NAME=dict(golova='голова',telo='тело')
-ANCH=dict(golova='B S H2 H3 r4 U O L1 L2 D N1 NL NB NW L0 G9 G8 Et1 Et2 BR3'.split(),telo='PS T0 U0 TP HKo HKi WFo WRo WFi WRi t2 bt2 u2 bu2 Ho Jo'.split())
+ANCH=dict(golova='B S H2 H3 r4 U O L1 L2 D N1 NL NB NW L0 G9 G8 Et1 Et2 BR3 BI BM BT SB IC ir1 ir2 ir3 ir4 ir5 ir6 Wo Wi OC UE NX NZ np1 np2 np3 np4 np5 LA LB LC ET1 ET2'.split(),telo='PS T0 U0 TP HKo HKi WFo WRo WFi WRi t2 bt2 u2 bu2 Ho Jo'.split())
 _f={}
 def form(kind):                                 # Боня 4 до стыка (голова) или после (тело)
     if not _f: V,F=styk.glb();_f['all']=(V,F);_f['golova'],_f['telo']=styk.cut(V,F)
