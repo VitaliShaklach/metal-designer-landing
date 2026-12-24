@@ -6,9 +6,9 @@
 <title>Овчарка — фигура из листа · Редактор</title>
 <meta name="description" content="Овчарка из листа металла, высота 1000 мм. Растягивайте фигуру — детали, масса, длина реза и швов пересчитываются.">
 <link rel="icon" href="../editor/mangal/img/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../fonts/fonts.css?v=2026-12-13z1">
-<link rel="stylesheet" href="../editor/editor.css?v=2026-12-13z1">
-<link rel="stylesheet" href="css/style.css?v=2026-12-13z1">
+<link rel="stylesheet" href="../fonts/fonts.css?v=2026-12-24a">
+<link rel="stylesheet" href="../editor/editor.css?v=2026-12-24a">
+<link rel="stylesheet" href="css/style.css?v=2026-12-24a">
 </head>
 <body>
 <div class="edbar">
@@ -27,9 +27,9 @@
 
   <section>
     <div class="pick">
-      <label><span class="t">Модель</span><select id="modelSel"><option value="horse" selected>Конь</option><option value="shepherd">Овчарка</option><option value="shepherdplus">Овчарка плюс</option></select></label>
+      <label><span class="t">Модель</span><select id="modelSel"><option value="horse" selected>Конь</option><option value="shepherd">Овчарка</option><option value="shepherdplus">Овчарка плюс</option><option value="bonya">Боня</option></select></label>
       <label hidden><span class="t">Название</span><input id="mName" class="inp" value=""></label>
-      <label><span class="t">Фигура</span><select id="figSel"><option value="shepherd7_orig">Овчарка 7 — оригинал</option><option value="horse_orig" selected>Конь на стену</option><option value="shepherdplus_orig">Овчарка плюс — оригинал</option><option value="shepherdplus_gray">Овчарка плюс — оригинал (без цвета)</option><option value="shepherdplus2_zara">Овчарка плюс 2 — хвост вытянут</option><option value="shepherdplus2_sabre">Овчарка плюс 2 — хвост саблей</option></select></label>
+      <label><span class="t">Фигура</span><select id="figSel"><option value="shepherd7_orig">Овчарка 7 — оригинал</option><option value="horse_orig" selected>Конь на стену</option><option value="shepherdplus_orig">Овчарка плюс — оригинал</option><option value="shepherdplus_gray">Овчарка плюс — оригинал (без цвета)</option><option value="shepherdplus2_zara">Овчарка плюс 2 — хвост вытянут</option><option value="shepherdplus2_sabre">Овчарка плюс 2 — хвост саблей</option><option value="bonya">Боня</option><option value="bonya1">Боня 1 (меши)</option><option value="bonya2">Боня 2</option><option value="bonya3">Боня 3 (ошейник)</option><option value="bonya4">Боня 4</option></select></label>
       <div class="btns"><button id="bOpen" type="button">Открыть модель</button><button id="bSave" type="button">Сохранить</button><a href="../eskizy-t8w2k/" target="_blank" rel="noopener noreferrer" title="Эскизы овчарки — отдельная вкладка. Эту страницу можно показать заказчику: пути в мастерскую с неё нет">Эскизы</a></div>
       <button type="button" class="nearsave" id="nearSave" hidden></button>
       <input type="file" id="fileIn" accept=".obj,.stl,.glb,.json,.png,.jpg,.jpeg,.webp" multiple hidden>
@@ -53,7 +53,7 @@
         <div class="grp" id="origBox" hidden><p class="note" id="origNote"></p>
           <label class="chk"><input type="checkbox" id="cOrigTex" checked><span>Текстура</span></label>
           <label class="rng" id="toneRow"><span>Тон гипса: <b id="toneVal">1</b></span><input type="range" id="sTone" min="1" max="6" step="1" value="1"></label></div>
-        <label class="chk" id="gridRow"><input type="checkbox" id="cGrid" checked><span>Сетка пола</span></label>
+        <label class="chk" id="facetRow" hidden><input type="checkbox" id="cFacet" checked><span>Линии граней</span></label><label class="chk" id="gridRow"><input type="checkbox" id="cGrid" checked><span>Сетка пола</span></label>
 
         <div class="grp shut" data-g="size"><button type="button" class="gt">Размер фигуры</button>
           <div class="xyz3"><label>Высота<input class="inp" id="dH" type="number" min="50" step="10"></label><label>Ширина<input class="inp" id="dW" type="number" min="50" step="10"></label><label>Глубина<input class="inp" id="dD" type="number" min="50" step="10"></label></div>
@@ -210,43 +210,43 @@
 </div>
 
 <div class="zoom" id="zoom" hidden><div class="zoombar"><span id="zoomTtl"></span><button type="button" id="zoomOut" aria-label="Мельче">−</button><span id="zoomK">100%</span><button type="button" id="zoomIn" aria-label="Крупнее">+</button><button type="button" id="zoomFit">Весь лист</button><button type="button" id="zoomX" aria-label="Закрыть">✕</button></div><div class="zoombox" id="zoomBox"></div></div>
-<script src="../vendor/three/three.min.js?v=2026-12-13z1"></script>
-<script src="../vendor/three/OrbitControls.js?v=2026-12-13z1"></script>
-<script src="../vendor/three/CSS2DRenderer.js?v=2026-12-13z1"></script>
-<script src="../editor/common/calc.js?v=2026-12-13z1"></script>
-<script src="js/mesh.js?v=2026-12-13z1"></script>
-<script src="js/models-poly.js?v=2026-12-13z1"></script>
-<script src="js/figures.js?v=2026-12-13z1"></script>
-<script src="js/layers.js?v=2026-12-13z1"></script>
-<script src="js/edit.js?v=2026-12-13z1"></script>
-<script src="js/versions.js?v=2026-12-13z1"></script>
-<script src="js/markup-store.js?v=2026-12-13z1"></script>
-<script src="js/trace.js?v=2026-12-13z1"></script>
-<script src="js/tlines.js?v=2026-12-13z1"></script>
-<script src="js/markup.js?v=2026-12-13z1"></script>
-<script src="js/apply.js?v=2026-12-13z1"></script>
-<script src="js/ribbon.js?v=2026-12-13z1"></script>
-<script src="js/view3d.js?v=2026-12-13z1"></script>
-<script src="js/xset.js?v=2026-12-13z1"></script>
-<script src="js/orig.js?v=2026-12-13z1"></script>
-<script src="js/ow-core.js?v=2026-12-13z1"></script>
-<script src="js/ow-miss.js?v=2026-12-13z1"></script>
-<script src="js/ow-thr.js?v=2026-12-13z1"></script>
-<script src="js/ow-near.js?v=2026-12-13z1"></script>
-<script src="js/ow-crease.js?v=2026-12-13z1"></script>
-<script src="js/owork.js?v=2026-12-13z1"></script>
-<script src="js/prod.js?v=2026-12-13z1"></script>
-<script src="js/bend.js?v=2026-12-13z1"></script>
-<script src="js/bendseq.js?v=2026-12-13z1"></script>
-<script src="js/bend3d.js?v=2026-12-13z1"></script>
-<script src="js/slots.js?v=2026-12-13z1"></script>
-<script src="js/sheets.js?v=2026-12-13z1"></script>
-<script src="js/ui.js?v=2026-12-13z1"></script>
-<script src="js/bendnode.js?v=2026-12-13z1"></script>
-<script src="js/bendpick.js?v=2026-12-13z1"></script>
-<script src="js/angles-core.js?v=2026-12-13z1"></script>
-<script src="js/angles.js?v=2026-12-13z1"></script>
-<script src="js/tips.js?v=2026-12-13z1"></script>
+<script src="../vendor/three/three.min.js?v=2026-12-24a"></script>
+<script src="../vendor/three/OrbitControls.js?v=2026-12-24a"></script>
+<script src="../vendor/three/CSS2DRenderer.js?v=2026-12-24a"></script>
+<script src="../editor/common/calc.js?v=2026-12-24a"></script>
+<script src="js/mesh.js?v=2026-12-24a"></script>
+<script src="js/models-poly.js?v=2026-12-24a"></script>
+<script src="js/figures.js?v=2026-12-24a"></script>
+<script src="js/layers.js?v=2026-12-24a"></script>
+<script src="js/edit.js?v=2026-12-24a"></script>
+<script src="js/versions.js?v=2026-12-24a"></script>
+<script src="js/markup-store.js?v=2026-12-24a"></script>
+<script src="js/trace.js?v=2026-12-24a"></script>
+<script src="js/tlines.js?v=2026-12-24a"></script>
+<script src="js/markup.js?v=2026-12-24a"></script>
+<script src="js/apply.js?v=2026-12-24a"></script>
+<script src="js/ribbon.js?v=2026-12-24a"></script>
+<script src="js/view3d.js?v=2026-12-24a"></script>
+<script src="js/xset.js?v=2026-12-24a"></script>
+<script src="js/orig.js?v=2026-12-24a"></script>
+<script src="js/ow-core.js?v=2026-12-24a"></script>
+<script src="js/ow-miss.js?v=2026-12-24a"></script>
+<script src="js/ow-thr.js?v=2026-12-24a"></script>
+<script src="js/ow-near.js?v=2026-12-24a"></script>
+<script src="js/ow-crease.js?v=2026-12-24a"></script>
+<script src="js/owork.js?v=2026-12-24a"></script>
+<script src="js/prod.js?v=2026-12-24a"></script>
+<script src="js/bend.js?v=2026-12-24a"></script>
+<script src="js/bendseq.js?v=2026-12-24a"></script>
+<script src="js/bend3d.js?v=2026-12-24a"></script>
+<script src="js/slots.js?v=2026-12-24a"></script>
+<script src="js/sheets.js?v=2026-12-24a"></script>
+<script src="js/ui.js?v=2026-12-24a"></script>
+<script src="js/bendnode.js?v=2026-12-24a"></script>
+<script src="js/bendpick.js?v=2026-12-24a"></script>
+<script src="js/angles-core.js?v=2026-12-24a"></script>
+<script src="js/angles.js?v=2026-12-24a"></script>
+<script src="js/tips.js?v=2026-12-24a"></script>
 <div id="printBox"></div>
 </body>
 </html>

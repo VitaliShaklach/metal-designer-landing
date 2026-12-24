@@ -41,7 +41,7 @@ test('мастерская по умолчанию открывает Овчар
   await dog7Ready(page);
   await expect(page.locator('#modelSel')).toBeVisible();
   await expect(page.locator('#modelSel')).toHaveValue('shepherd');
-  await expect(page.locator('#modelSel option')).toHaveText(['Конь', 'Овчарка', 'Овчарка плюс']);   // #232: третья модель
+  await expect(page.locator('#modelSel option')).toHaveText(['Конь', 'Овчарка', 'Овчарка плюс', 'Боня']);   // #232: третья модель, #287: четвёртая
   await expect(page.locator('#mName')).toBeHidden();
   await expect(page.locator('#figSel')).toHaveValue('shepherd7_orig');
   expect(await options(page)).toEqual(['Овчарка 7 — оригинал', 'Разметка 14', 'Плиты 1. Из разметки 14']);

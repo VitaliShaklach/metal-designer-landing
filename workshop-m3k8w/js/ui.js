@@ -236,6 +236,7 @@ $('cSeamDark').addEventListener('change',e=>owSeamDarkSet(e.target.checked));doc
 $('cCrease').addEventListener('change',e=>{OW.creaseOn=e.target.checked;owRender();});$('cCreaseFree').addEventListener('change',e=>{OW.creaseFree=e.target.checked;owRender();});   // #193 «Изломы» и «Только без линии»
 $('cModel').addEventListener('change',e=>{OW.modelOn=e.target.checked;owRender();});   // #184 «Модель» у плоской фото-кальки: снята — только фото, модель заслоняет глубиной (owFlatUse)
 // #201 «Сетка пола»: по умолчанию включена, выбор помнится в браузере (shepherd-grid) — один на все фигуры, и на коня
+{const c=$('cFacet');c.checked=store('shepherd-facet')!=='0';c.addEventListener('change',()=>{store('shepherd-facet',c.checked?'1':'0');if(OW.on)owRender();});}   // линии граней у моделей «без цвета»: сняли — чистый гипс
 {const c=$('cGrid');c.checked=store('shepherd-grid')!=='0';gridShow(c.checked);c.addEventListener('change',()=>{store('shepherd-grid',c.checked?'1':'0');gridShow(c.checked);});}
 // #221 «Прозрачность»: плиты полупрозрачные, рёбра поверх (build3D, o.xray). Не запоминается, по умолчанию выключена. Клавиша X / Ч — без Ctrl, Meta, Alt, не в поле ввода и только когда галочка видна
 /* #225 галочка — в своей выпадашке «Прозрачность» (#xrayGrp): клавиша работает и при свёрнутой выпадашке, пока видна она сама (у оригинала и в режиме обводки её нет).
@@ -292,7 +293,7 @@ function perfUI(){$('cPerf').checked=!!ST.perf;$('cNotch').checked=!!ST.slotNotc
 let RT=0;const recalc=(fit,heavy)=>{clearTimeout(RT);RT=setTimeout(()=>heavy?later(()=>{compute();renderAll(fit);}):(compute(),renderAll(fit)),heavy?150:60);};
 $('figSel').addEventListener('change',e=>{const v=e.target.value;if(!v)return;FIG_WANT='';if(ST.orig&&v===ST.orig.back){origReturn();return;}if(v.startsWith('ver:'))loadVersion(v);else loadFigure(v);});
 // «Конь» и «Овчарка плюс» (#232) открываются с оригинала; «Овчарка» — с последней выбранной овчарки
-$('modelSel').addEventListener('change',e=>{const dog=store('shepherd-dog'),id={horse:'horse_orig',shepherdplus:'shepherdplus_orig'}[e.target.value]||(FIGURES[dog]&&figModel(dog)==='shepherd'?dog:'shepherd7_orig');figShow(id);loadFigure(id);});
+$('modelSel').addEventListener('change',e=>{const dog=store('shepherd-dog'),id={horse:'horse_orig',shepherdplus:'shepherdplus_orig',bonya:'bonya'}[e.target.value]||(FIGURES[dog]&&figModel(dog)==='shepherd'?dog:'shepherd7_orig');figShow(id);loadFigure(id);});
 $('bOpen').addEventListener('click',()=>$('fileIn').click());
 $('fileIn').addEventListener('change',e=>{if(e.target.files.length)openFile(e.target.files);e.target.value='';});   // #179: несколько файлов — модель и картинка текстуры
 $('bSave').addEventListener('click',save);$('bSave').addEventListener('click',()=>owNearSaved());   // #204: после «Сохранить» — «Близких мест: N — посмотреть»; сохранение идёт само, строка его не ждёт
@@ -731,6 +732,6 @@ function startFig(hash,saved){const hf=/f=([a-z0-9_]+)/.exec(hash||'');return hf
 if(/og/.test(location.hash)){document.body.classList.add('og');ST.nums=false;ST.small=false;$('cNums').checked=false;}
 metalUI();
 // сначала разметки из markup/ (нет каталога или сервера — просто без них), потом список «Фигура» и первая фигура
-markupLoad(['horse','shepherd']).catch(()=>{}).then(()=>{markupRelabel($('figSel'));verOptions();
+markupLoad(['horse','shepherd','bonya']).catch(()=>{}).then(()=>{markupRelabel($('figSel'));verOptions();
   if(typeof THREE==='undefined'){loading(true,'Не загрузилась 3D-библиотека — проверьте интернет');}
   else{figDog(store('shepherd-fig'));const f=startFig(location.hash,store('shepherd-fig'));figShow(f);loadFigure(f);}});

@@ -14,7 +14,7 @@ import threading
 import time
 
 MAX_BODY = 2 * 1024 * 1024
-DIRS = ('horse', 'shepherd')
+DIRS = ('horse', 'shepherd', 'bonya')
 # как в спеке плюс длинное тире: имя Овчарки 7 — «Овчарка 7 — оригинал»
 NAME_RE = re.compile(r'[\w .()\-—а-яА-ЯёЁ]{1,120}', re.ASCII)
 RESERVED = {'CON', 'PRN', 'AUX', 'NUL', *('COM%d' % i for i in range(1, 10)), *('LPT%d' % i for i in range(1, 10))}

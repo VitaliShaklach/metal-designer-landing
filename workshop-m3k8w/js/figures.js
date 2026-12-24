@@ -63,6 +63,12 @@ FIGURES.shepherdplus_gray={name:'Овчарка плюс — оригинал (�
    fallback нет нарочно: он открыл бы плиты старой модели. Не загрузилась — на экране остаётся прежняя фигура. Сравнение с фото — stat/ */
 FIGURES.shepherdplus2_zara={name:'Овчарка плюс 2 — хвост вытянут',model:'shepherdplus',file:{url:'models/shepherdplus/shepherd-plus-2-zara.glb',name:'Овчарка плюс 2 — хвост вытянут.glb',facets:true}};
 FIGURES.shepherdplus2_sabre={name:'Овчарка плюс 2 — хвост саблей',model:'shepherdplus',file:{url:'models/shepherdplus/shepherd-plus-2-sabre.glb',name:'Овчарка плюс 2 — хвост саблей.glb',facets:true}};
+// #287 «Боня»: вариант 28 со страницы «Эскизы», упрощённая из Meshy, 29, 30 с ошейником и 30; гранями, без линий и без запасной фигуры
+FIGURES.bonya={name:'Боня',model:'bonya',file:{url:'models/bonya/bonya-28.glb',name:'Боня.glb',facets:true}};
+FIGURES.bonya1={name:'Боня 1 (меши)',model:'bonya',file:{url:'models/bonya/bonya-1-meshi.glb',name:'Боня 1 (меши).glb',facets:true}};
+FIGURES.bonya2={name:'Боня 2',model:'bonya',file:{url:'models/bonya/bonya-29.glb',name:'Боня 2.glb',facets:true}};
+FIGURES.bonya3={name:'Боня 3 (ошейник)',model:'bonya',file:{url:'models/bonya/bonya-30-osheynik.glb',name:'Боня 3 (ошейник).glb',facets:true}};
+FIGURES.bonya4={name:'Боня 4',model:'bonya',file:{url:'models/bonya/bonya-30.glb',name:'Боня 4.glb',facets:true}};
 const SPP=[1,2,3,4];
 SPP.forEach(n=>{const id='shepherdplusp'+n,file='plates-'+id;FIGURES[id]={name:'Овчарка плюс — плиты '+n,model:'shepherdplus',H:810,poly:true,plaster:true,need:file,build:()=>modelPoly(id)};
   LAZY[file]={ok:()=>typeof MODELS_POLY!=='undefined'&&!!MODELS_POLY[id],wait:null};});
