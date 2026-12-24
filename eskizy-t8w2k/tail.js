@@ -51,7 +51,8 @@
 
   // Треугольники хвоста: Float32Array из троек вершин (x, y, z), по 9 чисел на грань.
   // base — описание хвоста (tail.json); shape — {ax, tip, more}, по умолчанию как в base; more — на сколько шире корень: 0 — как есть, 1 — вдвое
-  const mesh = (base, shape) => {
+  // seam — пришить к крупу: {sides: край выреза в крупе справа и слева, сверху вниз; end: точка под хвостом}. Тогда точек внутри крупа и веера нет, от края выреза к хвосту идут грани
+  const mesh = (base, shape, seam) => {
     shape = shape || base;
     const {fs, cu} = curve(shape.ax, base.sm), tip = shape.tip, more = shape.more || 0;
     // доли s0, s1 — от длины оси; ось стала длиннее или короче — пересчитываем, чтобы видимый корень остался на том же расстоянии от Q0
@@ -71,7 +72,7 @@
     const X = [], add = p => (X.push(p), X.length - 1), CH = {};
     for (const key of Object.keys(base.ch)) {
       const a = +key, b0 = s0 + (s1 - s0) * (1 - Math.sin(a * Math.PI / 180)) / 2;
-      for (const sg of Math.abs(a) === 90 ? [1] : [1, -1]) CH[a + ',' + sg] = [add(croup(key, more).map((c, i) => i ? c : sg * c)), ...base.ch[key].map((t, k) => {
+      for (const sg of Math.abs(a) === 90 ? [1] : [1, -1]) CH[a + ',' + sg] = [...seam ? [] : [add(croup(key, more).map((c, i) => i ? c : sg * c))], ...base.ch[key].map((t, k) => {
         const [tt, drop] = Array.isArray(t) ? t : [t, 0];
         const g = a + (Math.abs(a) === 90 || k === 0 ? 0 : base.jit * ((k % 2 === 0) === (a > 0) ? 1 : -1));
         return add(pt(b0 + (1 - b0) * tt, sg > 0 ? g : 180 - g, drop));
@@ -83,12 +84,17 @@
       const cc = ks.map(a => CH[a + ',' + sg] || CH[a + ',1']);
       for (let i = 0; i + 1 < cc.length; i++) T.push(...zip([...cc[i], e1], [...cc[i + 1], e1], X));
     }
+    const sewn = [];
+    if (seam) [1, -1].forEach((sg, n) => {
+      const A = seam.sides[n].map(add), B = [...ks.map(a => (CH[a + ',' + sg] || CH[a + ',1'])[0]), add(seam.end)], inA = new Set(A);
+      for (const t of zip(A, B, X)) sewn.push(t.filter(i => inA.has(i)).length === 2 === (sg > 0) ? t : [t[0], t[2], t[1]]);
+    });
     // корень: первые точки цепочек по кругу (верх → правый бок → низ → левый бок), веер к центру
     const ring = [...ks.map(a => CH[a + ',1'][0]), ...ks.slice().reverse().filter(a => Math.abs(a) !== 90).map(a => CH[a + ',-1'][0])];
-    const c = add([0, 1, 2].map(k => ring.reduce((s, i) => s + X[i][k], 0) / ring.length));
-    for (let i = 0; i < ring.length; i++) T.push([ring[i], ring[(i + 1) % ring.length], c]);
+    if (!seam) { const c = add([0, 1, 2].map(k => ring.reduce((s, i) => s + X[i][k], 0) / ring.length));
+    for (let i = 0; i < ring.length; i++) T.push([ring[i], ring[(i + 1) % ring.length], c]); }
     // грани смотрят наружу: от оси хвоста (ближайшей точки кривой) к центру грани
-    const out = new Float32Array(T.length * 9);
+    const out = new Float32Array((T.length + sewn.length) * 9);
     T.forEach((t, n) => {
       let [p, q, r] = t.map(i => X[i]);
       const m = [0, 1, 2].map(k => (p[k] + q[k] + r[k]) / 3);
@@ -99,6 +105,7 @@
       if (nrm[0] * o[0] + nrm[1] * o[1] + nrm[2] * o[2] < 0) [q, r] = [r, q];
       out.set([...p, ...q, ...r], n * 9);
     });
+    sewn.forEach((t, n) => out.set(t.flatMap(i => X[i]), (T.length + n) * 9));
     return out;
   };
 

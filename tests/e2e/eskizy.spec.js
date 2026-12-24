@@ -215,7 +215,7 @@ test('ноги: пять видов у 27, 28 и у «как была»; на д
   const errs = await open(page, '#' + B27), say = page.locator('#note');
   await page.click('[data-c="tq"]');
   const from = await eye(page);
-  for (const v of ['27', '28', 'prev']) {
+  for (const v of ['27', '28', '29', 'prev']) {
     await opt(page, 'muzzle', v);
     for (const [k, l] of [...LEGS.slice(1), 'asis'].entries()) {
       const id = `bonya-${l}-sabre-${v}`;
@@ -1413,7 +1413,7 @@ test('хвост «ползунками», «Ширина у корня»: ши�
     expect(far(P), wr + ' %: дальше середины').toEqual(far(A));
   }
   // первые точки хвоста — внутри крупа, при любой ширине и толщине
-  for (const v of ['0', '26', '27', '28', 'prev']) {
+  for (const v of ['0', '26', '27', '28', '29', 'prev']) {
     const body = sewn(vid(v), 'live');
     for (const wr of [60, 100, 150, 200]) for (const q of [{}, {w: 50, r: 40}, {w: 130, r: 130}]) expect(make({...q, wr}).filter(p => p[2] > -395 && !within(body, p)), `${v} ${wr} ${JSON.stringify(q)}`).toEqual([]);
   }
@@ -1421,7 +1421,7 @@ test('хвост «ползунками», «Ширина у корня»: ши�
 
 test('хвост «ползунками» растёт из крупа: просвета у корня нет, как ни двигай ползунки', () => {
   const sets = [{}, ...Object.entries(Tail.LIMITS).flatMap(([k, [a, b]]) => [{[k]: a}, {[k]: b}])];
-  for (const v of ['0', '12', '26', '27', '28', 'prev']) for (const [telo, l] of [[0], [-80], [80], ...(['27', '28'].includes(v) ? [[0, 'step'], [0, 'show']] : [])]) {
+  for (const v of ['0', '12', '26', '27', '28', '29', 'prev']) for (const [telo, l] of [[0], [-80], [80], ...(['27', '28'].includes(v) ? [[0, 'step'], [0, 'show']] : [])]) {
     const Q = sewn(vid(v), 'live'), B = bent(Q, {[axis('Туловище').id]: telo}), body = {V: l ? Bonya.legs(B, NOGI[l], v) : B, F: Q.F};
     for (const q of sets) {
       const sh = Tail.shape(TAIL, {...P0, ...q}), T = Tail.mesh(TAIL, sh), tail = {V: [...T].map((x, i) => x + [0, -50, -telo][i % 3]), F: [...Array(T.length / 3).keys()]}, {cu} = Tail.curve(sh.ax, TAIL.sm), empty = [];

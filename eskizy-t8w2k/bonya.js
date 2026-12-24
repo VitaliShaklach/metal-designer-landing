@@ -1,5 +1,5 @@
 // «Боня»: на каждый вид одна сетка — ноги «как была», хвост саблей. Остальные хвосты (hvosty.json) и ноги (nogi.json) страница добавляет сама,
-// поэтому 235 сочетаний — это 31 файл. Порядок один: хвост → ползунки (morph.js) → ноги.
+// поэтому 285 сочетаний — это 33 файла. Порядок один: хвост → ползунки (morph.js) → ноги.
 const Bonya = (() => {
   // хвост-заплатка: последние cut граней сетки меняем на грани T; −1−k — точка края M.hv[k], P — куда эти точки переставить. Сабля — без заплатки
   const sew = (M, T) => {
@@ -8,9 +8,16 @@ const Bonya = (() => {
     for (let i = 0; i < T.P.length; i += 4) for (let c = 0; c < 3; c++) V[3 * M.hv[T.P[i]] + c] = T.P[i + 1 + c];
     return {...M, V, F: [...M.F.slice(0, M.F.length - 3 * T.cut), ...T.F.map(i => i < 0 ? M.hv[-1 - i] : n + i)], tail: [n, T.V.length / 3]};
   };
+  // вырез в крупе под пришитый хвост: из заплатки хвоста «ползунками» убираем грани над её серединой. Ответ — оставшиеся грани, край выреза (номера точек, сверху вниз; x > 0 и x < 0) и точка под хвостом
+  const cut = M => {
+    const end = M.tail[0] + 1, sides = [[2, 15, 16, 19, 18], [2, 0, 1, 7, 3]].map(s => s.map(k => M.hv[k])), up = new Set([...sides.flat(), end]), F = [];
+    for (let i = 0; i < M.F.length; i += 3) { const t = M.F.slice(i, i + 3); if (!(t.includes(end) && t.every(k => up.has(k)))) F.push(...t); }
+    return {F, sides, end};
+  };
   // другие ноги: сдвиги точек прямо в V. Среди них нет ни хвоста, ни его края, ни головы. У вида, для которого поз не лепили, ничего не меняется.
-  // d — сдвиги на теле 27; у вида с другим телом они свои: d28
+  // d — сдвиги на теле 27; у вида с другим телом они свои: d28, d29
   const legs = (V, N, vid) => {
+    if (typeof N[vid] === 'string') vid = N[vid];            // ноги те же, что у другого вида: у 30 — как у 29
     const d = N['d' + vid] || N.d;
     (N[vid] || []).forEach((i, k) => { for (let c = 0; c < 3; c++) V[3 * i + c] += d[3 * k + c]; });
     return V;
@@ -20,6 +27,6 @@ const Bonya = (() => {
     const k = (far + near) / (far - near), t = [0, 0, 0, 2 * far * near / (far - near)];
     return [...a.map((x, i) => 2 * x / w - c[i]), ...b.map((x, i) => c[i] - 2 * x / h), ...c.map((x, i) => k * x - t[i]), ...c];
   };
-  return {sew, legs, proj};
+  return {sew, cut, legs, proj};
 })();
 if (typeof module !== 'undefined') module.exports = Bonya;

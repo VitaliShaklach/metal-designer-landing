@@ -13,11 +13,15 @@ const skin = new THREE.MeshLambertMaterial({color: 0xc9bcab, side: 2, polygonOff
 const dark = skin.clone(); dark.color.set(0x2f2621);         // тёмный глаз: грани T в файле сетки
 r.localClippingEnabled = true;
 const ink = new THREE.LineBasicMaterial({color: 0x3a312a});
+const strap = new THREE.MeshLambertMaterial({color: 0x9a5638, side: 2}), steel = new THREE.MeshLambertMaterial({color: 0xaeb4ba, side: 2});      // ошейник: лента и кольцо
 
 let LIST = null, CAMS = null, HV = null, NOGI = null, TB = null;      // состав страницы, камеры снимков, хвосты и ноги «Бони», хвост «ползунками»
 let st = null, dog = null;                                  // что на экране: выбор и его сетка
 let want = null;                                            // что нажали последним; пока сетка грузится, st прежний
 let v = 'free', lines = false, df = false, match = 0;         // v — выбранный режим: free или снимок, на который ложится модель (side, head, b16…); match — доля совпадения с контуром на снимке
+let collar = (q => q ? q[1] || 'brown' : '')(/[?&]collar(?:=(\w+))?/.exec(location.search));      // раздел «С ошейником»: вариант WORN в ошейнике (collar.js), в ссылке — ?collar (коричневый) или ?collar=gips. Нажали номер в «Вариантах Бони» — без него
+const WORN = '30', worn = () => !!collar && !!st && own(st.model) && st.opt.muzzle === WORN;
+const addr = id => history.replaceState(null, '', location.pathname + (worn() ? '?collar' + (collar === 'gips' ? '=gips' : '') : '') + '#' + id);
 let dir = 'side', part = 'all', left = null;                 // откуда смотрим и на что: all | head | eye; left — собака слева в «Сравнить»
 
 // ---------- собака
@@ -48,11 +52,19 @@ const shape = M => {
 const TAILK = [['L', 'Длина', '%', 97], ['top', 'Отвес сверху', '°', -8], ['bot', 'Назад внизу', '°', 19], ['up', 'Загиб кончика', '°', 0], ['r', 'Толщина у корня', '%', 87], ['wr', 'Ширина у корня', '%', 119], ['t', 'Толщина на кончике', '%', 52], ['w', 'Ширина', '%', 118]]
   .map(([id, name, unit, start]) => ({id, name, unit, start, min: Tail.LIMITS[id][0], max: Tail.LIMITS[id][1], step: 1}));
 const TP = Object.fromEntries(TAILK.map(a => [a.id, a.start]));
+// у варианта 30 хвост свой: пришит к крупу (у остальных приставлен), и ползунки начинают с других значений. Что человек сдвинул сам, при смене варианта не трогаем
+const SEWN = '30', START = {30: {L: 93, top: -1}}, START0 = {...TP};
+const starts = v => { for (const a of TAILK) { const x = (START[v] || {})[a.id] ?? START0[a.id]; if (TP[a.id] === a.start) TP[a.id] = x; a.start = x; } };
 const drop = q => { if (q) { s.remove(q); q.traverse(o => { if (o.geometry) o.geometry.dispose(); }); } };
 // собака на сцене по сетке M вместо прежней: зовём и при новом выборе, и при каждом движении ползунка
 const put = M => {
-  drop(dog); dog = figure(geo(shape(M), M.F, M.T)); dog.M = M;
-  if (TB && st.opt.tail === 'live') { const d = Morph.shift(); dog.add(dog.tail = figure(solid(Tail.mesh(TB, Tail.shape(TB, TP))))); dog.tail.position.set(0, d.y, d.z); }
+  const shaped = shape(M), live = TB && st.opt.tail === 'live', sewn = live && own(st.model) && st.opt.muzzle === SEWN && Bonya.cut(M), c = worn() && Collar.mesh(shaped, sewn ? sewn.F : M.F);      // ошейник — часть фигуры: шея под ним вырезана
+  drop(dog); dog = figure(c ? solid(c.body) : geo(shaped, sewn ? sewn.F : M.F, M.T)); dog.M = M;
+  if (live) {
+    const d = Morph.shift(), at = i => [shaped[3 * i], shaped[3 * i + 1] - d.y, shaped[3 * i + 2] - d.z];
+    dog.add(dog.tail = figure(solid(Tail.mesh(TB, Tail.shape(TB, TP), sewn && {sides: sewn.sides.map(a => a.map(at)), end: at(sewn.end)})))); dog.tail.position.set(0, d.y, d.z);
+  }
+  if (c) { const P = [...c.band, ...c.metal], q = figure(solid(P, c.band.length / 3)); q.children[0].material = collar === 'gips' ? [skin, skin] : [strap, steel]; dog.add(q); }
   s.add(dog);
 };
 
@@ -70,15 +82,16 @@ const show = async (next, note = '') => {
   try { M = await file(next); } catch (e) {
     if (want !== w) return;
     want = null; lost.mesh = 'Не загрузилось: ' + Pick.title(LIST, next) + (st ? '. Нажмите ещё раз.' : '. Выберите модель или обновите страницу.'); tell();
-    if (st) history.replaceState(null, '', '#' + Pick.id(LIST, st));
+    if (st) addr(Pick.id(LIST, st));
     return;
   }
   if (want !== w) return;
   if (st && part !== 'all') { const d = HEAD(next.model).sub(HEAD(st.model)); cam.position.add(d); oc.target.add(d); }      // крупный план — за головой новой модели
   st = next; want = null; if (vid(st).full) num = st.opt.muzzle;
+  starts(own(st.model) ? st.opt.muzzle : '');
   put(own(st.model) ? Bonya.sew(M, HV[M.telo][st.opt.tail]) : M);
-  lost.mesh = ''; $('note').textContent = note; $('note').hidden = !note; $('title').textContent = Pick.title(LIST, st);
-  history.replaceState(null, '', '#' + id);
+  lost.mesh = ''; $('note').textContent = note; $('note').hidden = !note; $('title').textContent = Pick.title(LIST, st) + (worn() ? collar === 'gips' ? ' · ошейник гипсовый' : ' · ошейник коричневый' : '');
+  addr(id);
   panel(); draw(); document.body.dataset.shown = id;
   ahead(st);
 };
@@ -92,9 +105,9 @@ const ahead = async from => {
 
 // ---------- панель
 const aim = () => want ? want.st : st || Pick.parse(LIST, location.hash);      // что выбрано с учётом ещё не загруженного
-const choose = (key, value) => { const c = Pick.choose(LIST, aim(), key, value); show(c.st, c.note); };
+const choose = (key, value, on = key === 'muzzle' ? '' : collar) => { collar = on; const c = Pick.choose(LIST, aim(), key, value); show(c.st, c.note); };
 const vid = q => LIST.options.find(g => g.id === 'muzzle').items.find(i => i.id === q.opt.muzzle);      // вид морды; у номеров «Бони» есть full — «вариант 12»
-let num = '28';                                              // последний показанный номер: его возвращает «Морда Бони»
+let num = '30';                                              // последний показанный номер: его возвращает «Морда Бони»
 const button = (text, data, onclick) => { const b = el('button', {type: 'button', textContent: text, onclick}); Object.assign(b.dataset, data); return b; };
 // подпись ползунка: «+1,5 см», «−3 см», «0» — у тех, что ходят от нуля в обе стороны; у остальных — само значение: «90 %», «−5°»
 const say = ({unit, min, start}, x) => {
@@ -111,7 +124,7 @@ const sliders = (id, list, val, reset) => {
   const back = button('Сбросить ползунки', {}, () => { reset(); if (back.matches(':focus-visible')) rows[0].i.focus(); redo(); });      // кнопка сейчас станет серой: с клавиатуры — на первый ползунок
   const sync = () => { for (const {a, i, o} of rows) { i.value = val[a.id]; o.textContent = say(a, val[a.id]); } back.disabled = list.every(a => val[a.id] === a.start); };
   sync();
-  return el('div', {id}, ...rows.map(({a, i, o}) => el('label', {className: 'knob'}, el('span', {textContent: a.name}), i, o)), back);
+  return Object.assign(el('div', {id}, ...rows.map(({a, i, o}) => el('label', {className: 'knob'}, el('span', {textContent: a.name}), i, o)), back), {sync});
 };
 const build = () => {
   const [legs, tail, muzzle] = LIST.options, sect = (title, ...kids) => el('section', {}, el('h2', {textContent: title}), ...kids);
@@ -120,9 +133,11 @@ const build = () => {
   const head = sect(muzzle.name, opts(muzzle, muzzle.items.filter(i => !i.full)), morph('morph', 'head')), body = sect('Тело и уши', morph('bodyk', 'body'));
   head.querySelector('.btns').append(Object.assign(button('Морда Бони', {}, () => choose('muzzle', vid(aim()).full ? aim().opt.muzzle : num)), {id: 'boni'}));
   body.id = 'body';
+  const osh = sect('С ошейником', el('div', {className: 'btns'}, ...[['brown', 'коричневый'], ['gips', 'гипсовый']].map(([id, name]) => button(name, {collar: id}, () => choose('muzzle', WORN, id))))); osh.id = 'collar';
   $('pick').append(
     sect('Модель', el('div', {className: 'btns'}, ...LIST.models.map(m => button(m.name, {model: m.id}, () => choose('model', m.id))))),
     sect('Варианты Бони', opts(muzzle, muzzle.items.filter(i => i.full), 'nums'), el('p', {id: 'cap', role: 'status'})),
+    osh,
     sect(legs.name, opts(legs, legs.items), morph('legsk', 'legs')),
     sect(tail.name, opts(tail, tail.items), sliders('tailk', TAILK, TP, () => TAILK.forEach(a => { TP[a.id] = a.start; })), morph('sabrek', 'tail')),
     body, head);
@@ -141,7 +156,7 @@ const panel = () => {
   // раздел, где выбирать не из чего, не показываем: морда у «Было» и «Оригинала» одна, номеров нет
   all('#pick section').forEach(x => { const b = [...x.querySelectorAll('[data-opt]')]; if (b.length) x.hidden = b.filter(i => !i.hidden).length < 2; });
   const mine = own(now.model), num = !!(v && v.full);
-  $('body').hidden = $('legsk').hidden = !mine; $('tailk').hidden = !(st && st.opt.tail === 'live'); $('sabrek').hidden = !(mine && st && st.opt.tail === 'sabre'); $('morph').hidden = !num;
+  $('body').hidden = $('legsk').hidden = $('collar').hidden = !mine; all('[data-collar]').forEach(b => press(b, worn() && b.dataset.collar === collar)); if (worn()) press(document.querySelector(`[data-opt="muzzle"][data-val="${WORN}"]`), false); $('tailk').hidden = !(st && st.opt.tail === 'live'); $('tailk').sync(); $('sabrek').hidden = !(mine && st && st.opt.tail === 'sabre'); $('morph').hidden = !num;
   document.querySelector('[data-k="guby"]').disabled = num && !Morph.lip(dog.M);      // у номера 0 рот другой
   press($('boni'), num); $('cap').textContent = v && v.note || '';
 };
@@ -186,7 +201,7 @@ const free = () => {
 // ---------- «Сравнить»: показанная собака остаётся слева какая есть, с ползунками и хвостом; справа — такая же, дальше меняется она
 const tag = () => {                                          // подпись половины: «Вариант 27 · шаг», «Морда как была», «Было»
   const i = vid(st), legs = LIST.options.find(g => g.id === 'legs').items.find(l => l.id === st.opt.legs);
-  return (own(st.model) ? (i.full ? 'Вариант ' : 'Морда ') + i.name : LIST.models.find(m => m.id === st.model).name) + (legs.id === 'asis' ? '' : ' · ' + legs.name);
+  return (own(st.model) ? (i.full ? 'Вариант ' : 'Морда ') + i.name : LIST.models.find(m => m.id === st.model).name) + (legs.id === 'asis' ? '' : ' · ' + legs.name) + (worn() ? collar === 'gips' ? ' · ошейник гипсовый' : ' · ошейник коричневый' : '');
 };
 $('cmp').onclick = () => {
   if (left) { drop(left); left = null; dog.visible = true; }

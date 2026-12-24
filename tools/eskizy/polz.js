@@ -18,7 +18,7 @@ corners('27', 'sabre', '', 'морда', of('head'), [...Array(32).keys()]);
 const TB = [0, 127, 85, 42, 99, 28];
 corners('27', 'sabre', '', 'тело и ноги', of('legs', 'body'), TB);
 // все ползунки хвоста сразу не проверяем: длинный и сильно загнутый вниз хвост доходит до задних лап — это видно на странице
-for (const v of ['27', '28']) for (const p in NG) { put(v, 'sabre', p, '', {}); edges(v, 'sabre', p, of('legs', 'body', 'tail')); corners(v, 'sabre', p, 'тело и ноги', of('legs', 'body'), TB); }
+for (const v of ['27', '28', '29', '30']) for (const p in NG) { put(v, 'sabre', p, '', {}); edges(v, 'sabre', p, of('legs', 'body', 'tail')); corners(v, 'sabre', p, 'тело и ноги', of('legs', 'body'), TB); }
 for (const t of ['live', 'down', 'out', 'bonya']) { put('27', t, '', '', {}); edges('27', t, '', of('legs', 'body')); }
 for (const p in NG) { put('27', 'down', p, '', {}); edges('27', 'down', p, of('legs', 'body').filter(a => ['dlina', 'telo'].includes(a.id))); }      // опущенный хвост ближе всех к ногам
 process.stdout.write(JSON.stringify({F, out}));
