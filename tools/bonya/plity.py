@@ -79,15 +79,16 @@ def orient(V,Pl,ring=()):                       # один обход у все�
     if s<0: Pl=[p[::-1] for p in Pl]
     return Pl,bad,len(seen)
 # ---------- ближайшая точка поверхности: треугольники T (n,3,3), точки X → точка, номер треугольника, барицентры, расстояние
-def closest(T,X,chunk=1500):
-    out=[]
-    A,B,C=T[:,0],T[:,1],T[:,2];ab,ac,bc=B-A,C-A,C-B;d=lambda a,b:np.einsum('...i,...i',a,b);ab2,ac2,bc2=d(ab,ab),d(ac,ac),d(bc,bc);abc=d(ab,ac)
+def closest(T,X,chunk=1500):                     # точный перебор, но только тех треугольников, что могут оказаться ближайшими (по шару вокруг треугольника)
+    from scipy.spatial.distance import cdist
+    out=[];c=T.mean(1);r=np.linalg.norm(T-c[:,None],axis=2).max(1);d=lambda a,b:np.einsum('ij,ij->i',a,b)
     for s in range(0,len(X),chunk):
-        x=X[s:s+chunk,None];ap=x-A;d1,d2=d(ab,ap),d(ac,ap);den=np.maximum(ab2*ac2-abc**2,1e-12);v=(ac2*d1-abc*d2)/den;w=(ab2*d2-abc*d1)/den;inn=(v>=0)&(w>=0)&(v+w<=1)
+        x0=X[s:s+chunk];L=cdist(x0,c);ub=np.minimum(L.min(1),cdist(x0,T.reshape(-1,3)).min(1));i,j=np.nonzero(L-r<=ub[:,None]+1e-9);x=x0[i];A,B,C=T[j,0],T[j,1],T[j,2];ab,ac,bc=B-A,C-A,C-B;ab2,ac2,bc2,abc=d(ab,ab),d(ac,ac),d(bc,bc),d(ab,ac)
+        ap=x-A;d1,d2=d(ab,ap),d(ac,ap);den=np.maximum(ab2*ac2-abc**2,1e-12);v=(ac2*d1-abc*d2)/den;w=(ab2*d2-abc*d1)/den;inn=(v>=0)&(w>=0)&(v+w<=1)
         t1=np.clip(d1/np.maximum(ab2,1e-12),0,1);t2=np.clip(d2/np.maximum(ac2,1e-12),0,1);t3=np.clip(d(bc,x-B)/np.maximum(bc2,1e-12),0,1);z=0*t1
-        S=np.stack([np.stack([1-v-w,v,w],-1),np.stack([1-t1,t1,z],-1),np.stack([1-t2,z,t2],-1),np.stack([z,1-t3,t3],-1)])       # (4,x,t,3)
-        q=S[...,0,None]*A+S[...,1,None]*B+S[...,2,None]*C;D=((q-x)**2).sum(-1);D[0][~inn]=1e18;k=D.argmin(0);r,c=np.indices(k.shape);D=D[k,r,c];j=D.argmin(1);i=np.arange(len(j));k=k[i,j]
-        out.append((q[k,i,j],j,S[k,i,j],np.sqrt(D[i,j])))
+        S=np.stack([np.stack([1-v-w,v,w],-1),np.stack([1-t1,t1,z],-1),np.stack([1-t2,z,t2],-1),np.stack([z,1-t3,t3],-1)])       # (4,пара,3)
+        q=S[...,0,None]*A+S[...,1,None]*B+S[...,2,None]*C;D=((q-x)**2).sum(-1);D[0][~inn]=1e18;k=D.argmin(0);p=np.arange(len(i));D=D[k,p];st=np.r_[0,np.nonzero(np.diff(i))[0]+1];m=np.minimum.reduceat(D,st);h=np.nonzero(D==m[i])[0];h=h[np.r_[True,np.diff(i[h])>0]]
+        out.append((q[k[h],h],j[h],S[k[h],h],np.sqrt(D[h])))
     return [np.concatenate(o) for o in zip(*out)]
 def near(T,X,C):                                # то же, но только среди треугольников C[i] — быстро внутри подгонки
     A,B,D_=T[C,0],T[C,1],T[C,2];x=X[:,None];ab,ac,bc=B-A,D_-A,D_-B;d=lambda a,b:np.einsum('...i,...i',a,b);ab2,ac2,bc2,abc=d(ab,ab),d(ac,ac),d(bc,bc),d(ab,ac)
@@ -95,8 +96,9 @@ def near(T,X,C):                                # то же, но только �
     S=np.stack([np.stack([1-v-w,v,w],-1),np.stack([1-t1,t1,z],-1),np.stack([1-t2,z,t2],-1),np.stack([z,1-t3,t3],-1)]);q=S[...,0,None]*A+S[...,1,None]*B+S[...,2,None]*D_;D=((q-x)**2).sum(-1);D[0][~inn]=1e18
     n,k=D.shape[1:];D=D.transpose(1,0,2).reshape(n,-1);j=D.argmin(1);i=np.arange(n);a,b=j//k,j%k;return q[a,i,b],C[i,b],S[a,i,b],np.sqrt(D[i,j])
 def cand(T,X,K=14):                             # ближайшие K треугольников к точке — по самим треугольникам
+    from scipy.spatial.distance import cdist
     out=[];K=min(K,len(T));Q=np.concatenate([T,T.mean(1,keepdims=True),(T+np.roll(T,1,1))/2],1)         # углы, середины сторон, середина
-    for s in range(0,len(X),2000): D=((X[s:s+2000,None,None]-Q)**2).sum(-1).min(-1);out.append(np.argpartition(D,K-1,1)[:,:K])
+    for s in range(0,len(X),2000): D=cdist(X[s:s+2000],Q.reshape(-1,3)).reshape(-1,len(T),Q.shape[1]).min(-1);out.append(np.argpartition(D,K-1,1)[:,:K])
     return np.concatenate(out)
 def sample(V,F,m,seed=1):
     r=np.random.default_rng(seed);T=V[F];n=np.cross(T[:,1]-T[:,0],T[:,2]-T[:,0]);a=np.linalg.norm(n,axis=1);j=r.choice(len(T),m,p=a/a.sum());u=r.random((m,2));f=u.sum(1)>1;u[f]=1-u[f]
@@ -110,7 +112,7 @@ def edges_ring(S,guides):                       # грани, что стоят 
             if g: out.append((i,{p[k-1],p[k]},*g))
     return out
 def tilt(V,p,c,m,NRM): n=area(V[p]);n/=np.linalg.norm(n);return np.degrees(np.arctan2(n@NRM,n@m))
-def fit(S,form,m=5000,it=34,wf=1.6,reach=40,guides=None,NRM=None,lim=7.2,wp0=1.,grow=1.3,mu=3.):   # mu — не дальше от прошлого шага
+def fit(S,form,m=5000,it=34,wf=1.6,reach=40,guides=None,NRM=None,lim=7.2,wp0=1.,grow=1.3,mu=3.,gr=1.2):   # mu — не дальше от прошлого шага
     FV,FF=form;k=FV[FF].mean(1)[:,0]>=-1;X,XN=sample(FV,FF[k],m);V=S.V.copy();n=len(V);Pl=S.Pl;F,own=tris(V,Pl);half=set(S.half)
     ED=sorted({tuple(sorted((p[k-1],p[k]))) for p in Pl for k in range(len(p))});RE=edges_ring(S,guides) if guides else []
     for s in range(it):
@@ -136,7 +138,7 @@ def fit(S,form,m=5000,it=34,wf=1.6,reach=40,guides=None,NRM=None,lim=7.2,wp0=1.,
             if abs(a-np.degrees(a2))<1e-6: continue
             nv=np.cos(a2)*mm+np.sin(a2)*NRM
             for j in Pl[i]:
-                if j not in e: add([j],[nv],nv@c,1.2*1.2**s)
+                if j not in e: add([j],[nv],nv@c,1.2*gr**s)
         V=np.linalg.solve(A,b).reshape(-1,3);V=(V+V[S.mir]*[-1,1,1])/2
     for _ in range(300):                        # дотянуть до ровного: малый шаг к плоскости, крепкие почти не двигаются
         D=np.zeros_like(V);c=np.zeros(n)+1e-9;mx=0
@@ -185,7 +187,7 @@ def faces(V,Pl,deg=1.):                         # сколько плоских 
         if len(l)==2 and N[l[0]]@N[l[1]]>np.cos(np.radians(deg)): r[f(l[0])]=f(l[1])
     return len({f(i) for i in range(len(Pl))}),E,N
 def otkhod(V,F,form,m=12000): X,_=sample(*form,m,7);return closest(V[F],X)[3],X
-TOE=re.compile(r"b?[tguh]\d'?$")                # точки пальцев: их грани узкие нарочно
+TOE=re.compile(r"(b?[tguh]\d|[cs][tu]\d[ab]?)'?$")                # точки пальцев: их грани узкие нарочно
 def report(S,form,cap,small,anchors=(),guides=None,NRM=None,lim=7.5):
     V,Pl=S.V,S.Pl;F,own=tris(V,Pl);n,E,N=faces(V,Pl);b=bent(V,Pl);d,X=otkhod(V,F,form);mv=np.linalg.norm(V-S.V0,axis=1);R=inter(V,F);nm=lambda i:S.nm[i];W=[width(V[p]) for p in Pl];val=Counter(i for p in Pl for i in p)
     print('граней %d (плит в списке %d, потолок %d) | гнутых >0,3 мм: %d, хуже всех %.3f | пересечений %d %s'%(n,len(Pl),cap,(b>.3).sum(),b.max(),len(R),[('-'.join(map(nm,Pl[own[a]])),'-'.join(map(nm,Pl[own[c]]))) for a,c in R][:4]))

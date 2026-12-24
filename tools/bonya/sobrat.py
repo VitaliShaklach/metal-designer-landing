@@ -17,7 +17,7 @@ def place(kind):                                # место точки: у ве
 def make(kind,n,it=34,m=5000,wf=None,fn=None):
     S=Part(fn or f'tools/bonya/{kind}-{n}.txt',place(kind),styk.ring());S.Pl,bad,seen=orient(S.V,S.Pl,[S.ix[k] for k in styk.RING]+[S.ix[k+"'"] for k in styk.RING])
     if bad or seen<len(S.Pl): print('НЕ ЗАМКНУТО: рёбра не у двух граней',[('-'.join(S.nm[i] for i in e),k) for e,k in bad][:14],'обошли',seen,'из',len(S.Pl));return S,False
-    fit(S,form(kind),m=m,it=it,wf=wf or dict(golova=3,telo=1.6)[kind],mu=dict(golova=1,telo=3)[kind],guides=styk.guides(),NRM=styk.NRM);return S,True
+    fit(S,form(kind),m=m,it=it,wf=wf or dict(golova=3,telo=1.6)[kind],mu=dict(golova=1,telo=3)[kind],gr=1.3 if kind=='telo' and n>200 else 1.2,guides=styk.guides(),NRM=styk.NRM);return S,True
 if __name__=='__main__':
     kind,n=sys.argv[1],int(sys.argv[2]);S,ok=make(kind,n)
     if ok:
