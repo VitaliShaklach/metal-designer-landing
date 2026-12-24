@@ -110,7 +110,7 @@ def edges_ring(S,guides):                       # грани, что стоят 
             if g: out.append((i,{p[k-1],p[k]},*g))
     return out
 def tilt(V,p,c,m,NRM): n=area(V[p]);n/=np.linalg.norm(n);return np.degrees(np.arctan2(n@NRM,n@m))
-def fit(S,form,m=5000,it=34,wf=1.6,reach=40,guides=None,NRM=None,lim=6.5):
+def fit(S,form,m=5000,it=34,wf=1.6,reach=40,guides=None,NRM=None,lim=7.2,wp0=1.,grow=1.3,mu=3.):   # mu — не дальше от прошлого шага
     FV,FF=form;k=FV[FF].mean(1)[:,0]>=-1;X,XN=sample(FV,FF[k],m);V=S.V.copy();n=len(V);Pl=S.Pl;F,own=tris(V,Pl);half=set(S.half)
     ED=sorted({tuple(sorted((p[k-1],p[k]))) for p in Pl for k in range(len(p))});RE=edges_ring(S,guides) if guides else []
     for s in range(it):
@@ -122,8 +122,8 @@ def fit(S,form,m=5000,it=34,wf=1.6,reach=40,guides=None,NRM=None,lim=6.5):
             j=(3*np.asarray(ids)[:,None]+np.arange(3)).ravel();c=np.asarray(co).ravel();A[np.ix_(j,j)]+=w*w*np.outer(c,c);b[j]+=w*w*c*y
         g=wf*np.sqrt(n*3/max(1,ok.sum()));I=np.nonzero(ok)[0];TT=F[t[I]];J=(3*TT[:,:,None]+np.arange(3)).reshape(len(I),9);C=(ba[I][:,:,None]*nn[I][:,None]).reshape(len(I),9);Y=(X[I]*nn[I]).sum(1)
         np.add.at(A,(J[:,:,None].repeat(9,2),J[:,None].repeat(9,1)),g*g*C[:,:,None]*C[:,None]);np.add.at(b,J,g*g*C*Y[:,None])
-        d=np.repeat(S.w**2,3);A[np.arange(3*n),np.arange(3*n)]+=d;b+=d*S.V0.ravel()
-        wp=.4*1.36**s
+        d=np.repeat(S.w**2,3);A[np.arange(3*n),np.arange(3*n)]+=d+mu*mu;b+=d*S.V0.ravel()+mu*mu*V.ravel()
+        wp=wp0*grow**s
         for i,k in ED:
             L=np.linalg.norm(S.V0[i]-S.V0[k]);we=min(4,60/L)
             for c in range(3): e=np.zeros(3);e[c]=1;add([i,k],[e,-e],S.V0[i,c]-S.V0[k,c],we*.5)
@@ -132,7 +132,7 @@ def fit(S,form,m=5000,it=34,wf=1.6,reach=40,guides=None,NRM=None,lim=6.5):
             nv=normal(V[p]);M=np.eye(len(p))-1/len(p)
             for r in M: add(p,r[:,None]*nv,0,wp)
         for i,e,c,mm,t in RE:                   # у стыка — не дальше lim от направляющей
-            a=tilt(V,Pl[i],c,mm,NRM);a2=np.radians(np.clip(a,t-lim,t+lim))
+            a=tilt(V,Pl[i],c,mm,NRM);a2=np.radians(a+np.clip(np.clip(a,t-lim,t+lim)-a,-4,4))   # не больше 4° за шаг: иначе грань уводит соседей
             if abs(a-np.degrees(a2))<1e-6: continue
             nv=np.cos(a2)*mm+np.sin(a2)*NRM
             for j in Pl[i]:
@@ -185,12 +185,13 @@ def faces(V,Pl,deg=1.):                         # сколько плоских 
         if len(l)==2 and N[l[0]]@N[l[1]]>np.cos(np.radians(deg)): r[f(l[0])]=f(l[1])
     return len({f(i) for i in range(len(Pl))}),E,N
 def otkhod(V,F,form,m=12000): X,_=sample(*form,m,7);return closest(V[F],X)[3],X
+TOE=re.compile(r"b?[tguh]\d'?$")                # точки пальцев: их грани узкие нарочно
 def report(S,form,cap,small,anchors=(),guides=None,NRM=None,lim=7.5):
     V,Pl=S.V,S.Pl;F,own=tris(V,Pl);n,E,N=faces(V,Pl);b=bent(V,Pl);d,X=otkhod(V,F,form);mv=np.linalg.norm(V-S.V0,axis=1);R=inter(V,F);nm=lambda i:S.nm[i];W=[width(V[p]) for p in Pl];val=Counter(i for p in Pl for i in p)
     print('граней %d (плит в списке %d, потолок %d) | гнутых >0,3 мм: %d, хуже всех %.3f | пересечений %d %s'%(n,len(Pl),cap,(b>.3).sum(),b.max(),len(R),[('-'.join(map(nm,Pl[own[a]])),'-'.join(map(nm,Pl[own[c]]))) for a,c in R][:4]))
     print('отход: медиана %.1f, 95 %% %.1f, хуже всех %.1f у %s'%(np.median(d),np.quantile(d,.95),d.max(),X[d.argmax()].round().astype(int).tolist()))
     a=[(k,mv[S.ix[k]].round(1)) for k in anchors if mv[S.ix[k]]>1];print('опорные дальше 1 мм:',a or 'нет','| ушли дальше всех:',[(nm(i),mv[i].round(1)) for i in np.argsort(-mv) if not nm(i).endswith("'")][:8])
-    th=[('-'.join(map(nm,Pl[i])),round(W[i],1)) for i in np.argsort(W) if W[i]<small and i in set(S.half)];print('уже %g мм:'%small,th[:10] or 'нет','| в точке больше семи линий:',[(nm(i),c) for i,c in val.items() if c>7] or 'нет')
+    th=[('-'.join(map(nm,Pl[i])),round(W[i],1)) for i in np.argsort(W) if W[i]<small and i in set(S.half) and not any(TOE.match(nm(j)) for j in Pl[i])];print('уже %g мм:'%small,th[:10] or 'нет','| в точке больше семи линий:',[(nm(i),c) for i,c in val.items() if c>7] or 'нет')
     if guides: T=[('-'.join(sorted(S.nm[j] for j in e)),round(float(tilt(V,Pl[i],c,mm,NRM)-t),1)) for i,e,c,mm,t in edges_ring(S,guides) if i in set(S.half)];print('у стыка от направляющей (можно %g°):'%lim,T,'| ДАЛЬШЕ:' if any(abs(x)>lim+.05 for _,x in T) else '| хорошо',[k for k,x in T if abs(x)>lim+.05] or '')
     return dict(n=n,bent=float(b.max()),inter=len(R),med=float(np.median(d)),q95=float(np.quantile(d,.95)),mx=float(d.max()))
 def save(S,name,fn,extra=None):
