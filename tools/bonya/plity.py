@@ -141,7 +141,7 @@ def fit(S,form,m=5000,it=34,wf=1.6,reach=40,guides=None,NRM=None,lim=7.2,wp0=1.,
                 if j not in e: add([j],[nv],nv@c,1.2*gr**s)
         V=np.linalg.solve(A,b).reshape(-1,3);V=(V+V[S.mir]*[-1,1,1])/2
     V[S.w>1e3]=S.V0[S.w>1e3]                    # точки стыка — ровно на место: голова и тело встают без щели
-    for _ in range(300):                        # дотянуть до ровного: малый шаг к плоскости, крепкие почти не двигаются
+    for _ in range(4000):                       # дотянуть до ровного (обычно хватает сотни): малый шаг к плоскости, крепкие почти не двигаются
         D=np.zeros_like(V);c=np.zeros(n)+1e-9;mx=0
         for p in Pl:
             if len(p)<4: continue
