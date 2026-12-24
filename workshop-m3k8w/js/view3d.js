@@ -115,7 +115,7 @@ function build3D(M3,R,o){if(!ok)return;req3D();while(root.children.length){const
   if(o.nums)R.parts.forEach(p=>{if(XO&&!XO.has(p.id))return;const el=document.createElement('span');el.className='pno'+(p.id===o.sel?' on':'');el.textContent=p.no;const l=new THREE.CSS2DObject(el);
     l.position.set(...V3.add(partLabelPt(p,M3),V3.mul(p.n,3)));l.userData.n=p.n;root.add(l);LBL.push(l);});}
 // номера — только у граней, повёрнутых к камере
-function lblVis(){const cp=curCam().position;LBL.forEach(l=>{const p=l.position,n=l.userData.n,v=(cp.x-p.x)*n[0]+(cp.y-p.y)*n[1]+(cp.z-p.z)*n[2];l.visible=v>0;});}
+function lblVis(){const cp=curCam().position;LBL.forEach(l=>{const p=l.position,n=l.userData.n,v=(cp.x-p.x)*n[0]+(cp.y-p.y)*n[1]+(cp.z-p.z)*n[2];l.visible=v>0;});if(typeof sbNums==='function')sbNums();}
 /* up — «вверх» камеры в конце полёта (#220): fitBox ставит (0, 1, 0), остальные перелёты — вертикаль (0, ±1, 0) по знаку текущего up.y: перевёрнутая фигура так и долетает вверх ногами,
    но без крена (иначе после перелёта к детали или вдоль шва с наклонной камеры фигура лежит набок и мышью не выравнивается). «Вверх» поворачивается плавно (upTurn), без рывка */
 const UPQ=typeof THREE!=='undefined'?new THREE.Quaternion():null;

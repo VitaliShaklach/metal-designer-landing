@@ -24,7 +24,7 @@ test('horsep: пункты выпадашки — сразу за «Конь н�
 // #211 состав списка: только конь (оригинал и все круги из HP) и Овчарка 7 (оригинал, плиты из S7P); ни одной ссылки на отсутствующее
 test('состав FIGURES: horse_orig, все horsepN из HP, shepherd7_orig, shepherd7pN из S7P, «Овчарка плюс» (оригинал, круги SPP и две «Овчарка плюс 2»), пять Бонь — и больше ничего',()=>{
   const HP=J(run('HP')),S7=J(run('S7P')),SPP=J(run('SPP'));assert.ok(HP.length>=9&&S7.length>=1&&SPP.length>=1);
-  const want=['horse_orig',...HP.map(n=>'horsep'+n),'shepherd7_orig',...S7.map(n=>'shepherd7p'+n),'shepherdplus_orig','shepherdplus_gray',...SPP.map(n=>'shepherdplusp'+n),'shepherdplus2_zara','shepherdplus2_sabre','bonya','bonya1','bonya2','bonya3','bonya4'].sort();
+  const want=['horse_orig',...HP.map(n=>'horsep'+n),'shepherd7_orig',...S7.map(n=>'shepherd7p'+n),'shepherdplus_orig','shepherdplus_gray',...SPP.map(n=>'shepherdplusp'+n),'shepherdplus2_zara','shepherdplus2_sabre','bonya','bonya1','bonya2','bonya3','bonya4','bonya_sobrat'].sort();
   assert.deepStrictEqual(J(run('Object.keys(FIGURES)')).sort(),want);
   want.forEach(id=>assert.ok(['horse','shepherd','shepherdplus','bonya'].includes(run(`figModel('${id}')`)),id));});
 // #232 «Овчарка плюс»: оригинал из файла модели (без линий — файла линий нет) и круги плит в размере модели, 810 мм

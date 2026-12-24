@@ -58,7 +58,7 @@ test('MSTO.local: версия только в памяти, на сервер �
 
 test('ui.js: «Сохранить» — без скачивания, если сервер записал; иначе скачивание и «файл только скачан»; старт после markupLoad; VSTO нет',()=>{
   const ui=fs.readFileSync(JS+'ui.js','utf8');assert.match(ui,/if\(!wrote\)saveBlob\(file/);assert.match(ui,/файл только скачан/);
-  assert.match(ui,/markupLoad\(\['horse','shepherd'\]\)\.catch\(\(\)=>\{\}\)\.then\(/);assert.doesNotMatch(ui,/VSTO/);assert.match(fs.readFileSync(JS+'owork.js','utf8'),/MSTO\.local\(/);});
+  assert.match(ui,/markupLoad\(\['horse','shepherd','bonya'\]\)\.catch\(\(\)=>\{\}\)\.then\(/);assert.doesNotMatch(ui,/VSTO/);assert.match(fs.readFileSync(JS+'owork.js','utf8'),/MSTO\.local\(/);});
 
 test('подпись плит: horsep4 с plates.json {"horsep4":"Конь на стену.15"} → «Плиты 4. Из разметки 15», без записи → «Плиты 4»; «(10)» → «Из разметки (10)»',async()=>{
   const c=mk({fetch:net({'markup/horse/plates.json':JSON.stringify({horsep4:'Конь на стену.15',horsep1:'Конь на стену (10)'}),'markup/shepherd/plates.json':JSON.stringify({shepherd7p1:'Овчарка 7 — оригинал.14'})})});

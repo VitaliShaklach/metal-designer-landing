@@ -41,7 +41,7 @@ function owOpen(src,kind){origLeave();owDrop3D();
   document.body.classList.add('owview');$('origBox').hidden=false;$('cOrigTex').checked=false;$('cOrigTex').disabled=!(src.T&&src.tex);$('bSave').disabled=false;   // «Сохранить» — только разметка (owJSON, #176)
   $('origNote').textContent='Оригинал для обводки: модель как есть, расчёта нет';figShow(kind==='fig'?src.id:src.fig||'');
   if(typeof lightRig==='function')lightRig(true);owToneSet(+store('ow-tone')||1);owSeamWhite(store('ow-seam-white')==='1');   // #188 свет от камеры, «Тон гипса» и «Белые швы» (из браузера) — до сборки: материалы сразу в тоне и с цветом швов
-  owBuild(src);owThrUI();fitBox(OW.box,true);renderAll();msg('Оригинал для обводки: '+fmt(OW.F.length/3)+' '+plural(OW.F.length/3,'треугольник','треугольника','треугольников')+', расчёта нет');}
+  owBuild(src);owThrUI();if(!src.keep)fitBox(OW.box,true);renderAll();msg('Оригинал для обводки: '+fmt(OW.F.length/3)+' '+plural(OW.F.length/3,'треугольник','треугольника','треугольников')+', расчёта нет');}
 /* #207 «Пороги»: поля строятся из OW_THR (ow-thr.js) один раз, при входе — значения из браузера. Ввели — owThrSet приводит к пределам, в поле — приведённое, событие ow-thr на document (по нему пересчитываются кнопки) */
 const OW_THR_GRP={missLen:'miss',missGap:'miss',creaseAng:'crease',creaseLen:'crease',nearEnd:'near',crumb:'near',step:'near'};   // #218 поле порога — в секции своей кнопки (thrf-<секция>)
 function owThrUI(){const box=$('thrBox');if(!box)return;Object.keys(OW_THR).forEach(k=>{let i=$('thr-'+k);const t=OW_THR[k];
@@ -51,21 +51,22 @@ function owThrUI(){const box=$('thrBox');if(!box)return;Object.keys(OW_THR).forE
 /* #218 отметка у закрытой секции-выпадашки разметки: «· включены», «· 32 куска», «· 795» (у открытой CSS прячет) */
 function owFnBadge(){const t=(id,v)=>{const e=$(id);if(e)e.textContent=v?'· '+v:'';},m=OW.miss,n=OW.near;t('fnb-crease',OW.creaseOn?'включены':'');
   t('fnb-miss',m&&m.on&&m.o3===OW.o3?fmt(m.pieces.length)+' '+plural(m.pieces.length,'кусок','куска','кусков'):'');t('fnb-near',n&&n.key?String(n.spots.length):'');}
-function owLeave(){if(!OW.on)return;owDrop3D();if(typeof VIEW!=='undefined'&&VIEW.ortho)viewOrtho(false);if(typeof lightRig==='function')lightRig(false);Object.assign(OW,{on:false,fig:'',V:null,T:null,F:null,img:null,G:null,box:null,photos:[],free:[],snap:null,snapK:'',snapC:null,calka:'',seam:null});
+function owLeave(){if(!OW.on)return;owDrop3D();sbHide();if(typeof VIEW!=='undefined'&&VIEW.ortho)viewOrtho(false);if(typeof lightRig==='function')lightRig(false);Object.assign(OW,{on:false,fig:'',V:null,T:null,F:null,img:null,G:null,box:null,photos:[],free:[],snap:null,snapK:'',snapC:null,calka:'',seam:null});
   document.body.classList.remove('owview');$('origBox').hidden=true;$('modelRow').hidden=true;$('facetRow').hidden=true;$('seamWRow').hidden=true;$('cOrigTex').checked=true;$('cOrigTex').disabled=false;$('bSave').disabled=false;}   // «Текстура» — как была у вида #146 (по умолчанию включена)
-function owDrop3D(){owMkDrop();owMissDrop();OW.miss=null;owMissUI();owNearDrop();OW.near=null;owNearUI();owCreaseDrop();OW.crease=null;const o=OW.o3;if(!o)return;OW.o3=OW.mesh=null;if(typeof root!=='undefined'&&root){root.remove(o.mesh);root.remove(o.flat.g);}owFlatDrop(o.flat);o.flat.mg.dispose();o.flat.mh.dispose();o.geo.dispose();o.plaster.dispose();o.depth.dispose();o.basic.dispose();o.seam.dispose();if(o.mask)o.mask.dispose();if(o.tex)o.tex.dispose();if(o.edges){o.edges.geometry.dispose();o.edges.material.dispose();}o.photo.dispose();Object.values(o.ptex).forEach(t=>{t.dispose();if(t.mask)t.mask.dispose();});}   // #178: фото-калька и загруженные фото (#185: и маски швов); #184: плоская калька (плоскости и их материалы) и материал «только глубина»
+function owDrop3D(){owMkDrop();sbDrop();owMissDrop();OW.miss=null;owMissUI();owNearDrop();OW.near=null;owNearUI();owCreaseDrop();OW.crease=null;const o=OW.o3;if(!o)return;OW.o3=OW.mesh=null;if(typeof root!=='undefined'&&root){root.remove(o.mesh);root.remove(o.flat.g);}owFlatDrop(o.flat);o.flat.mg.dispose();o.flat.mh.dispose();o.geo.dispose();o.plaster.dispose();o.depth.dispose();o.basic.dispose();o.seam.dispose();if(o.mask)o.mask.dispose();if(o.tex)o.tex.dispose();if(o.edges){o.edges.geometry.dispose();o.edges.material.dispose();}o.photo.dispose();Object.values(o.ptex).forEach(t=>{t.dispose();if(t.mask)t.mask.dispose();});}   // #178: фото-калька и загруженные фото (#185: и маски швов); #184: плоская калька (плоскости и их материалы) и материал «только глубина»
 /* «без цвета» (file.facets): свои вершины у каждого треугольника — свет не сглаживает грани, и рёбра линиями; диагональ плоского четырёхугольника не рисуется (порог 1°).
    Только вид: OW.V и OW.F (разметка, магнит) те же */
-function owFacets(o){const g=o.geo.toNonIndexed();g.computeVertexNormals();g.computeBoundingSphere();o.geo.dispose();o.geo=o.mesh.geometry=g;
+function owFacets(o,seg){const g=o.geo.toNonIndexed();g.computeVertexNormals();g.computeBoundingSphere();o.geo.dispose();o.geo=o.mesh.geometry=g;
   [o.plaster,o.basic].forEach(m=>{m.polygonOffset=true;m.polygonOffsetFactor=m.polygonOffsetUnits=1;});
-  o.edges=new THREE.LineSegments(new THREE.EdgesGeometry(g,1),new THREE.LineBasicMaterial({color:0x4a4038}));o.mesh.add(o.edges);}
+  let eg;if(seg){eg=new THREE.BufferGeometry();eg.setAttribute('position',new THREE.BufferAttribute(seg,3));}else eg=new THREE.EdgesGeometry(g,1);   // seg (#288) — границы граней, как они заданы
+  o.edges=new THREE.LineSegments(eg,new THREE.LineBasicMaterial({color:0x4a4038}));o.mesh.add(o.edges);}
 // сетка на сцену: гипс с освещением; галочка «Текстура» — картинка Meshy как есть (как у вида #146)
 function owBuild(src){if(!ok)return;while(root.children.length){const c=root.children.pop();c.geometry&&c.geometry.dispose();if(c.element)c.element.remove();}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(OW.V,3));if(OW.T)g.setAttribute('uv',new THREE.BufferAttribute(OW.T,2));
   g.setAttribute('normal',new THREE.BufferAttribute(origNormals(OW.V,OW.F),3));g.setIndex(new THREE.BufferAttribute(OW.F,1));g.computeBoundingSphere();
   const plaster=new THREE.MeshLambertMaterial({color:owTone(OW.tone).color,side:THREE.DoubleSide}),basic=new THREE.MeshBasicMaterial({color:owTone(OW.tone).color,side:THREE.DoubleSide}),seam=owSeamMat(),photo=owPhotoMat(),mesh=new THREE.Mesh(g,plaster);
   const depth=new THREE.MeshBasicMaterial({colorWrite:false,side:THREE.DoubleSide}),FU=Object.assign({owOp:{value:.5}},photo.userData.U),flat={g:new THREE.Group(),gen:null,head:null,key:'',mg:owFlatMat(FU,0),mh:owFlatMat(FU,1)};flat.g.visible=false;   // #184 плоская калька: униформы — те же объекты, что у проекции; depth — модель при снятой «Модели»: не рисуется, только глубина (штрихи за ней не просвечивают)
-  const o=OW.o3={mesh,geo:g,plaster,depth,basic,seam,photo,flat,ptex:{},mask:null,tex:null,edges:null};OW.mesh=mesh;if(src.fig&&FIGURES[src.fig]&&FIGURES[src.fig].file&&FIGURES[src.fig].file.facets)owFacets(o);root.add(mesh);root.add(flat.g);   // без userData.pick: детали (pickTri) у оригинала нет, точку ищет owPick
+  const o=OW.o3={mesh,geo:g,plaster,depth,basic,seam,photo,flat,ptex:{},mask:null,tex:null,edges:null};OW.mesh=mesh;if(src.seg||src.fig&&FIGURES[src.fig]&&FIGURES[src.fig].file&&FIGURES[src.fig].file.facets)owFacets(o,src.seg);root.add(mesh);root.add(flat.g);   // без userData.pick: детали (pickTri) у оригинала нет, точку ищет owPick
   if(OW.T&&src.tex){const inl=src.tex.startsWith('data:'),t=new THREE.TextureLoader().load(src.tex+(inl||typeof LAZY_V==='undefined'?'':LAZY_V),()=>{if(OW.o3!==o)return;basic.map=t;basic.color.set(0xffffff);basic.needsUpdate=true;req3D();
       later(()=>owSeamPrep(o,t.image),'Готовлю кальку…');},undefined,()=>{if(OW.o3!==o||!inl)return;OW.calka='';$('cOrigTex').checked=false;$('cOrigTex').disabled=true;renderAll();msg('Картинку текстуры не прочитать — калька «Текстура» недоступна');});
     t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());o.tex=t;}}   // #179: картинка модели из файла — data:-ссылка (без метки ?v=)
@@ -195,9 +196,9 @@ function owCalkaUI(){const o=OW.o3,ts=$('traceSel'),L=(o&&o.mask?[['tex','Тек
 // перерисовка в режиме: только сцена и то, что видно на панели; без расчёта
 function owRender(){if(!OW.on)return;const o=OW.o3,ph=owPhoto();if(o&&ph&&ST.edit&&OW.calkaOn)owPhotoGet(o,ph);   // #178: фото грузится, когда его калька выбрана и видна
   const fl=!!(o&&ph&&!($('cOrigTex').checked&&o.tex)&&owPhotoOn()&&typeof VIEW!=='undefined'&&owFlatShow(ph.key,VIEW.key,VIEW.ortho));   // #184: плоская калька — в ортовиде своего ракурса, иначе проекция
-  if(o){OW.mesh.material=$('cOrigTex').checked&&o.tex?o.basic:fl?owFlatUse(o,ph):owSeamOn()?o.seam:owPhotoOn()?owPhotoUse(o,ph):o.plaster;o.flat.g.visible=fl;if(o.edges)o.edges.visible=$('cFacet').checked&&!($('cOrigTex').checked&&o.tex);}$('facetRow').hidden=!(o&&o.edges);$('modelRow').hidden=!fl;$('cModel').checked=OW.modelOn;owMk3D();owMissUpdate();owNearUpdate();owCreaseShow();req3D();
+  if(o){OW.mesh.material=$('cOrigTex').checked&&o.tex?o.basic:fl?owFlatUse(o,ph):owSeamOn()?o.seam:owPhotoOn()?owPhotoUse(o,ph):o.plaster;o.flat.g.visible=fl;if(o.edges)o.edges.visible=$('cFacet').checked&&!($('cOrigTex').checked&&o.tex);}sbRender();$('facetRow').hidden=!(o&&o.edges);$('modelRow').hidden=!fl;$('cModel').checked=OW.modelOn;owMk3D();owMissUpdate();owNearUpdate();owCreaseShow();req3D();
   $('ttl').textContent=ST.name||OW.name;$('edBox').hidden=!ST.edit;owCalkaUI();mkUI();
-  $('hint').textContent=ST.tool?mkHint(ST.tool):'Оригинал для обводки: левая кнопка — крутить, колесо — масштаб, правая — сдвиг · галочка «Текстура» — швы Meshy или гипс';
+  $('hint').textContent=ST.tool?mkHint(ST.tool):sbOn()?'Левая кнопка — крутить, колесо — масштаб, правая — сдвиг · поправить: «Редактор» — «Линия», «Карандаш», «Зачеркнуть»':'Оригинал для обводки: левая кнопка — крутить, колесо — масштаб, правая — сдвиг · галочка «Текстура» — швы Meshy или гипс';
   if(ok)renderer.domElement.setAttribute('aria-label',`3D-модель «${ST.name||OW.name}»: оригинал для обводки, ${Math.round(OW.box.size[0])} × ${Math.round(OW.box.size[1])} × ${Math.round(OW.box.size[2])} мм (Ш × В × Г)`);}
 /* ---------- #207 «Где нет линии» (план docs/superpowers/plans/2026-12-03-ws-miss-seams.md): куски швов текстуры, рядом с которыми нет линии разметки — малиновым, П1…, ◀ ▶ ----------
    Облако швов — по первому нажатию на модель (owSeamCloud; тёмные — по owPxInvert, как horse-h8m2q/tools/verify.js; светлые — облако кальки OW.seam.C, если готово) и держится, пока модель открыта:
@@ -344,15 +345,15 @@ function owSnapSeg(){if(!ST.magnet)return null;mkSync();const sm=owCalkaSeg(),k=
 function owHit(e){const h=owPick(e);return h?h.p:null;}
 function owSurf(p){const h=OW.G&&owNear(OW.G,p,20);return h?h.p:p;}
 // «Сохранить» в режиме: только разметка (кадр фигуры, мм) и чья она — без сетки; модель Овчарки 7 и так на странице
-function owJSON(){return {type:'md-art',v:1,ow:{src:OW.src,id:OW.id,name:OW.name},name:ST.name,mk:JSON.parse(mkSave(ST.mk))};}
+function owJSON(){return {type:'md-art',v:1,ow:{src:OW.src,id:OW.id,name:OW.name},...sbSave(),name:ST.name,mk:JSON.parse(mkSave(ST.mk))};}
 // открыть файл режима: встроенная фигура → открыть её с разметкой из файла (видна сразу — «Править фигуру» включается). Модель из файла — owFileMk (#179).
 // Разметку основы не затираем: если на ней уже что-то есть и оно не то же, что в файле, — файл ложится новой версией в память страницы (verPut, без записи на сервер), не файлом в markup/
-function owFromJSON(j){const o=j.ow||{},f=FIGURES[o.id];if(o.src==='file'){owFileMk(o,mkLoad(JSON.stringify(j.mk||[])));return;}if(o.src!=='fig'||!f||!f.ow){msg('Сначала откройте модель «'+(o.name||'?')+'»');return;}const mk=mkLoad(JSON.stringify(j.mk||[])),n=mk.length;
+function owFromJSON(j){const o=j.ow||{},f=FIGURES[o.id];if(sbFile(j))return;if(o.src==='file'){owFileMk(o,mkLoad(JSON.stringify(j.mk||[])));return;}if(o.src!=='fig'||!f||!f.ow){msg('Сначала откройте модель «'+(o.name||'?')+'»');return;}const mk=mkLoad(JSON.stringify(j.mk||[])),n=mk.length;
   loadFigure(o.id,()=>{mkSync();const own=mkSave(ST.mk);if(ST.mk.length&&own!==mkSave(mk)){const r=MSTO.local(()=>verPut(MSTO,o.id,{...j,mk:JSON.parse(mkSave(mk))}));
       if(r&&!r.err){verOptions();owVerShow(j,o.id,r.n,true,`Разметка из файла открыта версией «${verName(o.id,r.n)}» — разметка «${f.name}» не тронута`);return;}}
     mkSet(mk);ST.name=j.name||f.name;$('mName').value=ST.name;ST.edit=true;$('cEdit').checked=true;renderAll();msg(`Открыта разметка: ${n} ${plural(n,'штрих','штриха','штрихов')} на «${f.name}»`);});}
 // версия из браузера: та же фигура, разметка версии — своя (mkKey('<id>.<n>')); пусто — из самой версии
-function owVersion(j,base,n){const edit=ST.edit;loadFigure(base,()=>owVerShow(j,base,n,edit));}
+function owVersion(j,base,n){const edit=ST.edit;if(j.sobrat)SB.want=[j.sobrat.golova,j.sobrat.telo];loadFigure(base,()=>owVerShow(j,base,n,edit));}
 // фигура уже открыта (owOpen) — сделать её версией n: ключ разметки по версии, пустой — из JSON версии
 function owVerShow(j,base,n,edit,note){ST.ver=n;ST.verBase=base;figShow('ver:'+base+':'+n);mkSync();if(!ST.mk.length&&Array.isArray(j.mk)&&j.mk.length)mkSet(j.mk);
   if(edit){ST.edit=true;$('cEdit').checked=true;}ST.name=j.name||ST.name;$('mName').value=ST.name;renderAll();msg(note||`Открыта версия «${verName(base,n)}»`);}

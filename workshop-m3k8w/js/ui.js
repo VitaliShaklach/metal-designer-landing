@@ -187,7 +187,7 @@ function setBase(m,o={}){origLeave();owLeave();ST.base=m;mkSync();SIMP={key:'',m
   ST.faces=o.faces||(isDense()?250:m.F.length);if(o.dims)ST.dims=o.dims;else dimsFromH(o.H||600);ST.sv=ST.sp=-1;UNDO.length=REDO.length=0;ST.edit=false;$('cEdit').checked=false;if(m.P)setPolyDims();}
 // Доберманам 4–6 сначала нужен models.js (figureReady); выбрали другую фигуру, пока грузился, — его onload ничего не строит
 let FIG_WANT='';
-function loadFigure(id,after){FIG_WANT=id;if(FIGURES[id].view){loadOrig(id);return;}if(FIGURES[id].ow){owLoad(id,after);return;}if(FIGURES[id].file){owFigFile(id,after);return;}if(!figureReady(id,()=>{if(FIG_WANT===id)loadFigure(id,after);},()=>{if(FIG_WANT===id){loading(false);figShow(figNow());msg('Фигура не загрузилась — проверьте интернет и выберите её ещё раз');}})){loading(true,'Загружаю фигуру…');return;}
+function loadFigure(id,after){FIG_WANT=id;if(FIGURES[id].view){loadOrig(id);return;}if(FIGURES[id].ow){owLoad(id,after);return;}if(FIGURES[id].file){owFigFile(id,after);return;}if(FIGURES[id].parts){sbLoad(id,after);return;}if(!figureReady(id,()=>{if(FIG_WANT===id)loadFigure(id,after);},()=>{if(FIG_WANT===id){loading(false);figShow(figNow());msg('Фигура не загрузилась — проверьте интернет и выберите её ещё раз');}})){loading(true,'Загружаю фигуру…');return;}
   later(()=>{const f=FIGURES[id];figShow(id);ST.fig=id;ST.verBase=id;ST.ver=0;ST.refId=f.ref||'';const htr=/trace=([a-z0-9_]+)/.exec(location.hash);ST.tref=htr?htr[1]:'';ST.frame=f.frame?{min:f.frame[0],max:f.frame[1]}:null;setBase(figureMesh(id,12),{name:f.name,faces:f.faces,H:f.H});const hn=/faces=(\d+)/.exec(location.hash),hd=/diss=(\d+)/.exec(location.hash);if(hn)ST.faces=+hn[1];if(hd)ST.diss=+hd[1];if(/edit/.test(location.hash)){ST.edit=true;$('cEdit').checked=true;}if(/trace/.test(location.hash)&&ST.refId)ST.traceUrl=true;if(ST.refId&&trOn())traceLoadFor(traceId());compute();renderAll('instant');store('shepherd-fig',id);figDog(id);msg('');const hv=/v=([a-z]+)/.exec(location.hash);if(hv)viewDir(hv[1],meshBox(CUR.M3.V),/og/.test(location.hash));if(after)after();},'Строю фигуру…');}
 // файл фигуры .json (и версия из браузера — тот же JSON) → сетка и настройки
 function figFromJSON(j,name){if(j.type!=='md-art')throw new Error('это не файл фигуры');ST.weld='mig';/* старые файлы без weld и gap — полуавтомат и зазор 0,5, как до 245; свои weld и gap из файла встают ниже */const m=j.P?polyBase(j.V,j.P,j.S,Array.isArray(j.H)?j.H:[]):{V:j.V,F:j.F},o={name:j.name||name,dims:j.dims,faces:j.F.length,ref:j.ref,frame:j.frame};ST.gap=0.5;
@@ -237,6 +237,7 @@ $('cCrease').addEventListener('change',e=>{OW.creaseOn=e.target.checked;owRender
 $('cModel').addEventListener('change',e=>{OW.modelOn=e.target.checked;owRender();});   // #184 «Модель» у плоской фото-кальки: снята — только фото, модель заслоняет глубиной (owFlatUse)
 // #201 «Сетка пола»: по умолчанию включена, выбор помнится в браузере (shepherd-grid) — один на все фигуры, и на коня
 {const c=$('cFacet');c.checked=store('shepherd-facet')!=='0';c.addEventListener('change',()=>{store('shepherd-facet',c.checked?'1':'0');if(OW.on)owRender();});}   // линии граней у моделей «без цвета»: сняли — чистый гипс
+sbInit();   // #288 «Боня — собрать»: списки «Голова» и «Тело», «Что было», «Номера граней»
 {const c=$('cGrid');c.checked=store('shepherd-grid')!=='0';gridShow(c.checked);c.addEventListener('change',()=>{store('shepherd-grid',c.checked?'1':'0');gridShow(c.checked);});}
 // #221 «Прозрачность»: плиты полупрозрачные, рёбра поверх (build3D, o.xray). Не запоминается, по умолчанию выключена. Клавиша X / Ч — без Ctrl, Meta, Alt, не в поле ввода и только когда галочка видна
 /* #225 галочка — в своей выпадашке «Прозрачность» (#xrayGrp): клавиша работает и при свёрнутой выпадашке, пока видна она сама (у оригинала и в режиме обводки её нет).
@@ -540,14 +541,14 @@ const mkUnder=e=>OW.on?owHit(e):pickHit(e);
 /* #192 «Магнит»: цели — своя разметка (при симметрии и зеркальная) без зачёркиваний; у линии, чью точку тянут (d — mkGrab), — без этой точки и её сторон: на остальную себя замкнуть можно. Углы — точки линии из кликов, у пера — только концы;
    отрезки — как линия видна на фигуре. У линии, которую сейчас ведут, нет последней точки и последней стороны: иначе короткую сторону не поставить */
 const MK_UL=new WeakMap(),mkUn=S=>{let u=MK_UL.get(S);if(!u)MK_UL.set(S,u=mkUnlift(S));return u;};
-function mkTargets(d){mkSync();const base=OW.on?OW.G:ST.base,k=MK.key+'|'+MK.ver+'|'+ST.sym+'|'+(d?d.i+':'+d.v:'');if(MK.tkey===k&&MK.tbase===base)return MK.targets;
+function mkTargets(d){mkSync();const base=OW.on?OW.G:ST.base,k=MK.key+'|'+MK.ver+'|'+ST.sym+'|'+(d?d.i+':'+d.v:'')+sbKey();if(MK.tkey===k&&MK.tbase===base)return MK.targets;
   const T=[],add=(s,live)=>(ST.sym&&mkMirror(s)?[false,true]:[false]).forEach(mir=>{const P=live?s.pts.slice(0,-1):s.pts,
       C=s.k!=='pen'?P:s.closed?[]:[P[0],P[P.length-1]],
       S=s.pts.length<2?[]:live?mkSideSegs(s,mir).slice(0,-1):OW.on?[owDrapeOf(s,mir)]:mkSideSegs(s,mir);
     T.push({pts:C.map(p=>mkFlip(p,mir)),segs:S.filter(Boolean).map(mkUn)});});
   const rest=(s,v)=>{const moved=q=>mkDist(q,s.pts[v])<MK_SAME,Q=mkSides(s);(ST.sym&&mkMirror(s)?[false,true]:[false]).forEach(mir=>
       T.push({pts:s.pts.filter(q=>!moved(q)).map(p=>mkFlip(p,mir)),segs:mkSideSegs(s,mir).filter((S,j)=>!Q[j].some(moved)).map(mkUn)}));};
-  ST.mk.forEach((s,i)=>{if(s.k==='cross')return;if(d&&i===d.i)rest(d.base,d.v);else add(s,false);});if(ST.mkCur&&ST.mkCur.k!=='cross')add(ST.mkCur,true);
+  ST.mk.forEach((s,i)=>{if(s.k==='cross')return;if(d&&i===d.i)rest(d.base,d.v);else add(s,false);});if(ST.mkCur&&ST.mkCur.k!=='cross')add(ST.mkCur,true);if(sbOn())T.push(...sbTargets());   // #288 углы граней новой и прежней Бони
   MK.tkey=k;MK.tbase=base;return MK.targets=T;}
 // куда прилипнет точка h под курсором → {p — на фигуре, kind} | null
 function mkAim(h,d){if(!ST.magnet||!h)return null;const sm=OW.on?owCalkaSeg():traceOn()?TRC.seg:null;
@@ -574,7 +575,7 @@ const mkFlip=(p,mir)=>mir?[-p[0],p[1],p[2]]:p.slice();
 function mkScr(p){const r=renderer.domElement.getBoundingClientRect(),v=new THREE.Vector3(...p).project(curCam());return [r.left+(v.x+1)/2*r.width,r.top+(1-v.y)/2*r.height];}
 function mkPxMm(p){const c=curCam(),H=renderer.domElement.clientHeight||1;return c.isOrthographicCamera?(c.top-c.bottom)/c.zoom/H:2*c.position.distanceTo(new THREE.Vector3(...p))*Math.tan(c.fov*Math.PI/360)/H;}
 function mkSeen(p){const c=curCam();c.updateMatrixWorld();const v=new THREE.Vector3(...p).project(c),rc=new THREE.Raycaster();rc.setFromCamera(new THREE.Vector2(v.x,v.y),c);const O=rc.ray.origin,D=rc.ray.direction,d=O.distanceTo(new THREE.Vector3(...p));
-  const h=OW.on?owRay(OW.G,[O.x,O.y,O.z],[D.x,D.y,D.z]):rc.intersectObjects(root.children.filter(o=>o.userData.pick),false)[0];return !h||(OW.on?h.t:h.distance)>d-6;}
+  const h=OW.on?owRay(OW.G,[O.x,O.y,O.z],[D.x,D.y,D.z]):rc.intersectObjects(root.children.filter(o=>o.userData.pick),false)[0];return !h||(OW.on?h.t:h.distance)>d-(OW.on&&SB.was&&sbOn()?20:6);}
 // отрезки каждой стороны линии на поверхности (своей и зеркальной) — считаются раз на штрих и форму
 const MK_SD=new WeakMap();
 function mkSideSegs(s,mir){const base=OW.on?OW.G:ST.base;let c=MK_SD.get(s);if(!c||c.base!==base||c.n!==s.pts.length)MK_SD.set(s,c={base,n:s.pts.length});
