@@ -70,7 +70,7 @@ FIGURES.bonya2={name:'Боня 2',model:'bonya',file:{url:'models/bonya/bonya-29
 FIGURES.bonya3={name:'Боня 3 (ошейник)',model:'bonya',file:{url:'models/bonya/bonya-30-osheynik.glb',name:'Боня 3 (ошейник).glb',facets:true}};
 FIGURES.bonya4={name:'Боня 4',model:'bonya',file:{url:'models/bonya/bonya-30.glb',name:'Боня 4.glb',facets:true}};
 // #288 «Боня — собрать»: любая голова на любом теле (js/sobrat.js); новая модель — номер в список, файлы — models/bonya/golova-<N>.json и telo-<N>.json. box — габарит «Бони 4», мм
-FIGURES.bonya_sobrat={name:'Боня — собрать',model:'bonya',parts:{dir:'models/bonya/',golova:[100],telo:[140],was:'bonya4',box:[[-136.71,0,-788.15],[136.71,993.5,702.45]]}};
+FIGURES.bonya_sobrat={name:'Боня — собрать',model:'bonya',parts:{dir:'models/bonya/',golova:[100],telo:[140,200],was:'bonya4',box:[[-136.71,0,-788.15],[136.71,993.5,702.45]]}};
 const SPP=[1,2,3,4];
 SPP.forEach(n=>{const id='shepherdplusp'+n,file='plates-'+id;FIGURES[id]={name:'Овчарка плюс — плиты '+n,model:'shepherdplus',H:810,poly:true,plaster:true,need:file,build:()=>modelPoly(id)};
   LAZY[file]={ok:()=>typeof MODELS_POLY!=='undefined'&&!!MODELS_POLY[id],wait:null};});
