@@ -10,7 +10,7 @@
  "options": [
   {"id": "legs", "name": "Ноги", "say": "ноги:", "shown": "показаны", "items": [
    {"id": "asis", "name": "как была"},
-   {"id": "step2", "name": "шаг, как на фото"},
+   {"id": "step2", "name": "шаг, как на фото", "for": ["original", "was"], "as": "step"},
    {"id": "step", "name": "шаг"},
    {"id": "show", "name": "выставочная"},
    {"id": "stand", "name": "стойка как на фото"}]},
@@ -88,9 +88,7 @@
   "bonya-asis-bonya-8", "bonya-asis-bonya-9", "bonya-asis-bonya-10", "bonya-asis-bonya-11", "bonya-asis-bonya-12", "bonya-asis-bonya-13",
   "bonya-asis-bonya-14", "bonya-asis-bonya-15", "bonya-asis-bonya-16", "bonya-asis-bonya-17", "bonya-asis-bonya-18", "bonya-asis-bonya-19",
   "bonya-asis-bonya-20", "bonya-asis-bonya-21", "bonya-asis-bonya-22", "bonya-asis-bonya-23", "bonya-asis-bonya-24", "bonya-asis-bonya-25",
-  "bonya-asis-bonya-26", "bonya-asis-bonya-27", "bonya-asis-bonya-28", "bonya-asis-bonya-29", "bonya-asis-bonya-30", "bonya-asis-bonya-31", "bonya-step2-live-27", "bonya-step2-live-28", "bonya-step2-live-29", "bonya-step2-live-30", "bonya-step2-live-31", "bonya-step2-live-prev", "bonya-step2-live-lips", "bonya-step2-down-27", "bonya-step2-down-28", "bonya-step2-down-29", "bonya-step2-down-30", "bonya-step2-down-31",
-  "bonya-step2-down-prev", "bonya-step2-down-lips", "bonya-step2-out-27", "bonya-step2-out-28", "bonya-step2-out-29", "bonya-step2-out-30", "bonya-step2-out-31", "bonya-step2-out-prev", "bonya-step2-out-lips", "bonya-step2-sabre-27", "bonya-step2-sabre-28", "bonya-step2-sabre-29", "bonya-step2-sabre-30", "bonya-step2-sabre-31",
-  "bonya-step2-sabre-prev", "bonya-step2-sabre-lips", "bonya-step2-bonya-27", "bonya-step2-bonya-28", "bonya-step2-bonya-29", "bonya-step2-bonya-30", "bonya-step2-bonya-31", "bonya-step2-bonya-prev", "bonya-step2-bonya-lips", "bonya-step-live-27", "bonya-step-live-28", "bonya-step-live-29", "bonya-step-live-30", "bonya-step-live-31",
+  "bonya-asis-bonya-26", "bonya-asis-bonya-27", "bonya-asis-bonya-28", "bonya-asis-bonya-29", "bonya-asis-bonya-30", "bonya-asis-bonya-31", "bonya-step-live-27", "bonya-step-live-28", "bonya-step-live-29", "bonya-step-live-30", "bonya-step-live-31",
   "bonya-step-live-prev", "bonya-step-live-lips", "bonya-step-down-27", "bonya-step-down-28", "bonya-step-down-29", "bonya-step-down-30", "bonya-step-down-31", "bonya-step-down-prev", "bonya-step-down-lips", "bonya-step-out-27", "bonya-step-out-28", "bonya-step-out-29", "bonya-step-out-30", "bonya-step-out-31",
   "bonya-step-out-prev", "bonya-step-out-lips", "bonya-step-sabre-27", "bonya-step-sabre-28", "bonya-step-sabre-29", "bonya-step-sabre-30", "bonya-step-sabre-31", "bonya-step-sabre-prev", "bonya-step-sabre-lips", "bonya-step-bonya-27", "bonya-step-bonya-28", "bonya-step-bonya-29", "bonya-step-bonya-30", "bonya-step-bonya-31",
   "bonya-step-bonya-prev", "bonya-step-bonya-lips", "bonya-show-live-27", "bonya-show-live-28", "bonya-show-live-29", "bonya-show-live-30", "bonya-show-live-31", "bonya-show-live-prev", "bonya-show-live-lips", "bonya-show-down-27", "bonya-show-down-28", "bonya-show-down-29", "bonya-show-down-30", "bonya-show-down-31",

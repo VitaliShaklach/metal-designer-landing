@@ -23,6 +23,11 @@ def src(n):                                                        # исход�
     if n!='28': return json.load(open(os.path.join(SRC,('v'+n if n!='0' else 'seichas')+'.json')))
     M=src('25');V,W=mesh(M)[0],mesh(src('27'))[0];g=(V[:,1]>480)&(V[:,2]>300)&(W[:,2]<V[:,2]-.005);V[g,2]=W[g,2];return {**M,'V':V.ravel().tolist()}
 opened=lambda F:sum(1 for n in Counter(map(tuple,np.sort(np.concatenate([F[:,[0,1]],F[:,[1,2]],F[:,[2,0]]]),1).tolist())).values() if n!=2)
+def posing(U,F,hold):                                              # тело 27 → функция «тело, строка POSE → точки в позе»; hold — точки, которые стоят на месте: край у хвоста и сабля
+    nb=[set() for _ in U]
+    for t in F.tolist():
+        for i in range(3): nb[t[i]].update((t[i-1],t[i-2]))
+    at,nb=nogi.where(U,hold),[np.array(sorted(s)) for s in nb];return lambda V,p=None:nogi.pose(V,U,at,nb,p or nogi.rest(nogi.joints(V,U,at)))      # без строки — углы самой стойки
 
 # ---------- проверка: всё читаем с диска, как это сделает страница
 def sew(M,T):                                                      # то же, что Bonya.sew в bonya.js
@@ -51,14 +56,16 @@ def check():
             low=[R[(R[:,0]*s>0)&(R[:,2]*e>0)&(V[:,1]<30),1].min() for e in (1,-1) for s in (1,-1)];ok(len(i)==len(D) and not still&set(i.tolist()) and np.abs(np.array(low)-M.get('pol',0)).max()<=.5,f'{v} {p}: лапы не на полу или сдвинуты хвост, голова')
             five=[sew(M,tail(t)) for t in HVOSTY];jobs.append((f'{v} {p}',five))
             for W,_ in five: W[i]+=D
+    # нога в позе своя: с углами стойки она остаётся как в стойке. У вариантов до 31 задние лапы в стойке выше пола — их поза ещё и опускает
+    U,F=mesh(B['27']);go=posing(U,F,np.r_[B['27']['hv'],len(U)-52:len(U)]);V=mesh(B['31'])[0];zero=np.abs(go(V)-V).max();ok(zero<=.01,f'31: поза с углами стойки двигает ноги на {zero:.2f} мм')
     with ProcessPoolExecutor(6) as ex:
         R=dict(ex.map(one,jobs));own={v:len(inter(*mesh(src(v)))) for v in TELO if R[v][0]}      # есть пересечения — сверяем с исходной сеткой: столько было и в ней
     for n,k in R.items(): ok(all(q<=own.get(n,0)+3*(t=='down') for t,q in zip(HVOSTY,k)),f'{n}: пересечений {k}')
-    kb=lambda *f:sum(os.path.getsize(OUT+x) for x in f)/1024;m,g=kb(*(f'models/bonya-{v}.json' for v in B)),kb('nogi.json');ok(m<=2560,'сетки тяжелее 2,5 МБ');ok(g<=240,'nogi.json тяжелее 240 КБ')
+    kb=lambda *f:sum(os.path.getsize(OUT+x) for x in f)/1024;m,g=kb(*(f'models/bonya-{v}.json' for v in B)),kb('nogi.json');ok(m<=2560,'сетки тяжелее 2,5 МБ');ok(g<=180,'nogi.json тяжелее 180 КБ')
     print('вид'.ljust(6),'точек граней тело  от исходной, мм  пересечений: саблей, ползунками, опущен, вытянут, Бони')
     for v,M in B.items(): print(v.ljust(6),str(len(M['V'])//3).ljust(5),str(len(M['F'])//3).ljust(6),M['telo'].ljust(5),(f'{part[v]:.4f}' if v in part else '—').ljust(16),*R[v],f'· в исходной {own[v]}' if v in own else '')
     for p in NG: print(p.ljust(6),'двигаем точек',len(NG[p]['27']),'| пересечений у 27, 28, 29, 30, 31, prev, lips:',*(' '.join(map(str,R[f'{v} {p}']))+' ·' for v in ('27','28','29','30','31',*OLD)))
-    print('сочетаний',5*len(R),'| сетки %.0f КБ, hvosty.json %.0f КБ, nogi.json %.0f КБ'%(m,kb('hvosty.json'),g));[print('НЕ ТАК:',b) for b in bad];return not bad
+    print('поза с углами стойки у 31 двигает ноги на %.4f мм'%zero);print('сочетаний',5*len(R),'| сетки %.0f КБ, hvosty.json %.0f КБ, nogi.json %.0f КБ'%(m,kb('hvosty.json'),g));[print('НЕ ТАК:',b) for b in bad];return not bad
 
 # ---------- сборка
 def weld(V,F,t=.01):                                               # точки ближе t мм — одна; грани, которые от этого схлопнулись, убираем
@@ -112,15 +119,13 @@ def build():
         t=TELO.get(v,'27');M={} if v in OLD else src(v);W,F,ok=weld(*(old[v] if v in OLD else mesh(M)));dark=np.zeros(len(ok),bool);dark[M.get('T',[])]=1
         j=pairs(W,ref[t],.02,v);W,F,h,T=arrange(W,F,j[:20],j[20:],under,np.nonzero(dark[ok])[0]);W=np.round(W,2);out[v]=(W,F,h)
         put(f'models/bonya-{v}.json',{'V':num(W),'F':F.ravel().tolist(),'hv':h.tolist(),'tail':[len(W)-n,n],'telo':t,**({'pol':int(nogi.FLOOR)} if t=='27' else {}),**({'T':T} if T else {})})
-    # ноги: сдвиги точек тела 27 и номера тех же точек у трёх сеток; у 28, 29 и 31 тело другое — сдвиги свои
-    U,F,h=out['27'];nb=[set() for _ in U];NG={};moved=lambda D:np.nonzero(np.abs(D).max(1)>.005)[0];hold=lambda X:np.r_[X[h],X[-n:]]
-    for t in F.tolist():
-        for i in range(3): nb[t[i]].update((t[i-1],t[i-2]))
-    nb=[np.array(sorted(s)) for s in nb]
+    # ноги: сдвиги точек тела 27 и номера тех же точек у прежних морд; у 28, 29 и 31 тело другое — сдвиги свои
+    U,F,h=out['27'];go=posing(U,F,np.r_[h,len(U)-n:len(U)]);NG={}
+    def moved(V,q): D=go(V,q)-V;m=np.nonzero(np.abs(D).max(1)>.005)[0];return m,num(D[m])
     for p,q in nogi.POSE.items():
-        D=nogi.pose(U,q,hold(U),nb)-U;m=moved(D);NG[p]={'d':num(D[m]),**{v:pairs(out[v][0],U[m],.02,p+' '+v).tolist() for v in ('27',*OLD)}}
+        m,d=moved(U,q);NG[p]={'d':d,'27':m.tolist(),**{v:pairs(out[v][0],U[m],.02,p+' '+v).tolist() for v in OLD}}
         for v in ('28','29','31'):
-            W,Fv,hw=out[v];assert (Fv==F).all() and (hw==h).all();D=nogi.pose28(W,q,hold(W),nb,out['26'][0],U)-W;m=moved(D);NG[p].update({v:m.tolist(),'d'+v:num(D[m])})
+            W,Fv,hw=out[v];assert (Fv==F).all() and (hw==h).all();m,d=moved(W,q);NG[p].update({v:m.tolist(),'d'+v:d})
     for N in NG.values(): N['30']='29'                             # тело то же — и сдвиги ног те же
     put('nogi.json',NG)
 

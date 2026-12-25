@@ -6,15 +6,15 @@ const DIR = path.join(__dirname, '../../eskizy-t8w2k'), URL_ = '/eskizy-t8w2k/';
 const json = f => JSON.parse(fs.readFileSync(path.join(DIR, f), 'utf8'));
 const LIST = json('list.json');
 const mix = (...parts) => parts.reduce((a, p) => a.flatMap(x => p.map(y => x ? x + '-' + y : y)), ['']);
-const LEGS = ['asis', 'step2', 'step', 'show', 'stand'], TAILS = ['down', 'out', 'sabre', 'bonya'];
+const LEGS = ['asis', 'step2', 'step', 'show', 'stand'], BLEGS = LEGS.filter(l => l !== 'step2'), TAILS = ['down', 'out', 'sabre', 'bonya'];      // BLEGS — ноги «Бони»: шаг один, второй («шаг, как на фото», step2) — только у «Было» и «Оригинала»
 const START = 'bonya-asis-live-31', WAS0 = 'was-asis-down-orig', B27 = 'bonya-asis-sabre-27';      // START — начальная страница, WAS0 — исходная «Было» (#was), B27 — 27 с саблей: с неё начинает большинство проверок «Бони»
 const NUM = [...Array(32).keys()].map(String), VIDY = ['prev', 'lips', ...NUM], POSED = ['27', '28', '29', '30', '31', 'prev', 'lips'], LEGS27 = 'Другие ноги — у вариантов 27, 28, 29, 30 и 31.';
 const WAS = mix(['was'], LEGS, TAILS, ['orig']), ORIGINAL = mix(['original'], LEGS, TAILS, ['orig']);
-const BONYA = [...mix(['bonya'], ['asis'], ['live', ...TAILS], VIDY), ...mix(['bonya'], LEGS.slice(1), ['live', ...TAILS], POSED)];      // другие ноги — у номеров с 27 и у прежних морд
+const BONYA = [...mix(['bonya'], ['asis'], ['live', ...TAILS], VIDY), ...mix(['bonya'], BLEGS.slice(1), ['live', ...TAILS], POSED)];      // другие ноги — у номеров с 27 и у прежних морд
 const IDS = [...WAS, ...ORIGINAL, ...BONYA];
 
 test('данные: в списке все сочетания, в папке — только их сетки', () => {
-  expect([WAS.length, ORIGINAL.length, BONYA.length, new Set(IDS).size]).toEqual([20, 20, 310, 350]);
+  expect([WAS.length, ORIGINAL.length, BONYA.length, new Set(IDS).size]).toEqual([20, 20, 275, 315]);
   expect([...LIST.ready].sort()).toEqual([...IDS].sort());
   // у «Бони» файл на вид, а не на сочетание: хвосты и ноги к нему страница добавляет сама
   expect(fs.readdirSync(DIR + '/models').map(f => f.replace('.json', '')).sort()).toEqual([...WAS, ...ORIGINAL, ...VIDY.map(v => 'bonya-' + v)].sort());
@@ -36,6 +36,7 @@ test('выбор: ссылка и подпись; старые и битые с�
   expect(title('#was-step2-bonya-orig')).toBe('Было · ноги: шаг, как на фото · хвост Бони · морда как была');
   for (const id of IDS) expect(openId('#' + id)).toBe(id);
   expect(openId('#was')).toBe(WAS0);                        // старая ссылка — на исходную «Было»
+  for (const t of ALLTAILS) for (const v of POSED) expect(openId(`#bonya-step2-${t}-${v}`)).toBe(`bonya-step-${t}-${v}`);      // второго шага у «Бони» больше нет — ссылка открывает оставшийся
   for (const old of ['', '#e', '#bonya', '#was-step2', '#ears-asis-sabre-brow', '#bonya-asis-down-orig', '#was-asis-down-deep', '#step2-out-orig', '#bonya-asis-sabre-32', '#bonya-step-sabre-12', '#%E0%A4%A']) expect(openId(old), old).toBe(START);
 });
 
@@ -52,6 +53,13 @@ test('выбор: нажатое остаётся, остальное — ско
   expect(via('#bonya-asis-sabre-12', [['model', 'was'], ['model', 'original'], ['model', 'bonya']])).toEqual(['bonya-asis-sabre-12', '']);
   expect(go('#was-step-out-orig', 'model', 'bonya')).toEqual(['bonya-step-out-31', '']);
   expect(via('#was-step-out-orig', [['model', 'bonya'], ['model', 'was']])).toEqual(['was-step-out-orig', '']);
+  // «шаг, как на фото» — только у «Было» и «Оригинала»: у «Бони» вместо него «шаг», об этом молчим; вернулись — он снова нажат
+  expect(go('#was-step2-out-orig', 'model', 'bonya')).toEqual(['bonya-step-out-31', '']);
+  expect(via('#was-step2-out-orig', [['model', 'bonya'], ['model', 'was']])).toEqual(['was-step2-out-orig', '']);
+  expect(via('#was-step2-out-orig', [['model', 'bonya'], ['tail', 'down'], ['muzzle', '27'], ['model', 'original']])).toEqual(['original-step2-down-orig', '']);
+  expect(via('#was-step2-out-orig', [['model', 'bonya'], ['legs', 'show'], ['model', 'was']])).toEqual(['was-show-out-orig', '']);      // сам выбрал другие ноги — они и остаются
+  expect(via('#was-step2-out-orig', [['model', 'bonya'], ['muzzle', '12']])).toEqual(['bonya-asis-out-12', LEGS27]);
+  expect(via('#was-step2-out-orig', [['model', 'bonya'], ['muzzle', '12'], ['muzzle', '27']])).toEqual(['bonya-asis-out-27', '']);      // сам шаг не возвращается
   // хвост «ползунками» — только у «Бони»
   expect(go('#bonya-asis-live-27', 'model', 'was')).toEqual(['was-asis-down-orig', '«ползунками» — только для «Боня», показан «опущен».']);
   expect(via('#bonya-asis-live-27', [['model', 'was'], ['model', 'bonya']])).toEqual(['bonya-asis-live-27', '']);
@@ -79,11 +87,11 @@ test('выбор: чего нет в списке — серое и «в раз�
   const items = m => Pick.groups(LIST, m).map(g => g.items.map(i => i.id));
   expect(items('was')).toEqual([LEGS, TAILS, ['orig']]);
   expect(items('original')).toEqual(items('was'));
-  expect(items('bonya')).toEqual([LEGS, ['live', ...TAILS], VIDY]);
+  expect(items('bonya')).toEqual([BLEGS, ['live', ...TAILS], VIDY]);
   // в одном клике
   expect(Pick.near(LIST, at('#was')).sort()).toEqual([...LEGS.slice(1).map(l => `was-${l}-down-orig`), ...['out', 'sabre', 'bonya'].map(t => `was-asis-${t}-orig`), 'original-asis-down-orig', 'bonya-asis-down-31'].sort());
-  expect(Pick.near(LIST, at('#' + B27)).sort()).toEqual([...LEGS.slice(1).map(l => `bonya-${l}-sabre-27`), ...['live', 'down', 'out', 'bonya'].map(t => `bonya-asis-${t}-27`), ...VIDY.filter(v => v !== '27').map(v => 'bonya-asis-sabre-' + v), 'original-asis-sabre-orig', 'was-asis-sabre-orig'].sort());
-  expect(Pick.near(LIST, at('')).sort()).toEqual([...LEGS.slice(1).map(l => `bonya-${l}-live-31`), ...TAILS.map(t => `bonya-asis-${t}-31`), ...VIDY.filter(v => v !== '31').map(v => 'bonya-asis-live-' + v), 'original-asis-down-orig', 'was-asis-down-orig'].sort());
+  expect(Pick.near(LIST, at('#' + B27)).sort()).toEqual([...BLEGS.slice(1).map(l => `bonya-${l}-sabre-27`), ...['live', 'down', 'out', 'bonya'].map(t => `bonya-asis-${t}-27`), ...VIDY.filter(v => v !== '27').map(v => 'bonya-asis-sabre-' + v), 'original-asis-sabre-orig', 'was-asis-sabre-orig'].sort());
+  expect(Pick.near(LIST, at('')).sort()).toEqual([...BLEGS.slice(1).map(l => `bonya-${l}-live-31`), ...TAILS.map(t => `bonya-asis-${t}-31`), ...VIDY.filter(v => v !== '31').map(v => 'bonya-asis-live-' + v), 'original-asis-down-orig', 'was-asis-down-orig'].sort());
 });
 
 // ---------- «Боня»: хвосты и ноги добавляет сама страница (bonya.js)
@@ -106,7 +114,8 @@ test('хвосты: у каждого вида с любым хвостом се
 });
 
 test('ноги: в любой позе четыре лапы на полу, хвост и голова на месте', () => {
-  for (const v of POSED) for (const t of ALLTAILS) for (const l of LEGS.slice(1)) {
+  expect(Object.keys(NOGI).sort()).toEqual(BLEGS.slice(1).sort());
+  for (const v of POSED) for (const t of ALLTAILS) for (const l of BLEGS.slice(1)) {
     const Q = sewn(vid(v), t), floor = Q.pol || 0, V = Bonya.legs(Q.V.slice(), NOGI[l], v), what = `${v} ${t} ${l}`, low = [9e9, 9e9, 9e9, 9e9];
     let moved = 0, front = -9e9;
     for (let i = 0; i < V.length; i += 3) {
@@ -117,6 +126,23 @@ test('ноги: в любой позе четыре лапы на полу, хв
     expect(moved > 100 && front <= 480, `${what}: сдвинуто ${moved}, впереди до z ${front}`).toBe(true);
     const still = [...Q.hv, ...Array.from({length: Q.tail[1]}, (_, k) => Q.tail[0] + k)];      // край хвоста и сам хвост
     expect(still.every(i => [0, 1, 2].every(c => V[3 * i + c] === Q.V[3 * i + c])), what + ': хвост').toBe(true);
+  }
+});
+
+test('ноги: в позе нога та же, что в стойке, — длина и высота стоп, толщина плюсны и предплечья', () => {
+  const span = a => Math.max(...a) - Math.min(...a);
+  const thin = P => {                                       // толщина кости сбоку: разброс точек поперёк их оси, поворот его не меняет
+    const n = P.length, m = [0, 1].map(k => P.reduce((s, p) => s + p[k], 0) / n), [a, b, c] = [[0, 0], [0, 1], [1, 1]].map(([i, j]) => P.reduce((s, p) => s + (p[i] - m[i]) * (p[j] - m[j]), 0) / n);
+    return Math.sqrt((a + c) / 2 - Math.hypot((a - c) / 2, b));
+  };
+  for (const v of POSED) for (const l of BLEGS.slice(1)) {
+    const M = vid(v), V = Bonya.legs(M.V.slice(), NOGI[l], v), leg = [[], [], [], []];
+    for (let i = 0; i < M.tail[0]; i++) if (M.V[3 * i + 1] < 220) leg[(M.V[3 * i] > 0) + 2 * (M.V[3 * i + 2] > 0)].push(i);
+    for (const [k, I] of leg.entries()) {                    // 0 и 1 — задние, 2 и 3 — передние; высоту точки берём из стойки, от низа своей лапы
+      const low = Math.min(...I.map(i => M.V[3 * i + 1])), at = (W, a, b) => I.filter(i => M.V[3 * i + 1] - low >= a && M.V[3 * i + 1] - low < b).map(i => [W[3 * i + 2], W[3 * i + 1]]);
+      const [A, B] = [M.V, V].map(W => [span(at(W, 0, 28).map(p => p[0])), span(at(W, 0, 28).map(p => p[1])), thin(k < 2 ? at(W, 45, 130) : at(W, 140, 220))]);
+      expect(B.map((b, j) => Math.abs(b / A[j] - 1) < .05), `${v} ${l}, лапа ${k}: ${A.map(x => x.toFixed(1))} → ${B.map(x => x.toFixed(1))}`).toEqual([true, true, true]);
+    }
   }
 });
 
@@ -266,18 +292,19 @@ test('номера: у 20 глаз тёмный с любым хвостом, у
   expect((await dark())[0]).toBe(0);
 });
 
-test('ноги: пять видов у номеров с 27 и у «как была»; на другом номере — 31 и строка об этом', async ({page}) => {
+test('ноги: четыре вида у номеров с 27 и у «как была»; на другом номере — 31 и строка об этом', async ({page}) => {
   const errs = await open(page, '#' + B27), say = page.locator('#note');
+  expect(await page.locator('[data-opt="legs"]:visible').allTextContents()).toEqual(['как была', 'шаг', 'выставочная', 'стойка как на фото']);      // шаг один: второго нет совсем, даже серого
   await page.click('[data-c="tq"]');
   const from = await eye(page);
   for (const v of ['27', '28', '31', 'prev']) {
     await opt(page, 'muzzle', v);
-    for (const [k, l] of [...LEGS.slice(1), 'asis'].entries()) {
+    for (const [k, l] of [...BLEGS.slice(1), 'asis'].entries()) {
       const id = `bonya-${l}-sabre-${v}`;
       await opt(page, 'legs', l);
       await shown(page, id);
       expect(await off(page, built(id)), id).toBeLessThan(.01);
-      expect(await pressed(page), id).toEqual(['Боня', ...(v === 'prev' ? [] : [v]), ['шаг, как на фото', 'шаг', 'выставочная', 'стойка как на фото', 'как была'][k], 'саблей', v === 'prev' ? 'как была' : 'Морда Бони']);
+      expect(await pressed(page), id).toEqual(['Боня', ...(v === 'prev' ? [] : [v]), ['шаг', 'выставочная', 'стойка как на фото', 'как была'][k], 'саблей', v === 'prev' ? 'как была' : 'Морда Бони']);
       expect(await eye(page), id).toEqual(from);
       await expect(say, id).toBeHidden();
     }
@@ -445,7 +472,18 @@ test('«Было» ↔ «Боня»: ноги, хвост и ракурс на �
     expect(await eye(page), id).toEqual(from);
     await expect(page.locator('#note'), id).toBeHidden();
   }
+  // «шаг, как на фото» у «Было» — у «Бони» нажат «шаг»; вернулись к «Было» — снова «как на фото»
+  await model(page, 'was');
+  await opt(page, 'legs', 'step2');
+  for (const [m, id, on] of [['bonya', 'bonya-step-down-31', ['Боня', '31', 'шаг', 'опущен', 'Морда Бони']], ['was', 'was-step2-down-orig', ['Было', 'шаг, как на фото', 'опущен']]]) {
+    await model(page, m);
+    await shown(page, id);
+    expect(await pressed(page), id).toEqual(on);
+    await expect(page.locator('#note'), id).toBeHidden();
+  }
   // хвоста «ползунками» у «Было» нет — об этом строка
+  await opt(page, 'legs', 'show');
+  await model(page, 'bonya');
   await opt(page, 'tail', 'live');
   await shown(page, 'bonya-show-live-31');
   await model(page, 'was');
@@ -457,7 +495,7 @@ test('«Было» ↔ «Боня»: ноги, хвост и ракурс на �
 
 test('ссылка на вариант; битая и старая открывают начальный', async ({page}) => {
   const errs = await open(page, '#original-stand-sabre-orig');
-  for (const [h, id] of [['#was', WAS0], ['#bonya-step-out-prev', 'bonya-step-out-prev'], ['#bonya-asis-live-12', 'bonya-asis-live-12'], ['#%E0%A4%A', START], ['#was-step-out-orig', 'was-step-out-orig'], ['#ears-asis-sabre-brow', START]]) {
+  for (const [h, id] of [['#was', WAS0], ['#bonya-step-out-prev', 'bonya-step-out-prev'], ['#bonya-step2-live-31', 'bonya-step-live-31'], ['#bonya-asis-live-12', 'bonya-asis-live-12'], ['#bonya-step2-down-lips', 'bonya-step-down-lips'], ['#%E0%A4%A', START], ['#was-step-out-orig', 'was-step-out-orig'], ['#ears-asis-sabre-brow', START]]) {
     await page.evaluate(h => { location.hash = h; }, h);
     await shown(page, id);
     expect(new URL(page.url()).hash).toBe('#' + id);
@@ -1425,7 +1463,7 @@ test('ползунки тела и ног: сколько на подписи, �
 });
 
 test('ползунки и другие ноги: шаг не ломается, все лапы на одном полу', () => {
-  for (const v of ['27', '28', '31']) for (const l of LEGS.slice(1)) {
+  for (const v of ['27', '28', '31']) for (const l of BLEGS.slice(1)) {
     const M = vid(v), y = i => M.V[3 * i + 1] - (M.pol || 0), hind = i => y(i) < 227 && M.V[3 * i + 2] < -240 && i < M.tail[0], paw = i => y(i) < 27;
     const go = set => Bonya.legs(bent(M, set), NOGI[l], v), A = go({}), len = go({[axis('Туловище').id]: -30}), tall = go({[axis('Лапы').id]: 30}), low = [[], []];
     for (let i = 0; i < A.length / 3; i++) {
@@ -1500,7 +1538,7 @@ const soup = (V, F) => F.flatMap(i => V.slice(3 * i, 3 * i + 3));
 
 test('хвост «ползунками» у 30 и 31 пришит к крупу: вместе с телом дыр нет, как ни двигай ползунки', () => {
   const P1 = {...P0, L: 93, top: -1}, sets = [{}, ...Object.entries(Tail.LIMITS).flatMap(([k, [a, b]]) => [{[k]: a}, {[k]: b}])];
-  for (const v of SEWN) for (const l of ['', ...LEGS.slice(1)]) {
+  for (const v of SEWN) for (const l of ['', ...BLEGS.slice(1)]) {
     const Q = sewn(vid(v), 'live'), V = l ? Bonya.legs(Q.V.slice(), NOGI[l], v) : Q.V, {F, sides, end} = Bonya.cut(Q), up = i => [V[3 * i], V[3 * i + 1] + 50, V[3 * i + 2]];
     for (const q of sets) {
       const T = Tail.mesh(TAIL, Tail.shape(TAIL, {...P1, ...q}), {sides: sides.map(a => a.map(up)), end: up(end)});
@@ -1510,7 +1548,7 @@ test('хвост «ползунками» у 30 и 31 пришит к крупу
 });
 
 test('ошейник — часть фигуры: шея под лентой вырезана, вместе с лентой дыр нет', () => {
-  for (const l of ['', ...LEGS.slice(1)]) for (const t of ALLTAILS) {
+  for (const l of ['', ...BLEGS.slice(1)]) for (const t of ALLTAILS) {
     const Q = built(`bonya-${l || 'asis'}-${t}-31`, false), c = Collar.mesh(Q.V, Q.F), what = `${l} ${t}`;
     expect(!!c, what).toBe(true);
     expect(holes([...c.body, ...c.band]), what).toBe(0);
