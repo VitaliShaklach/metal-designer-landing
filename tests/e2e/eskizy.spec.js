@@ -146,6 +146,13 @@ test('ноги: в позе нога та же, что в стойке, — дл
   }
 });
 
+test('ноги: в «выставочной» ближняя задняя у 31 стоит точно как в стойке', () => {
+  const M = vid('31'), V = Bonya.legs(M.V.slice(), NOGI.show, '31'), leg = [];
+  for (let i = 0; i < M.tail[0]; i++) if (M.V[3 * i] < 0 && M.V[3 * i + 1] < 330 && M.V[3 * i + 2] < -235) leg.push(i);
+  expect(leg.length).toBeGreaterThan(100);
+  expect(leg.filter(i => [0, 1, 2].some(c => V[3 * i + c] !== M.V[3 * i + c]))).toEqual([]);
+});
+
 // ---------- страница
 function watch(page) {
   const errs = [];
