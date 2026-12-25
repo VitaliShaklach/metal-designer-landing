@@ -15,10 +15,12 @@ const corners = (vid, tail, pose, what, list, bits) => bits.forEach(b => put(vid
 
 for (const v of VIDY) { put(v, 'sabre', '', '', {}); edges(v, 'sabre', '', of('legs', 'body', 'tail', ...(/^\d/.test(v) ? ['head'] : []))); }
 corners('27', 'sabre', '', 'морда', of('head'), [...Array(32).keys()]);
-const TB = [0, 127, 85, 42, 99, 28];
+const TB = [0, 2047, 1365, 682, 1587, 460];                // углы для одиннадцати ползунков ног и тела
+const SIX = Morph.axes.filter(a => ['dlina', 'vysota', 'lapy', 'vverh', 'bedro', 'spina'].includes(a.id)), ALL = [...Array(64).keys()];      // пять ползунков ног и «Прогиб спины» действуют рядом — их углы проверяем все
 corners('27', 'sabre', '', 'тело и ноги', of('legs', 'body'), TB);
 // все ползунки хвоста сразу не проверяем: длинный и сильно загнутый вниз хвост доходит до задних лап — это видно на странице
 for (const v of ['27', '28', '29', '30', '31']) for (const p in NG) { put(v, 'sabre', p, '', {}); edges(v, 'sabre', p, of('legs', 'body', 'tail')); corners(v, 'sabre', p, 'тело и ноги', of('legs', 'body'), TB); }
-for (const t of ['live', 'down', 'out', 'bonya']) { put('27', t, '', '', {}); edges('27', t, '', of('legs', 'body')); }
-for (const p in NG) { put('27', 'down', p, '', {}); edges('27', 'down', p, of('legs', 'body').filter(a => ['dlina', 'telo'].includes(a.id))); }      // опущенный хвост ближе всех к ногам
+for (const v of ['27', '31']) for (const p of ['', ...Object.keys(NG)]) { put(v, 'sabre', p, '', {}); corners(v, 'sabre', p, 'ноги и спина', SIX, ALL); }
+for (const v of ['27', '31']) for (const t of ['live', 'down', 'out', 'bonya']) { put(v, t, '', '', {}); edges(v, t, '', of('legs', 'body')); }
+for (const v of ['27', '31']) for (const p in NG) { put(v, 'down', p, '', {}); edges(v, 'down', p, of('legs', 'body').filter(a => ['dlina', 'telo', 'bedro'].includes(a.id))); }      // опущенный хвост ближе всех к ногам
 process.stdout.write(JSON.stringify({F, out}));

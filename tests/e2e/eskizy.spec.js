@@ -1454,7 +1454,7 @@ test('ползунки тела и ног: сколько на подписи, �
     const len = box3(bent(M, {[axis('Туловище').id]: -30}));
     expect(Math.abs(len[2][0] - B[2][0] - 30), v + ': сзади короче на 30').toBeLessThan(.5);
     expect(Math.max(Math.abs(len[2][1] - B[2][1]), Math.abs(ears(len) - ears(B))), v + ': нос и уши на месте').toBeLessThan(.01);
-    const W = bent(M, {[axis('Лапы').id]: 30}), tall = box3(W);
+    const W = bent(M, {[axis('Длина ног').id]: 30}), tall = box3(W);
     expect(Math.abs(B[1][0] - tall[1][0] - 30), v + ': лапы длиннее на 30').toBeLessThan(.5);
     expect(ears(tall)).toBeCloseTo(ears(B), 6);
     expect(gone(tip, W.slice(3 * M.tail[0]))[0], v + ': хвост на месте').toBe(0);
@@ -1472,13 +1472,76 @@ test('ползунки тела и ног: сколько на подписи, �
 test('ползунки и другие ноги: шаг не ломается, все лапы на одном полу', () => {
   for (const v of ['27', '28', '31']) for (const l of BLEGS.slice(1)) {
     const M = vid(v), y = i => M.V[3 * i + 1] - (M.pol || 0), hind = i => y(i) < 227 && M.V[3 * i + 2] < -240 && i < M.tail[0], paw = i => y(i) < 27;
-    const go = set => Bonya.legs(bent(M, set), NOGI[l], v), A = go({}), len = go({[axis('Туловище').id]: -30}), tall = go({[axis('Лапы').id]: 30}), low = [[], []];
+    const go = set => Bonya.legs(bent(M, set), NOGI[l], v), A = go({}), len = go({[axis('Туловище').id]: -30}), tall = go({[axis('Длина ног').id]: 30}), low = [[], []];
     for (let i = 0; i < A.length / 3; i++) {
       if (hind(i)) expect(Math.abs(len[3 * i + 2] - A[3 * i + 2] - 30), `${v} ${l}: задние лапы едут целиком`).toBeLessThan(.01);
       if (paw(i)) { const k = (M.V[3 * i] > 0) + 2 * (M.V[3 * i + 2] > 0); [A, tall].forEach((V, j) => low[j][k] = Math.min(low[j][k] ?? 9e9, V[3 * i + 1])); }
     }
-    // у 27 и 28 задние лапы в стойке на 11 мм выше передних, поэтому «Лапы» двигают их чуть слабее: у 27 на 0,9 мм, у 28 на 1
+    // у 27 и 28 задние лапы в стойке на 11 мм выше передних, поэтому «Длина ног» двигает их чуть слабее: у 27 на 0,9 мм, у 28 на 1
     expect(low[0].map((y, k) => Math.abs(y - low[1][k] - 30) < 1.1), `${v} ${l}: ${low}`).toEqual([true, true, true, true]);
+  }
+});
+
+// ---------- четыре ползунка по пометкам на снимках: сколько на подписи, столько и на собаке — в том месте, где проведена черта
+const FOUR = ['Прогиб спины', 'Высота лап', 'Передняя нога вверху шире', 'Бедро шире'];
+const both = [0, 1].flatMap(j => FOUR.map(n => ({[(axis(n) || {}).id]: (axis(n) || {})[j ? 'max' : 'min']}))), corners = [...Array(16).keys()].map(b => Object.assign({}, ...FOUR.map((_, j) => both[j + (b >> j & 1 ? 4 : 0)])));      // каждый на своих краях и все вместе на краях
+const slice = (M, V, ax, c) => {                             // где плоскость (ось ax = c) режет собаку без хвоста: точки [x, y, z]
+  const out = [];
+  for (let f = 0; f < M.F.length - 363; f += 3) for (const [a, b] of [[0, 1], [1, 2], [2, 0]]) {
+    const p = V.slice(3 * M.F[f + a], 3 * M.F[f + a] + 3), q = V.slice(3 * M.F[f + b], 3 * M.F[f + b] + 3), t = (c - p[ax]) / (q[ax] - p[ax]);
+    if (t >= 0 && t <= 1) out.push(p.map((x, k) => x + (q[k] - x) * t));
+  }
+  return out;
+};
+const back = (M, V, z) => Math.max(...slice(M, V, 2, z).map(p => p[1]));      // верх спины
+const fore = (M, V, s) => { const x = slice(M, V, 1, 316).filter(p => p[0] * s > 1 && p[2] > 150 && p[2] < 420).map(p => p[0] * s); return Math.max(...x) - Math.min(...x); };      // передняя нога спереди, 316 мм от пола
+const thigh = (M, V, s) => { const z = y => slice(M, V, 1, y).filter(p => p[0] * s > 1 && p[2] > -600 && p[2] < -100).map(p => p[2]); return Math.max(...z(348)) - Math.min(...z(365)); };      // бедро сбоку: от заднего края до переднего
+const paws = M => [0, 1, 2, 3].map(k => { const I = [], y = i => M.V[3 * i + 1]; for (let i = 0; i < M.tail[0]; i++) if (y(i) < 100 && (M.V[3 * i] > 0) + 2 * (M.V[3 * i + 2] > 0) === k) I.push(i); const low = Math.min(...I.map(y)), edge = I.filter(i => y(i) - low > 22 && y(i) - low < 45); return {I, low, edge: edge.reduce((a, b) => M.V[3 * b + 2] > M.V[3 * a + 2] ? b : a)}; });      // лапы: точки, низ и передний верхний край пальцев
+
+test('ползунки по пометкам: сколько на подписи, столько и там, где проведена черта', () => {
+  expect(FOUR.map(n => axis(n)).map(a => a && [a.part, a.unit, a.start, a.min < 0, a.max > 0])).toEqual([['body', 'см', 0, true, true], ...Array(3).fill(['legs', 'мм', 0, true, true])]);
+  for (const v of ['31', '30', '27', '12', 'prev']) {
+    const M = vid(v), [B, H, W, T] = FOUR.map(axis), near = (got, k, part, what) => expect(Math.abs(got - k), `${v} ${what}: ${got.toFixed(1)} вместо ${k}`).toBeLessThanOrEqual(Math.abs(k) * part + .1);
+    for (const j of ['min', 'max']) {
+      near(back(M, M.V, 100) - back(M, bent(M, {[B.id]: B[j]}), 100), B[j], .02, 'спина ниже');
+      const P = paws(M), X = bent(M, {[H.id]: H[j]});
+      for (const {I, low, edge} of P) {
+        near(X[3 * edge + 1] - M.V[3 * edge + 1], H[j], .001, 'пальцы выше');
+        expect(Math.min(...I.map(i => X[3 * i + 1])), v + ': низ лапы на месте').toBeCloseTo(low, 6);
+      }
+      for (const s of [1, -1]) {
+        near(fore(M, bent(M, {[W.id]: W[j]}), s) - fore(M, M.V, s), W[j], .03, 'передняя нога шире');
+        near(thigh(M, bent(M, {[T.id]: T[j]}), s) - thigh(M, M.V, s), T[j], v === '31' ? .03 : .1, 'бедро шире');
+      }
+    }
+  }
+  // «Прогиб спины» на 4 см — почти спина варианта 30
+  const [A, C] = ['31', '30'].map(vid), sag = bent(A, {[axis('Прогиб спины').id]: 40});
+  for (let z = -340; z <= 400; z += 20) { const d = back(A, sag, z) - back(C, C.V, z); expect(d > -5 && d < 10, `спина на z ${z}: ${d.toFixed(1)} мм от варианта 30`).toBe(true); }
+});
+
+test('ползунки по пометкам: хвост, его край и голова на месте, лапы на полу при любых ногах', () => {
+  for (const v of VIDY) {
+    const M = vid(v), hv = new Set(M.hv), still = i => i >= M.tail[0] || hv.has(i) || M.V[3 * i + 2] > 480;
+    for (const set of [...both, corners[0], corners[15]]) {
+      const X = bent(M, set), what = v + ' ' + JSON.stringify(set);
+      expect(gone(M.V, X)[1], what).toBeGreaterThan(5);
+      expect(gone(M.V, X, still)[0], what + ': хвост, край, голова').toBe(0);
+      if (POSED.includes(v)) for (const l of BLEGS.slice(1)) {
+        const Y = Bonya.legs([...X], NOGI[l], v);
+        expect(Math.max(...paws(M).map(({I}) => Math.abs(Math.min(...I.map(i => Y[3 * i + 1])) - (M.pol || 0)))), `${what} ${l}: лапы на полу`).toBeLessThanOrEqual(.5);
+      }
+    }
+  }
+});
+
+test('ползунки по пометкам и ошейник: на нуле он тот же, на краях и вместе замкнут', () => {
+  const Q = sewn(vid('31'), 'live'), was = Collar.mesh(Q.V, Q.F), zero = Collar.mesh(bent(Q, Object.assign({}, ...FOUR.map(n => ({[axis(n).id]: 0})))), Q.F);
+  expect(zero).toEqual(was);
+  for (const l of ['', ...BLEGS.slice(1)]) for (const set of l ? [corners[0], corners[15]] : [...both, ...corners]) {
+    const V = bent(Q, set), c = Collar.mesh(l ? Bonya.legs(V, NOGI[l], '31') : V, Q.F), what = `${l} ${JSON.stringify(set)}`;
+    expect(!!c, what).toBe(true);
+    expect(holes([...c.body, ...c.band]), what).toBe(0);
   }
 });
 
@@ -1571,12 +1634,12 @@ const knobs = (page, title) => part(page, title).locator('.knob:visible').evalua
 const row = (page, name) => page.locator('.knob:visible').filter({has: page.getByText(name, {exact: true})});
 const knob = (page, name) => row(page, name).locator('input'), says = (page, name) => row(page, name).locator('output');
 const bbox = (page, tail = false) => page.evaluate(t => { const g = (t ? dog.tail : dog).children[0].geometry; g.computeBoundingBox(); return g.boundingBox; }, tail);
-const LEGS_K = [['Лапы', '0'], ['Передние лапы тоньше', '0']];
+const LEGS_K = [['Длина ног', '0'], ['Высота лап', '0'], ['Передние лапы тоньше', '0'], ['Передняя нога вверху шире', '0'], ['Бедро шире', '0']];
 const SABRE_K = [['Длина', '90'], ['Толщина', '80'], ['Ширина', '90'], ['Загиб кончика', '-5'], ['Шире у корня', '150'], ['Корень выше', '20']];
 const LIVE_K = [['Длина', '97'], ['Отвес сверху', '-8'], ['Назад внизу', '19'], ['Загиб кончика', '0'], ['Толщина у корня', '87'], ['Ширина у корня', '119'], ['Толщина на кончике', '52'], ['Ширина', '118']];
 const LIVE31_K = [['Длина', '93'], ['Отвес сверху', '-1'], ...LIVE_K.slice(2)];      // у 30 и 31 пришитый хвост начинает чуть короче и отвеснее
 const P0 = Object.fromEntries(LIVE_K.map(([, x], k) => [['L', 'top', 'bot', 'up', 'r', 'wr', 't', 'w'][k], +x]));      // они же — как их зовёт tail.js
-const BODY_K = [['Туловище', '0'], ['Уши короче', '0'], ['Грудь меньше', '0'], ['Шея тоньше', '0'], ['Живот подтянуть', '0']];
+const BODY_K = [['Туловище', '0'], ['Прогиб спины', '0'], ['Уши короче', '0'], ['Грудь меньше', '0'], ['Шея тоньше', '0'], ['Живот подтянуть', '0']];
 const HEAD_K = [['Морда уже', '0'], ['Горбинка убрать', '0'], ['Морда короче', '0'], ['Крутость морды', '0'], ['Губы раздельно', '0']];
 
 test('ползунки по темам: каждый под кнопками своего раздела', async ({page}) => {
@@ -1614,11 +1677,15 @@ test('ползунки двигают собаку, подписи со знак
   await expect(says(page, 'Туловище')).toHaveText('−3 см');
   expect(Math.abs((await bbox(page)).min.z - a.min.z - 30)).toBeLessThan(.5);
   expect((await bbox(page)).max.z).toBeCloseTo(a.max.z, 2);
-  await knob(page, 'Лапы').first().fill('15');
-  await expect(says(page, 'Лапы').first()).toHaveText('+1,5 см');
+  await knob(page, 'Длина ног').fill('15');
+  await expect(says(page, 'Длина ног')).toHaveText('+1,5 см');
   expect(Math.abs(a.min.y - (await bbox(page)).min.y - 15)).toBeLessThan(.5);
   await knob(page, 'Морда уже').fill('10');
   await expect(says(page, 'Морда уже')).toHaveText('+10 %');
+  for (const [name, x, say] of [['Прогиб спины', '40', '+4 см'], ['Прогиб спины', '-15', '−1,5 см'], ['Высота лап', '-7', '−7 мм'], ['Передняя нога вверху шире', '12', '+12 мм'], ['Бедро шире', '-20', '−20 мм'], ['Прогиб спины', '0', '0'], ['Высота лап', '0', '0'], ['Передняя нога вверху шире', '0', '0'], ['Бедро шире', '0', '0']]) {      // у каждого своя единица
+    await knob(page, name).fill(x);
+    await expect(says(page, name), name).toHaveText(say);
+  }
   await knob(page, 'Загиб кончика').fill('-60');
   await expect(says(page, 'Загиб кончика')).toHaveText('−60°');
   await knob(page, 'Загиб кончика').fill('-5');
@@ -1665,16 +1732,19 @@ test('ползунки держатся: номера, прежние морды
 test('ползунки: «Сбросить ползунки» возвращает только свой раздел', async ({page}) => {
   const errs = await open(page, '#' + B27), back = t => part(page, t).getByRole('button', {name: 'Сбросить ползунки'}).locator('visible=true');
   for (const t of ['Ноги', 'Хвост', 'Тело и уши', 'Морда']) await expect(back(t), t).toBeDisabled();
-  await knob(page, 'Лапы').first().fill('-20');
+  await knob(page, 'Длина ног').fill('-20');
   await knob(page, 'Толщина').fill('100');
   await knob(page, 'Туловище').fill('20');
   await knob(page, 'Морда короче').fill('8');
   for (const t of ['Ноги', 'Хвост', 'Тело и уши', 'Морда']) await expect(back(t), t).toBeEnabled();
+  await knob(page, 'Прогиб спины').fill('40');
+  for (const [name, x] of [['Высота лап', '5'], ['Передняя нога вверху шире', '10'], ['Бедро шире', '-15']]) await knob(page, name).fill(x);
   await back('Тело и уши').click();
   expect(await knobs(page, 'Тело и уши')).toEqual(BODY_K);
+  expect(await knobs(page, 'Ноги')).toEqual([['Длина ног', '-20'], ['Высота лап', '5'], ['Передние лапы тоньше', '0'], ['Передняя нога вверху шире', '10'], ['Бедро шире', '-15']]);
   await expect(says(page, 'Туловище')).toHaveText('0');
   await expect(back('Тело и уши')).toBeDisabled();
-  await expect(knob(page, 'Лапы').first()).toHaveValue('-20');
+  await expect(knob(page, 'Длина ног')).toHaveValue('-20');
   await back('Хвост').click();
   expect(await knobs(page, 'Хвост')).toEqual(SABRE_K);
   // у хвоста «ползунками» сброс свой
@@ -1690,6 +1760,31 @@ test('ползунки: «Сбросить ползунки» возвращае
   await expect(knob(page, 'Толщина')).toHaveValue('100');
   for (const t of ['Ноги', 'Хвост', 'Морда']) await back(t).click();
   expect(await off(page, vid('27'))).toBeLessThan(.01);     // всё сброшено — форма снова ровно вылепленная
+  expect(errs).toEqual([]);
+});
+
+test('ползунки по пометкам: сбросили — и 31, и в ошейнике снова как была; у «Было» и «Оригинала» не действуют', async ({page}) => {
+  const errs = watch(page), all = () => page.evaluate(() => { const P = []; dog.traverse(o => { if (o.isMesh) P.push(...o.geometry.attributes.position.array); }); return P; }), move = async () => { for (const [n, x] of [['Прогиб спины', '30'], ['Высота лап', '-8'], ['Передняя нога вверху шире', '14'], ['Бедро шире', '25']]) await knob(page, n).fill(x); };
+  for (const q of ['', '?collar', '?collar=gips']) {
+    await page.goto('about:blank');
+    await page.goto(URL_ + q);
+    await shown(page, START);
+    const was = await all();
+    await move();
+    expect((await all()).some((x, i) => Math.abs(x - was[i]) > 5), q + ': ползунки действуют').toBe(true);
+    for (const t of ['Ноги', 'Тело и уши']) await part(page, t).getByRole('button', {name: 'Сбросить ползунки'}).click();
+    expect(await all(), q).toEqual(was);
+  }
+  await move();
+  for (const m of ['was', 'original']) {
+    await model(page, m);
+    await shown(page, m + '-asis-down-orig');
+    expect(await off(page, json(`models/${m}-asis-down-orig.json`)), m).toBeLessThan(.01);
+  }
+  await model(page, 'bonya');
+  await shown(page, START);
+  await expect(knob(page, 'Прогиб спины')).toHaveValue('30');      // вернулись — ползунки там же
+  await noScroll(page);
   expect(errs).toEqual([]);
 });
 
