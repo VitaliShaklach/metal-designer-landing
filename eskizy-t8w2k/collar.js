@@ -6,6 +6,7 @@ const Collar = (() => {
   const AT = [591, 452], TILT = 42 * Math.PI / 180;            // где лента проходит у горла (y, z) и наклон
   const N = 12, WIDE = 40, OUT = -3, THICK = 10;                         // граней по кругу, ширина, мм; низ ленты утоплен на OUT в шею, THICK — её толщина
   const FUR = 7, TOP = 40, ROLL = 90;                          // на сколько шерсть рядом с лентой выше прежней шеи; до какого расстояния от ленты и где сходит на нет, мм
+  const TIGHT = 14, SPAN = 95, MID = -95;                      // лента стягивает шею на TIGHT мм; дальше SPAN мм от середины ленты шея как без ошейника; MID — середина шеи между горлом и загривком
   const SNAP = 14;                                             // точка шеи ближе этого к краю ленты встаёт на край: иначе вдоль него щепки
   const REACH = 330;                                           // дальше от горла вверх по плоскости шеи нет, мм
   const RING = {r: 17, wire: 3.4, n: 12, m: 6}, LOOP = {half: 11, out: 6, more: -1.5};      // кольцо; петля, на которой оно висит
@@ -29,6 +30,12 @@ const Collar = (() => {
     const n = V.length / 3, P = new Float64Array(3 * n), H = WIDE / 2;
     for (let i = 0; i < n; i++) { const y = V[3 * i + 1] - AT[0], z = V[3 * i + 2] - AT[1]; P[3 * i] = V[3 * i]; P[3 * i + 1] = z * c - y * s; P[3 * i + 2] = y * c + z * s;
       for (const e of [-H, H]) if (Math.abs(P[3 * i + 2] - e) < SNAP && P[3 * i + 1] > -REACH && P[3 * i + 1] < 60) P[3 * i + 2] = e; }
+    const moved = new Uint8Array(n);
+    for (let i = 0; i < n; i++) {                              // шею стягиваем: у ленты на TIGHT, к SPAN — на нет
+      const w = Math.abs(P[3 * i + 2]), v = P[3 * i + 1]; if (w >= SPAN || v < -REACH || v > 60) continue;
+      const dv = v - MID, g = 1 - Math.max(0, (w - H) / (SPAN - H)), k = 1 - TIGHT * g * g * (3 - 2 * g) / Math.hypot(P[3 * i], dv);
+      P[3 * i] *= k; P[3 * i + 1] = MID + dv * k; moved[i] = 1;
+    }
     // шея между краями ленты: где рёбра пересекают края (lo, hi) и точки внутри полосы (mid)
     const near = v => v > -REACH && v < 60, lo = [], hi = [], mid = [];
     for (let i = 0; i < n; i++) if (Math.abs(P[3 * i + 2]) < H && near(P[3 * i + 1])) mid.push([P[3 * i], P[3 * i + 1], P[3 * i + 2]]);
@@ -61,7 +68,6 @@ const Collar = (() => {
       const t = Math.min(1, Math.max(0, (w + H) / WIDE)), to = reach(rimA, x / r, dv / r) * (1 - t) + reach(rimB, x / r, dv / r) * t, g = 1 - Math.min(1, Math.max(0, Math.abs(w) - H - TOP) / (ROLL - TOP)), k = 1 + Math.max(0, to - r) * g * g * (3 - 2 * g) / r;
       return [x * k, mid0 + dv * k, w];
     };
-    const moved = new Uint8Array(n);
     for (let i = 0; i < n; i++) if (Math.abs(P[3 * i + 2]) < H + ROLL && near(P[3 * i + 1])) { const q = puff([P[3 * i], P[3 * i + 1], P[3 * i + 2]]); if (q[0] !== P[3 * i] || q[1] !== P[3 * i + 1]) { P[3 * i] = q[0]; P[3 * i + 1] = q[1]; moved[i] = 1; } }
     // шея: всё между краями убираем; срез — замкнутая ломаная, от неё к ленте идёт плоское кольцо
     const own = i => [P[3 * i], P[3 * i + 1], P[3 * i + 2]];

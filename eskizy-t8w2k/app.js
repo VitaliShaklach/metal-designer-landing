@@ -20,7 +20,7 @@ let st = null, dog = null;                                  // что на эк�
 let want = null;                                            // что нажали последним; пока сетка грузится, st прежний
 let v = 'free', lines = false, df = false, match = 0;         // v — выбранный режим: free или снимок, на который ложится модель (side, head, b16…); match — доля совпадения с контуром на снимке
 let collar = (q => q ? q[1] || 'brown' : '')(/[?&]collar(?:=(\w+))?/.exec(location.search));      // раздел «С ошейником»: вариант WORN в ошейнике (collar.js), в ссылке — ?collar (коричневый) или ?collar=gips. Нажали номер в «Вариантах Бони» — без него
-const WORN = '30', worn = () => !!collar && !!st && own(st.model) && st.opt.muzzle === WORN;
+const WORN = '31', worn = () => !!collar && !!st && own(st.model) && st.opt.muzzle === WORN;
 const addr = id => history.replaceState(null, '', location.pathname + (worn() ? '?collar' + (collar === 'gips' ? '=gips' : '') : '') + '#' + id);
 let dir = 'side', part = 'all', left = null;                 // откуда смотрим и на что: all | head | eye; left — собака слева в «Сравнить»
 
@@ -52,13 +52,13 @@ const shape = M => {
 const TAILK = [['L', 'Длина', '%', 97], ['top', 'Отвес сверху', '°', -8], ['bot', 'Назад внизу', '°', 19], ['up', 'Загиб кончика', '°', 0], ['r', 'Толщина у корня', '%', 87], ['wr', 'Ширина у корня', '%', 119], ['t', 'Толщина на кончике', '%', 52], ['w', 'Ширина', '%', 118]]
   .map(([id, name, unit, start]) => ({id, name, unit, start, min: Tail.LIMITS[id][0], max: Tail.LIMITS[id][1], step: 1}));
 const TP = Object.fromEntries(TAILK.map(a => [a.id, a.start]));
-// у варианта 30 хвост свой: пришит к крупу (у остальных приставлен), и ползунки начинают с других значений. Что человек сдвинул сам, при смене варианта не трогаем
-const SEWN = '30', START = {30: {L: 93, top: -1}}, START0 = {...TP};
+// у вариантов 30 и 31 хвост свой: пришит к крупу (у остальных приставлен), и ползунки начинают с других значений. Что человек сдвинул сам, при смене варианта не трогаем
+const SEWN = ['30', '31'], START = Object.fromEntries(SEWN.map(v => [v, {L: 93, top: -1}])), START0 = {...TP};
 const starts = v => { for (const a of TAILK) { const x = (START[v] || {})[a.id] ?? START0[a.id]; if (TP[a.id] === a.start) TP[a.id] = x; a.start = x; } };
 const drop = q => { if (q) { s.remove(q); q.traverse(o => { if (o.geometry) o.geometry.dispose(); }); } };
 // собака на сцене по сетке M вместо прежней: зовём и при новом выборе, и при каждом движении ползунка
 const put = M => {
-  const shaped = shape(M), live = TB && st.opt.tail === 'live', sewn = live && own(st.model) && st.opt.muzzle === SEWN && Bonya.cut(M), c = worn() && Collar.mesh(shaped, sewn ? sewn.F : M.F);      // ошейник — часть фигуры: шея под ним вырезана
+  const shaped = shape(M), live = TB && st.opt.tail === 'live', sewn = live && own(st.model) && SEWN.includes(st.opt.muzzle) && Bonya.cut(M), c = worn() && Collar.mesh(shaped, sewn ? sewn.F : M.F);      // ошейник — часть фигуры: шея под ним вырезана
   drop(dog); dog = figure(c ? solid(c.body) : geo(shaped, sewn ? sewn.F : M.F, M.T)); dog.M = M;
   if (live) {
     const d = Morph.shift(), at = i => [shaped[3 * i], shaped[3 * i + 1] - d.y, shaped[3 * i + 2] - d.z];
@@ -107,7 +107,7 @@ const ahead = async from => {
 const aim = () => want ? want.st : st || Pick.parse(LIST, location.hash);      // что выбрано с учётом ещё не загруженного
 const choose = (key, value, on = key === 'muzzle' ? '' : collar) => { collar = on; const c = Pick.choose(LIST, aim(), key, value); show(c.st, c.note); };
 const vid = q => LIST.options.find(g => g.id === 'muzzle').items.find(i => i.id === q.opt.muzzle);      // вид морды; у номеров «Бони» есть full — «вариант 12»
-let num = '30';                                              // последний показанный номер: его возвращает «Морда Бони»
+let num = '31';                                              // последний показанный номер: его возвращает «Морда Бони»
 const button = (text, data, onclick) => { const b = el('button', {type: 'button', textContent: text, onclick}); Object.assign(b.dataset, data); return b; };
 // подпись ползунка: «+1,5 см», «−3 см», «0» — у тех, что ходят от нуля в обе стороны; у остальных — само значение: «90 %», «−5°»
 const say = ({unit, min, start}, x) => {
