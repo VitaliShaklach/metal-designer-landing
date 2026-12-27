@@ -172,6 +172,21 @@ ok([26,27,32,33,41,42,54,55].map(a=>run(`edgeGrade(${a}).text`)).join('|')==='с
 const ang=o=>[...run(`sharpHtml(${o})`).matchAll(/data-angle="(\d+)"/g)].map(m=>m[1]).join();
 ok(ang('ORDER_DEFAULT')==='35,39,71,39,35,29'&&ang('{...ORDER_DEFAULT,k:6,edge:12}').startsWith('28,39,71,39,35,29'),'заточка: «Ваш нож» и пять разрезов');
 ok(/Ваш нож[\s\S]*подходит[\s\S]*тупо, мнёт дерево[\s\S]*как у колуна[\s\S]*выбрано[\s\S]*слабее/.test(run('sharpHtml(ORDER_DEFAULT)')),'заточка: порядок и подписи');
+// варианты сборки: с распоркой и без
+{const J=run('JOINTS'),miss=J.flatMap(j=>j.shots.map((s,i)=>[s,j.id+i])).filter(([s,n])=>!s.title||!fs.existsSync(path.join(__dirname,'..','img','joint',n+'.png'))).map(q=>q[1]);
+  ok(J.map(j=>j.id+' '+j.title+' '+j.shots.length).join('; ')==='R С распоркой 9; N Без распорки 8'&&J.every(j=>j.note),'варианты: «С распоркой» первый, 9 и 8 рисунков');
+  ok(!miss.length,'варианты: у каждого рисунка подпись и файл'+(miss.length?' — нет '+miss:''));
+  const st=(id,k)=>run(`jointState('${id}',${k},true,true)`);
+  ok([0,1].every(k=>st('R',k).insert===true&&st('N',k).insert===false),'распорка в 3D только у «С распоркой»');
+  ok(['R','N'].every(id=>st(id,0).knife&&st(id,0).welds&&!st(id,.5).knife&&!st(id,.5).welds&&st(id,1).k===1)&&st('R',1).kx>0&&st('N',1).kx===0&&st('R',0).kx===0,'ползунок: нож и швы только на собранном, у «С распоркой» отходит вторая пластина');
+  // швы распорки: [пластина −1 первая / 1 вторая, спереди ли, низ, верх]
+  const S=run('JWELDS.R.seams');
+  ok(S.every(([,,a,b])=>a>=75&&b<=480&&a<b)&&S.filter(q=>q[1]).every(([,,a,b])=>b<150||a>170)&&S.some(q=>q[0]===-1&&!q[1])&&!S.some(q=>q[0]===1&&!q[1])&&S.some(q=>q[0]===1),'швы распорки: по её длине, спереди не там, где клык; вторая пластина — только спереди');
+  ok(!run('JWELDS.N.seams').length&&['R','N'].every(id=>run(`JWELDS.${id}.ears`).map(String).sort().join(' ')==='-1,20 -1,240 -1,460 1,20 1,240 1,460'),'пластины к ушам: все шесть швов в обоих вариантах');
+  ok(run('drawTop(ORDER_DEFAULT)').includes('шов спереди')&&!/шов сзади/.test(run('drawTop(ORDER_DEFAULT)')+fs.readFileSync(__dirname+'/../index.html','utf8')),'вид сверху: ухо варят спереди, сзади шва нет');
+  // пластина в 3D: u — от стены (ухо 0…5, пластина от 5), шип уходит в паз до u = 1
+  for(const s of ['L','R']){const p=run(`jointPlate('${s}')`),u=P=>P.map(q=>q[0]);
+    ok(Math.min(...u(p.pts))===5&&p.tenons.length===3&&p.tenons.every(t=>Math.min(...u(t))===1&&Math.max(...u(t))===5)&&p.cuts.length===run(`logoCuts('${s}','all').length`),'3D '+s+': пластина от уха, 3 шипа до 1 мм от стены, все прорези');}}
 ok(!/\bORDER\b/.test(fs.readFileSync(P+'joint.js','utf8')),'«Варианты сборки» заказ не читают');
 });
 console.log(bad?`\n${bad} FAIL`:'\nвсё ok');process.exit(bad?1:0);

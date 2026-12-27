@@ -95,14 +95,14 @@ function drawFront(o){const t=o.t,k=o.k,g=gapOf(k,o.play)/2,w=g+t,sw=strutWOf(o)
 function drawTop(o){const t=o.t,k=o.k,gap=gapOf(k,o.play),g=gap/2,w=g+t,sw=strutWOf(o)/2,sa=strutAt(o.strutL,t),W=PLATE.W,e=earPart(t,k,o.play),[ex0,,ex1]=bounds(e.pts),half=(ex1-ex0)/2,y=t+W-PLATE_PIVOT[0],S=dwgSheet(-95,-32,110,135,3.6,'Вид сверху');
   S.poly(rectPts(-half-15,-8,half+15,0),'w');S.poly(rectPts(-half,0,half,t));
   [[-w,-g],[g,w]].forEach(([a,b])=>S.poly(rectPts(a,t,b,t+W),'p'));if(o.struts>0)S.poly(rectPts(-sw,t+sa.r0,sw,t+sa.r1),'r');S.poly(rectPts(-k/2,y-HANDLE.CAP,k/2,t+W+25),'k');
-  // шип в пазу и шов за ним
-  [[-w,-g],[g,w]].forEach(([a,b])=>{S.poly(rectPts(a,TENON.weld,b,t),'p');S.poly(rectPts(a-.5,0,b+.5,TENON.weld),'s');});
+  // шип в пазу и шов спереди, в наружном углу пластины и уха
+  [[-w,-g],[g,w]].forEach(([a,b])=>S.poly(rectPts(a,TENON.weld,b,t),'p'));[-1,1].forEach(q=>S.poly([[q*w,t],[q*(w+3),t],[q*w,t+3]],'s'));
   drawAxle(S,y,t,g,k);
   e.holes.forEach(([x,,d])=>[-d/2,d/2].forEach(q=>S.line([x-half+q,0],[x-half+q,t],'x','stroke-dasharray="1.5 1"')));
   // толщина — щель — толщина: подписи в стороне, чтобы не слиплись
   S.dim([-w,40],[-g,40],0,'');S.text([-w-5,39],n1(t));S.dim([-g,40],[g,40],0,'');S.text([0,43],n1(gap));S.dim([g,40],[w,40],0,'');S.text([w+5,39],n1(t));
   S.dim([half,t],[half,t+W],-14);S.dim([half,0],[half,t],-14,'');S.text([half+22,1],n1(t));S.dim([-half,0],[half,0],-18);
-  S.lead([w-2,.5],[30,-14],'шов сзади, зачистить');S.lead([w-2,3],[26,20],'шип в пазу');S.lead([-w-9,y],[-34,y+14],'ось M12','end');if(o.struts>0)S.lead([-sw+1,t+sa.r0+1.5],[-w-9,t+sa.r0-8],'распорка','end');S.lead([1,t+W+17],[16,t+W+21],`нож, ${k}`);S.text([-half-2,-6],'стена');
+  S.lead([w-2,3],[30,-14],'шип в пазу');S.lead([w+1,t+1],[26,20],'шов спереди');S.lead([-w-9,y],[-34,y+14],'ось M12','end');if(o.struts>0)S.lead([-sw+1,t+sa.r0+1.5],[-w-9,t+sa.r0-8],'распорка','end');S.lead([1,t+W+17],[16,t+W+21],`нож, ${k}`);S.text([-half-2,-6],'стена');
   return S.svg();}
 
 /* ---------- ручка на выбор: вся и ограничитель крупно; таблица профилей ---------- */
