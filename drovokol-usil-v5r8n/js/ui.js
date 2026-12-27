@@ -35,7 +35,7 @@ function blockViews(o){const B=orderBrief(o),W=orderWarns(o),act=$('panel').cont
   if(act)scrollBy({top:act.getBoundingClientRect().top-y,behavior:'instant'});
   document.querySelectorAll('#panel .ob').forEach(b=>{const k=b.dataset.block,q=s=>b.querySelector(s),t=W.filter(w=>w.block===k).map(w=>w.brief).join(' · ');
     q('.obpic').innerHTML=BLOCK_PIC[k](o);q('.obs').textContent=B[k].split(' · ').map(x=>x.length<27?x.replace(/ /g,'\u00a0'):x).join(' · ');q('.obw').textContent=t&&'⚠ '+t;q('.obw').hidden=!t;});
-  $('strutPics').innerHTML=strutPics(o);}
+  $('strutPics').innerHTML=strutPics(o);$('earCut').innerHTML=earCutSVG(o);$('earSlotNote').textContent=earSlotNote(o);}
 // подсказки по числам заказа: расчётные значения в пустых полях, что из них вышло
 function orderNotes(o){const gap=gapOf(o.k,o.play),same=o.t===o.k;
   $('ownSheet').hidden=o.sheet!=='own';$('ownKSheet').hidden=o.kSheet!=='own';['oKSheet','oKSW','oKSL'].forEach(id=>{$(id).disabled=same;});

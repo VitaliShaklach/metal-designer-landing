@@ -369,6 +369,37 @@ test('дровокол усиленный: размеры на ухе меняю
   await expect(page.locator('#nestBox')).toBeEmpty();
 });
 
+test('дровокол усиленный: блок «Уши к стене» — внутри, снаружи и паз в итоге и на рисунке, меняются сразу (#305)', async ({page}) => {
+  await openEditor(page, URL);
+  const b = ob(page, 'ears'), pic = b.locator('#earCut svg'), sum = b.locator('.obs');
+  const is = async (a, c, len, slot, edge) => {
+    await expect(sum).toHaveText(`3 шт · ${len} × 40 · внутри ${a}, снаружи ${c}`);
+    for (const s of ['ВНУТРИ ' + a, 'СНАРУЖИ ' + c, `паз ${slot} × 24,4`]) await expect(pic).toContainText(s);
+    await expect(b).toContainText(`между краями пазов ${edge}, а не ${a}.`);
+    expect(await overlaps(page, '#earCut svg')).toEqual([]);
+    // линии размеров не идут сквозь чужие подписи
+    expect(await pic.evaluate(svg => { const G = [...svg.querySelectorAll('.dm')]; return G.flatMap(a => G.filter(q => q !== a).flatMap(q => { const t = q.querySelector('text'), b = t.getBoundingClientRect(); return [...a.querySelectorAll('line')].filter(l => { const m = l.getScreenCTM(), [p, r] = [1, 2].map(i => new DOMPoint(l['x' + i].baseVal.value, l['y' + i].baseVal.value).matrixTransform(m)); return Array.from({length: 41}, (_, n) => n / 40).some(v => { const x = p.x + (r.x - p.x) * v, y = p.y + (r.y - p.y) * v; return x > b.left && x < b.right && y > b.top + 3 && y < b.bottom - 3; }); }).map(() => a.textContent + ' → ' + t.textContent); })); })).toEqual([]);
+  };
+  await is('13', '23', 120, '5,4', '12,6');
+  await expect(b).toContainText('скачайте DXF пластин заново');
+  await expect(b).not.toContainText('серединами');
+  await page.selectOption('#oK', '8');
+  await is('11', '21', 120, '5,4', '10,6');
+  await page.fill('#oPlay', '2.5');
+  await is('10,5', '20,5', 120, '5,4', '10,1');
+  // края: пластины и нож 3 и 10, ход 1 и 6 — и на телефоне
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({width, height: 900});
+    for (const [t, k, p, a, c, len, slot, edge] of [['3', '3', '1', '4', '10', 120, '3,4', '3,6'], ['3', '10', '3', '13', '19', 120, '3,4', '12,6'], ['10', '3', '1', '4', '24', 120, '10,4', '3,6'], ['10', '10', '6', '16', '36', 130, '10,4', '15,6']]) {
+      await page.selectOption('#oT', t);
+      await page.selectOption('#oK', k);
+      await page.fill('#oPlay', p);
+      await is(a, c, len, slot, edge);
+    }
+    await noSideScroll(page);
+  }
+});
+
 test('дровокол усиленный: ход ножа в фокусе подсвечивает пластины на ухе, рисунок не пересоздаётся', async ({page}) => {
   await openEditor(page, URL);
   const ear = page.locator('#earSvg svg.ear');
@@ -487,7 +518,7 @@ test('дровокол усиленный: при открытии пять св
   const p = await page.locator('#panel').boundingBox();
   expect(p.height).toBeLessThan(700);
   expect(p.y + p.height).toBeLessThanOrEqual(900);
-  for (const [k, t] of [['sheet', '1250 × 2500 · между 5, от края 10 мм'], ['plates', '1 левая + 1 правая · 5 мм · лого на всех · распорка 1 шт, 405 × 13'], ['knife', '1 шт · 10 мм · B1, 60 см · заточка 35° · ход 3'], ['bars', '0 шт · нож обычный, 10 мм'], ['ears', '3 шт · 120 × 40']]) {
+  for (const [k, t] of [['sheet', '1250 × 2500 · между 5, от края 10 мм'], ['plates', '1 левая + 1 правая · 5 мм · лого на всех · распорка 1 шт, 405 × 13'], ['knife', '1 шт · 10 мм · B1, 60 см · заточка 35° · ход 3'], ['bars', '0 шт · нож обычный, 10 мм'], ['ears', '3 шт · 120 × 40 · внутри 13, снаружи 23']]) {
     await expect(ob(page, k).locator('.obs'), k).toHaveText(t);
     await expect(ob(page, k).locator('.obpic svg'), k).toHaveCount(1);
     await expect(ob(page, k).locator('.obw'), k).toBeHidden();

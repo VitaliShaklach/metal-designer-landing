@@ -9,7 +9,7 @@ function orderBrief(o){const sheet=id=>sheetWH(o,id).reverse().join(' × '),S=sh
     plates:`${plural(o.platesL,'левая','левые','левых')} + ${plural(o.platesR,'правая','правые','правых')} · ${o.t} мм · ${o.platesL+o.platesR?(o.logo==='none'?'без лого':`${LOGO_WHAT[o.logo]} ${LOGO_WHERE[o.side]}`)+' · ':''}распорка ${o.struts} шт${o.struts?`, ${mmText(o.strutL)} × ${mmText(strutWOf(o))}`:''}`,
     knife:[`${n} шт`,`${o.k} мм`,...H.map(hand),`заточка ${Math.round(edgeAngle(o.k,edgeOf(o)))}°`,`ход ${mmText(o.play)}`].join(' · '),
     bars:`${o.bars} шт · ${o.bars>1?`нож станет ${wideOf(o)} мм`:`нож обычный, ${o.k} мм`}`,
-    ears:`${o.ears} шт · ${earPart(o.t,o.k,o.play).len} × ${EAR.W}`};}
+    ears:`${o.ears} шт · ${earPart(o.t,o.k,o.play).len} × ${EAR.W} · внутри ${mmText(gapOf(o.k,o.play))}, снаружи ${mmText(gapOf(o.k,o.play)+2*o.t)}`};}
 // предупреждения заказа: [{id — строка у поля, block — где оно, text — у поля, brief — в строке-итоге}]. Считать ни одно не мешает
 function orderWarns(o){const gap=gapOf(o.k,o.play),w=strutWOf(o),out=[],add=(on,id,block,text,brief)=>{if(on)out.push({id,block,text,brief});};
   add(o.t>6&&['L','R'].some(s=>o['plates'+s]&&plateLogo(o,s)!=='none'),'logoWarn','plates','Пластины толще 6 мм: прорези 2 мм могут оплавиться, спросите у лазерщика','лого может оплавиться');
