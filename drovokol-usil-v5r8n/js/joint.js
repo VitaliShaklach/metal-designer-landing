@@ -1,4 +1,5 @@
-/* ---------- вкладка «Варианты сборки» (#300): 3D и рисунки, с распоркой и без. Только показ: заказ здесь не участвует ----------
+/* ---------- вкладка «Варианты сборки» (#300): 3D и рисунки, с распоркой и без. Только показ: заказ и DXF от неё не меняются ----------
+   Третий вариант, «Нож с боковинами» (#302), — без 3D: семь рисунков по шагам, их рисует bar3d.js по толщинам, заточке и ручке из заказа.
    Кадры «С распоркой» — по порядку сборки, сцена и ракурсы из черновика .superpowers/shchepokol2/sborka.html; «Без распорки» — вариант А Дровокола (#255).
    Контуры пластин, ушей, ножа и прорезей — из geom.js и logo.js. Пример всегда один: пластины 5, нож 10, ход 3, лого «текст + значок», ручка B1-60 без сужения.
    three.js грузится при первом открытии вкладки; вне функций THREE не трогать (smoke).
@@ -37,7 +38,12 @@ const JOINTS=[
   ['Разобрано: у каждой пластины сзади 3 шипа',{k:1},'fr'],['Крупно: два шипа идут в два паза среднего уха',{k:.6},'near'],
   ['Собрано: щель 13 мм вышла сама',{},'frn'],['Сверху: ухо, две пластины, щель',{},'top'],
   ['Сзади, со стороны стены: концы шипов в пазах',{},'bkc'],['Варим пластины к ушам спереди, снаружи; сзади не варим',{welds:JEARNOW([]),rod:JEARROD},'earF'],
-  ['Готово, с ножом',{knife:true,welds:true},'fr'],['Готово, вид сзади: швов нет, ухо ложится на стену ровно',{knife:true,welds:true},'bk']])}];
+  ['Готово, с ножом',{knife:true,welds:true},'fr'],['Готово, вид сзади: швов нет, ухо ложится на стену ровно',{knife:true,welds:true},'bk']])},
+ {id:'K',title:'Нож с боковинами',steps:true,note:'Как приварить к ножу две полоски и сделать из него колун: семь шагов по порядку. Сначала прихватите обе полоски, потом варите стороны по очереди: так нож меньше поведёт. Лезвие на всех рисунках внизу.'}];
+const JABOUT='Толщины, линия заточки и ручка — из вкладки «Заказ». На заказ и DXF вкладка не влияет: сколько полосок вырезать, пишут в поле «Полоска для расширения ножа, шт».';
+// кадры варианта j: [{title, html}] — картинки или рисунки шагов по заказу o
+const jointFrames=(j,o)=>j.steps?BAR_STEPS.map((s,i)=>({title:s.title(o),html:barStepSVG(o,i)})):j.shots.map((s,i)=>({title:s.title,html:`<img alt="" width="1200" height="900" src="${jointPic(j.id,i)}">`}));
+const jointPic=(id,i)=>`img/joint/${id}${i}.png${JVER}`;
 
 // пластина стороны side в плоскости (u от стены, y), вид снаружи: контур без шипов, шипы отдельно (они другого цвета), отверстие и прорези
 function jointPlate(side){const p=platePart(side,'all',JT),f=([x,y,...r])=>[(side==='L'?x:PLATE.W-x)+JT,y,...r];
@@ -95,20 +101,24 @@ const jointScript=src=>new Promise((ok,no)=>{const s=document.createElement('scr
 const jointLib=()=>jointScript('../vendor/three/three.min.js').then(()=>jointScript('../vendor/three/OrbitControls.js'));
 
 /* ---------- вкладка: список, описание, 3D, рисунки, крупный рисунок ---------- */
-let jOpened=false;
-function jointOpen(){if(jOpened)return;jOpened=true;
-  const el=id=>document.getElementById(id),vr=el('jVar'),ex=el('jEx'),kn=el('jKnife'),wl=el('jWeld'),box=el('jBox'),big=el('jBig');
-  const cur=()=>JOINTS.find(j=>j.id===vr.value),src=i=>`img/joint/${vr.value}${i}.png${JVER}`;
-  let s3=null,n=0;
-  const draw=()=>{if(s3)s3.draw(vr.value,jointState(vr.value,+ex.value,kn.checked,wl.checked));};
-  const pick=()=>{const j=cur();el('jNote').textContent=j.note;el('jPics').innerHTML=j.shots.map((s,i)=>`<button type="button" data-i="${i}"><span>${escH(s.title)}</span><img alt="" width="1200" height="900" src="${src(i)}"></button>`).join('');draw();};
-  const zoom=i=>{const L=cur().shots;n=(i+L.length)%L.length;el('jTitle').textContent=`${n+1} из ${L.length}. ${L[n].title}`;el('jImg').src=src(n);el('jImg').alt=L[n].title;if(!big.open)big.showModal();};
+let jShow=null;   // перерисовать открытую вкладку: заказ могли поменять
+// getOrder — текущий заказ: он нужен только шагам
+function jointOpen(getOrder){if(jShow){jShow();return;}
+  const el=id=>document.getElementById(id),vr=el('jVar'),ex=el('jEx'),kn=el('jKnife'),wl=el('jWeld'),box=el('jBox'),big=el('jBig'),about=el('jAbout').textContent;
+  const cur=()=>JOINTS.find(j=>j.id===vr.value);
+  let s3=null,n=0,L=[];   // L — кадры выбранного варианта
+  const draw=()=>{if(s3&&!cur().steps)s3.draw(vr.value,jointState(vr.value,+ex.value,kn.checked,wl.checked));};
+  const pick=()=>{const j=cur();el('jNote').textContent=j.note;el('jAbout').textContent=j.steps?JABOUT:about;L=jointFrames(j,getOrder());
+    el('jLive').hidden=!!j.steps;el('jGrid').classList.toggle('steps',!!j.steps);
+    el('jPics').innerHTML=L.map((s,i)=>`<button type="button" data-i="${i}"><span>${j.steps?`<b>${i+1}.</b> `:''}${escH(s.title)}</span>${s.html}</button>`).join('');draw();};
+  const zoom=i=>{const j=cur(),img=el('jImg'),svg=el('jSvg');n=(i+L.length)%L.length;el('jTitle').textContent=`${n+1} из ${L.length}. ${L[n].title}`;
+    img.hidden=!!j.steps;svg.hidden=!j.steps;svg.innerHTML=j.steps?L[n].html:'';if(!j.steps){img.src=jointPic(j.id,n);img.alt=L[n].title;}if(!big.open)big.showModal();};
   vr.innerHTML=JOINTS.map(j=>`<option value="${j.id}">${escH(j.title)}</option>`).join('');vr.value=JOINTS[0].id;
   el('jPics').onclick=e=>{const b=e.target.closest('button');if(b)zoom(+b.dataset.i);};el('jPrev').onclick=()=>zoom(n-1);el('jNext').onclick=()=>zoom(n+1);el('jClose').onclick=()=>big.close();
   big.onclick=e=>{if(e.target===big)big.close();};big.onkeydown=e=>{if(e.key==='ArrowLeft')zoom(n-1);if(e.key==='ArrowRight')zoom(n+1);};
   // нож и швы имеют смысл только на собранном
   ex.oninput=()=>{kn.disabled=wl.disabled=+ex.value>=.02;draw();};kn.onchange=wl.onchange=draw;vr.onchange=pick;
-  pick();
+  jShow=()=>{if(cur().steps)pick();};pick();
   jointLib().then(()=>{const s=jointScene(),ctl=new THREE.OrbitControls(s.cam,s.rd.domElement);
     s.rd.setPixelRatio(Math.min(devicePixelRatio,2));s.cam.position.set(...JCAM.fr[0]);ctl.target.set(...JCAM.fr[1]);
     box.textContent='';box.append(s.rd.domElement);s3=s;
@@ -118,7 +128,7 @@ function jointOpen(){if(jOpened)return;jOpened=true;
     ctl.update();draw();
   }).catch(e=>{console.warn(e);box.innerHTML='<p class="jfail">3D в этом браузере не запустилось, смотрите рисунки</p>';ex.disabled=kn.disabled=wl.disabled=true;});}
 // ?joint=R0 — один кадр 1200 × 900 во всю страницу: так снимает рисунки tools/joint-shots.js
-function jointShot(code){const j=JOINTS.find(x=>x.id===code[0]),sh=j&&j.shots[+code.slice(1)];if(!sh)return;
+function jointShot(code){const j=JOINTS.find(x=>x.id===code[0]),sh=j&&!j.steps&&j.shots[+code.slice(1)];if(!sh)return;
   jointLib().then(()=>{const s=jointScene();s.rd.setSize(1200,900);if(sh.lying)s.cam.up.set(1,0,0);s.cam.position.set(...sh.view[0]);s.cam.lookAt(...sh.view[1]);
     if(sh.state.table)s.table();if(sh.state.rod)s.rod(...sh.state.rod);s.draw(j.id,sh.state);
     document.body.innerHTML='';document.body.style.padding=0;document.body.append(s.rd.domElement);document.body.dataset.ready=code;});}

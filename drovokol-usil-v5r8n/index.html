@@ -6,8 +6,8 @@
 <meta name="robots" content="noindex,nofollow">
 <title>Дровокол усиленный · раскладка под лазер</title>
 <link rel="icon" href="../editor/mangal/img/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../fonts/fonts.css?v=2026-12-27h">
-<link rel="stylesheet" href="css/style.css?v=2026-12-27h">
+<link rel="stylesheet" href="../fonts/fonts.css?v=2026-12-27j">
+<link rel="stylesheet" href="css/style.css?v=2026-12-27j">
 </head>
 <body>
 <div class="wrap">
@@ -149,9 +149,9 @@
     <div class="tabpane" id="tab-joint" role="tabpanel" aria-labelledby="t-joint" hidden>
       <label class="jpick">Вариант сборки<select id="jVar"></select></label>
       <p id="jNote"></p>
-      <p class="tabnote">Пример: пластины 5 мм, нож 10 мм, щель 13 мм. На заказ и DXF вкладка не влияет: распорку в заказ ставит поле «Распорки, шт» (0 — без неё).</p>
-      <div class="jgrid">
-        <div class="jlive">
+      <p class="tabnote" id="jAbout">Пример: пластины 5 мм, нож 10 мм, щель 13 мм. На заказ и DXF вкладка не влияет: распорку в заказ ставит поле «Распорки, шт» (0 — без неё).</p>
+      <div class="jgrid" id="jGrid">
+        <div class="jlive" id="jLive">
           <div id="jBox"></div>
           <div class="jctl">
             <label class="jex">Собрано <input id="jEx" type="range" min="0" max="1" step=".01" value="0"> Разобрано</label>
@@ -161,7 +161,7 @@
         </div>
         <div id="jPics"></div>
       </div>
-      <dialog id="jBig"><div class="jbar"><b id="jTitle"></b><button type="button" id="jPrev" aria-label="Предыдущий рисунок">←</button><button type="button" id="jNext" aria-label="Следующий рисунок">→</button><button type="button" id="jClose">Закрыть</button></div><img id="jImg" alt="" width="1200" height="900"></dialog>
+      <dialog id="jBig"><div class="jbar"><b id="jTitle"></b><button type="button" id="jPrev" aria-label="Предыдущий рисунок">←</button><button type="button" id="jNext" aria-label="Следующий рисунок">→</button><button type="button" id="jClose">Закрыть</button></div><img id="jImg" alt="" width="1200" height="900"><div id="jSvg" hidden></div></dialog>
     </div>
 
     <div class="tabpane" id="tab-buy" role="tabpanel" aria-labelledby="t-buy" hidden>
@@ -170,27 +170,27 @@
     </div>
   </section>
 </div>
-<script src="../editor/common/calc.js?v=2026-12-27h"></script>
-<script src="js/geom.js?v=2026-12-27h"></script>
-<script src="js/logo.js?v=2026-12-27h"></script>
-<script src="js/engrave.js?v=2026-12-27h"></script>
-<script src="js/nest.js?v=2026-12-27h"></script>
-<script src="js/columns.js?v=2026-12-27h"></script>
-<script src="js/strip.js?v=2026-12-27h"></script>
-<script src="js/turn.js?v=2026-12-27h"></script>
-<script src="js/rows.js?v=2026-12-27h"></script>
-<script src="js/search.js?v=2026-12-27h"></script>
-<script src="js/pack.js?v=2026-12-27h"></script>
-<script src="js/dxf.js?v=2026-12-27h"></script>
-<script src="js/order.js?v=2026-12-27h"></script>
-<script src="js/calc-run.js?v=2026-12-27h"></script>
-<script src="js/view.js?v=2026-12-27h"></script>
-<script src="js/ear.js?v=2026-12-27h"></script>
-<script src="js/sharp.js?v=2026-12-27h"></script>
-<script src="js/drawing.js?v=2026-12-27h"></script>
-<script src="js/bar3d.js?v=2026-12-27h"></script>
-<script src="js/joint.js?v=2026-12-27h"></script>
-<script src="js/tips.js?v=2026-12-27h"></script>
-<script src="js/ui.js?v=2026-12-27h"></script>
+<script src="../editor/common/calc.js?v=2026-12-27j"></script>
+<script src="js/geom.js?v=2026-12-27j"></script>
+<script src="js/logo.js?v=2026-12-27j"></script>
+<script src="js/engrave.js?v=2026-12-27j"></script>
+<script src="js/nest.js?v=2026-12-27j"></script>
+<script src="js/columns.js?v=2026-12-27j"></script>
+<script src="js/strip.js?v=2026-12-27j"></script>
+<script src="js/turn.js?v=2026-12-27j"></script>
+<script src="js/rows.js?v=2026-12-27j"></script>
+<script src="js/search.js?v=2026-12-27j"></script>
+<script src="js/pack.js?v=2026-12-27j"></script>
+<script src="js/dxf.js?v=2026-12-27j"></script>
+<script src="js/order.js?v=2026-12-27j"></script>
+<script src="js/calc-run.js?v=2026-12-27j"></script>
+<script src="js/view.js?v=2026-12-27j"></script>
+<script src="js/ear.js?v=2026-12-27j"></script>
+<script src="js/sharp.js?v=2026-12-27j"></script>
+<script src="js/drawing.js?v=2026-12-27j"></script>
+<script src="js/bar3d.js?v=2026-12-27j"></script>
+<script src="js/joint.js?v=2026-12-27j"></script>
+<script src="js/tips.js?v=2026-12-27j"></script>
+<script src="js/ui.js?v=2026-12-27j"></script>
 </body>
 </html>

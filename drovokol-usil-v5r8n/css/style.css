@@ -110,6 +110,10 @@ h1{font-family:var(--f-display);font-weight:600;text-transform:uppercase;letter-
 .bar3dpic[hidden]{display:none}
 .bar3dpic .note{margin-top:8px}
 .b3grid{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:14px;align-items:center;padding:8px}
+svg .zoombox{fill:#fff;stroke:#9aa3a0;stroke-width:1;vector-effect:non-scaling-stroke}
+svg .edgel.own{stroke-dasharray:7 5}   /* линию с обратной стороны размечают сами */
+svg .span3{stroke:#1a5fa8;stroke-width:2.5;vector-effect:non-scaling-stroke}
+svg .spark{fill:#ffb21e;stroke:#fff3c4;stroke-width:1.5;vector-effect:non-scaling-stroke}
 svg .f3{stroke:#3a2a24;stroke-width:1;stroke-linejoin:round;vector-effect:non-scaling-stroke}
 .sharph{margin:10px 0 0;font:600 22px/1.2 var(--f-display);text-transform:uppercase;letter-spacing:.02em}
 .hlist{display:flex;flex-direction:column;gap:6px}
@@ -262,6 +266,11 @@ svg.drw .edgel{stroke:#d11;stroke-width:2.8px}
 #jPics button{font:inherit;font-size:13px;line-height:1.4;color:var(--ink);text-align:left;padding:0;background:var(--panel);border:1px solid var(--line);cursor:zoom-in;display:flex;flex-direction:column;min-width:0}
 #jPics button:hover,#jPics button:focus-visible{border-color:var(--accent);outline:2px solid var(--accent)}
 #jPics span{padding:8px 10px}
+/* «Нож с боковинами»: без 3D, рисунки шагов крупно — по два в ряд, на телефоне по одному */
+.jlive[hidden],#jBig [hidden]{display:none}
+.jgrid.steps{grid-template-columns:minmax(0,1fr)}
+.steps #jPics span{font-size:15px}
+.barstep{display:block;width:100%;height:auto;margin-top:auto;background:#fff}
 #jPics img{display:block;width:100%;height:auto;margin-top:auto;background:#fff}
 #jBig{border:0;padding:0;background:var(--panel);color:var(--ink);width:min(96vw,calc((100vh - 130px)*4/3));max-width:none;max-height:none}
 #jBig::backdrop{background:rgba(20,24,28,.8)}
@@ -270,6 +279,7 @@ svg.drw .edgel{stroke:#d11;stroke-width:2.8px}
 .jbar b{flex:1;font-weight:600;min-width:0}
 .jbar button{font:inherit;min-width:44px;min-height:44px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
 @media (max-width:800px){.jgrid{grid-template-columns:minmax(0,1fr)}.jlive{position:static}#jBox{height:55vh;min-height:280px}}
+@media (max-width:600px){.steps #jPics{grid-template-columns:minmax(0,1fr)}}
 
 /* «Что купить» */
 .buy{border-collapse:collapse;font-size:15px;max-width:640px;width:100%}

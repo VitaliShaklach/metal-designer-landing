@@ -42,7 +42,7 @@ function dimMark(X,Y,a,b,off,t,cls,fs,{from=1,turn=true}={}){const L=Math.hypot(
 
 /* ---------- картинка сборки: пластина у стены, ручка прижата (как draw_assembly в plate.py) ----------
    Ручка своей длины len, участок с лезвием на ASM_OPEN° ниже горизонта. Размеры: от оси до излома, от излома до конца, высота пластины.
-   Красная линия — досюда точить, чёрная кромка — лезвие; bars больше 0 — вдоль линии полоска боковины; пунктир — распорка за пластиной (strutL — её длина, 0 — распорки нет).
+   Красная линия — досюда точить, чёрная кромка — лезвие; bars больше 0 — над линией полоска боковины; пунктир — распорка за пластиной (strutL — её длина, 0 — распорки нет).
    form 't' — тёмная полоса: труба рукояти; 's' — накладка шириной с полосу. Нарисована правая пластина: при side 'L' лого на ней нет */
 const ASM_OPEN=40,TUBE_D=28,PAD_W=HANDLE.W;
 // рамка: крайние точки всех профилей A и B длины len — у обеих сборок одна, по длинной ручке: масштаб общий, смена профиля картинку не двигает (#257)
@@ -59,8 +59,8 @@ function asmSVG(type,prof,{form='s',len=60,boxLen=len,logo='all',side='both',t=5
   // труба или накладка — от плеча (переход позади) до конца хвостовика
   const L=Math.hypot(tube[1][0]-tube[0][0],tube[1][1]-tube[0][1]),stub=HANDLE_PROFILES[prof].stub,t0=[0,1].map(i=>tube[0][i]+(tube[1][i]-tube[0][i])/L*stub);
   const name=`${type}${prof}`,sa=strutAt(strutL,t),lab=R([STOP[1].p[0],STOP[2].p[1]+fs*.9]);
-  // полоска: передний край — по линии заточки, от края до края лезвия; подпись — под кромкой, вдоль неё
-  const [[bx0,by],[bx1]]=h.edgeLine,bt=R([(HANDLE.BLADE_FROM+STOP[2].p[0])/2,HANDLE.W/2+fs*1.05]),strip=bars>0?`<polygon points="${svgPts([[bx0,by],[bx1,by],[bx1,by-BAR_W],[bx0,by-BAR_W]].map(R),X,Y)}" class="strip"/>`
+  // полоска: передний край — в BAR_UP мм над линией заточки, от края до края лезвия; подпись — под кромкой, вдоль неё
+  const [[bx0,by],[bx1]]=h.edgeLine,bt=R([(HANDLE.BLADE_FROM+STOP[2].p[0])/2,HANDLE.W/2+fs*1.05]),strip=bars>0?`<polygon points="${svgPts(rectPts(bx0,by-BAR_UP-BAR_W,bx1,by-BAR_UP).map(R),X,Y)}" class="strip"/>`
     +`<g class="dm cstrip"><text font-size="${f1(fs)}" text-anchor="middle" transform="translate(${f1(X(bt[0]))} ${f1(Y(bt[1]))}) rotate(${-ASM_OPEN})">боковина ${f1(bx1-bx0)} × ${BAR_W}</text></g>`:'';
   return `<svg class="asm" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${f1(w)} ${f1(hh)}" role="img" aria-label="Сборка с ручкой ${name}, ${len} см${form==='s'?', без сужения':''}" data-name="${name}" data-form="${form}" data-len="${len}">`
     +line([PLATE.W+5,y0],[PLATE.W+5,y1],'wall')+text(X(PLATE.W)+12,Y(PLATE.H)-fs*.9,'стена','wtxt',fs*.85)

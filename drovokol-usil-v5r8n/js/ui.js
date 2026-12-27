@@ -11,7 +11,7 @@ let ORDER=normOrder({...ORDER_DEFAULT,place:store(PLACE_KEY)});
 const TABS=[...document.querySelectorAll('.tabbar [role=tab]')];
 function showTab(k){TABS.forEach(b=>{const on=b.dataset.tab===k;b.setAttribute('aria-selected',String(on));b.tabIndex=on?0:-1;$('tab-'+b.dataset.tab).hidden=!on;});
   if(k==='draw')drawViews();
-  if(k==='joint')jointOpen();}
+  if(k==='joint')jointOpen(()=>ORDER);}
 TABS.forEach((b,i)=>{b.addEventListener('click',()=>showTab(b.dataset.tab));
   b.addEventListener('keydown',e=>{const d=e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0;if(!d)return;const n=TABS[(i+d+TABS.length)%TABS.length];n.focus();showTab(n.dataset.tab);});});
 

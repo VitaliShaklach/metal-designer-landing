@@ -1,4 +1,4 @@
-// Дровокол усиленный (drovokol-usil-v5r8n/): две толщины, два листа, два DXF, боковины (#298); размеры на картинках, «Чертежи», «Заточка» (#299); полоски числом и блок «Заточка ножа» (#301); «С распоркой / Без распорки» (#300). Только desktop: телефон 390 — глазами (скриншоты)
+// Дровокол усиленный (drovokol-usil-v5r8n/): две толщины, два листа, два DXF, боковины (#298); размеры на картинках, «Чертежи», «Заточка» (#299); полоски числом и блок «Заточка ножа» (#301); «С распоркой / Без распорки» (#300); «Нож с боковинами» по шагам (#302). Только desktop: телефон 390 — глазами (скриншоты)
 const {test, expect} = require('@playwright/test');
 const fs = require('fs');
 const {openEditor} = require('./editor-helpers');
@@ -541,7 +541,7 @@ test('дровокол усиленный: «Варианты сборки» —
   await page.click('#t-joint');
   await expect(page.locator('#jBox canvas')).toBeVisible();
   await expect(page.locator('#jVar')).toHaveValue('R');
-  await expect(page.locator('#jVar option')).toHaveText(['С распоркой', 'Без распорки']);
+  await expect(page.locator('#jVar option')).toHaveText(['С распоркой', 'Без распорки', 'Нож с боковинами']);
   expect(await shots(page)).toEqual(names('R'));
   await expect.poll(() => page.locator('#jPics img').evaluateAll(L => L.filter(e => e.naturalWidth === 1200).length)).toBe(9);
   expect(reqs.filter(p => p.includes('vendor/three')).length).toBe(2);
@@ -693,4 +693,100 @@ test('дровокол усиленный: «Варианты сборки» б�
   await page.click('#t-buy');
   await expect(page.locator('#buyBox')).toContainText('Болт M12');
   expect(r.errors.filter(e => !/Failed to load resource/.test(e))).toEqual([]);
+});
+
+/* ---------- «Нож с боковинами» по шагам (#302) ---------- */
+const steps = page => page.locator('#jPics svg.barstep');
+
+test('дровокол усиленный: «Нож с боковинами» — семь рисунков вместо 3D, вернулись — 3D и ползунок на месте', async ({page}) => {
+  test.slow();
+  const r = await openEditor(page, URL);
+  await page.click('#t-joint');
+  await expect(page.locator('#jBox canvas')).toBeVisible();
+  await expect(page.locator('#jPics img').first()).toBeVisible();
+  await page.locator('#jEx').fill('0.5');
+  const before = await canvas(page);
+  await page.selectOption('#jVar', 'K');
+  await expect(page.locator('#jBox')).toBeHidden();
+  await expect(page.locator('#jEx')).toBeHidden();
+  await expect(page.locator('#jPics button')).toHaveCount(7);
+  await expect(steps(page)).toHaveCount(7);
+  await expect(page.locator('#jPics img')).toHaveCount(0);
+  await expect(page.locator('#jPics button').first()).toContainText('Вырезано: нож и две полоски 260 × 12');
+  await expect(page.locator('#jPics button').last()).toContainText('Готово: нож 20 мм');
+  await page.selectOption('#jVar', 'R');
+  await expect(page.locator('#jBox canvas')).toBeVisible();
+  await expect(page.locator('#jEx')).toBeVisible();
+  await expect(page.locator('#jEx')).toHaveValue('0.5');
+  expect(await shots(page)).toEqual(names('R'));
+  expect(await canvas(page)).toBe(before);
+  expect(r.errors).toEqual([]);
+});
+
+test('дровокол усиленный: «Нож с боковинами» — рисунок крупно, листается, закрывается; заказ не меняется', async ({page}) => {
+  const r = await openEditor(page, URL);
+  const order = () => page.evaluate(() => JSON.stringify(ORDER)), before = await order();
+  await page.click('#t-joint');
+  await page.selectOption('#jVar', 'K');
+  const big = page.locator('#jBig'), title = page.locator('#jTitle'), pic = page.locator('#jBig svg.barstep');
+  await page.locator('#jPics button').nth(6).click();
+  await expect(title).toContainText('7 из 7. Наточить лезвие');
+  await expect(pic).toBeVisible();
+  await expect(page.locator('#jImg')).toBeHidden();
+  await page.keyboard.press('ArrowRight');
+  await expect(title).toContainText('1 из 7. Вырезано');
+  await expect(pic).toHaveAttribute('aria-label', /^Шаг 1/);
+  await page.click('#jPrev');
+  await expect(title).toContainText('7 из 7');
+  await page.click('#jNext');
+  await expect(title).toContainText('1 из 7');
+  // целиком на экране
+  const b = await big.boundingBox();
+  expect(b.y).toBeGreaterThanOrEqual(0);
+  expect(b.y + b.height).toBeLessThanOrEqual(900);
+  await page.click('#jClose');
+  await expect(big).toBeHidden();
+  await page.locator('#jPics button').first().click();
+  await page.keyboard.press('Escape');
+  await expect(big).toBeHidden();
+  // у вариантов с картинками крупно — снова картинка
+  await page.selectOption('#jVar', 'N');
+  await page.locator('#jPics button').first().click();
+  await expect(page.locator('#jImg')).toBeVisible();
+  await expect(pic).toHaveCount(0);
+  expect(await order()).toBe(before);
+  expect(r.errors).toEqual([]);
+});
+
+test('дровокол усиленный: «Нож с боковинами» — рисунки по заказу, подписи не налезают; 390 px', async ({page}) => {
+  test.slow();
+  const r = await openEditor(page, URL);
+  await page.click('#t-joint');
+  await page.selectOption('#jVar', 'K');
+  for (const [t, k, e, type, len] of [['5', '10', 35, 'B', '60'], ['3', '3', 25, 'A', '80'], ['10', '10', 25, 'A', '60'], ['10', '3', 35, 'B', '80'], ['3', '10', 60, 'B', '70']]) {
+    const old = await steps(page).evaluateAll(L => L.map(s => s.outerHTML));
+    await page.click('#t-order');
+    await page.selectOption('#oT', t);
+    await page.selectOption('#oK', k);
+    await pick(page, e);
+    await page.locator('#hrows .hType').selectOption(type);
+    await page.locator('#hrows .hLen').selectOption(len);
+    await page.click('#t-joint');
+    const name = [t, k, e, type, len].join(' / ');
+    await expect(page.locator('#jVar'), name).toHaveValue('K');
+    await expect(page.locator('#jPics button').last(), name).toContainText(`нож ${+k + 2 * +t} мм`);
+    if (name !== '5 / 10 / 35 / B / 60') expect((await steps(page).evaluateAll(L => L.map(s => s.outerHTML))).filter((h, i) => h === old[i]), name).toEqual([]);
+    for (let i = 0; i < 7; i++) expect(await overlaps(page, `#jPics button:nth-child(${i + 1}) svg`), `${name}, шаг ${i + 1}`).toEqual([]);
+  }
+  await page.setViewportSize({width: 390, height: 844});
+  await noSideScroll(page);
+  // на телефоне — по одному в ряд, во всю ширину
+  const [a, b] = await Promise.all([0, 1].map(i => page.locator('#jPics button').nth(i).boundingBox()));
+  expect(a.width).toBeGreaterThan(330);
+  expect(b.y).toBeGreaterThan(a.y + a.height - 1);
+  for (let i = 0; i < 7; i++) expect(await overlaps(page, `#jPics button:nth-child(${i + 1}) svg`), `390, шаг ${i + 1}`).toEqual([]);
+  await page.locator('#jPics button').first().click();
+  await expect(page.locator('#jBig svg.barstep')).toBeVisible();
+  await noSideScroll(page);
+  expect(r.errors).toEqual([]);
 });
