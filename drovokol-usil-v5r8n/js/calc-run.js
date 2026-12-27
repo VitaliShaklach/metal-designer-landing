@@ -6,6 +6,11 @@ function labelPt(p){const d=polyDist(p.pts),C=p.cuts||[],D=C.map(polyDist),xs=p.
   let best=[(x0+x1)/2,(y0+y1)/2],bv=-1;const st=Math.max(x1-x0,y1-y0)/40;
   for(let x=x0+st/2;x<x1;x+=st)for(let y=y0+st/2;y<y1;y+=st){const q=[x,y],w=v(q);if(w>bv){bv=w;best=q;}}
   return best;}
+// узкой детали подпись — вдоль неё: середина места под подпись, направление, ширина и длина места, мм; остальным — null.
+// Ручка — на рукояти, от излома до среднего отверстия: на лезвии гравировка; распорка и полоска — посередине
+function labelAlong(p){if(p.kind==='strut'){const [,,[L,w]]=p.pts;return {at:[L/2,w/2],dir:[1,0],w,len:L-6};}
+  if(p.kind!=='handle')return null;const [,A,B]=p.axis,L=Math.hypot(B[0]-A[0],B[1]-A[1]),d=[(B[0]-A[0])/L,(B[1]-A[1])/L],a=8,b=L-p.tangLen/2-HANDLE.TANG_HOLE_D/2-3,m=(a+b)/2;
+  return {at:[A[0]+d[0]*m,A[1]+d[1]*m],dir:d,w:p.form==='s'?HANDLE.W:HANDLE.TANG_W,len:b-a};}
 // метры резки по видам: {rows:[{key, mm, n, each}], total}; строки с нулём штук не входят, each — мм на одну надпись, значок или ручку; total — с гравировкой
 function cutStats(parts){const S={};for(const k of ['outline','holes','slots','text','logo','engrave'])S[k]={key:k,mm:0,n:0,each:null};
   const add=(k,mm,n)=>{S[k].mm+=mm;S[k].n+=n;},len=C=>C.reduce((a,c)=>a+perim(c),0);
@@ -17,15 +22,15 @@ function cutStats(parts){const S={};for(const k of ['outline','holes','slots','t
   const rows=Object.values(S).filter(r=>r.n);rows.forEach(r=>{if(['text','logo','engrave'].includes(r.key))r.each=r.mm/r.n;});
   return {rows,total:rows.reduce((a,r)=>a+r.mm,0)};}
 // раскладка группы id заказа o по шагам: yield {sheets, strip} — листов и полоса последнего листа с отступом, мм, у лучшей найденной раскладки (пока её нет — 0 и null); в конце — результат
-// {sheets:[{items:[{id, name, pts, holes, cuts, engr, lab, tr}], used, len}], too:[name], W, H, stats:{sheets, fill, cutLen, pierces, mass, byKind, box, cuts}, empty}; W < H — лист стоит стоймя;
+// {sheets:[{items:[{id, name, pts, holes, cuts, engr, lab, along, tr}], used, len}], too:[name], W, H, stats:{sheets, fill, cutLen, pierces, mass, byKind, box, cuts}, empty}; W < H — лист стоит стоймя;
 // box — «Занято»: [по X, по Y] последнего листа вместе с отступом, целые мм (листов нет — null)
 // детали заказа для раскладки: [{id, no, pts, flip, shape, kind, side, part}] — id по порядку, part — деталь целиком (для подписи, DXF и цифр)
 function orderItems(o,id){const items=[];orderParts(o,id).forEach(({part,n,flip})=>{for(let i=0;i<n;i++)items.push({id:items.length,no:part.name,pts:part.pts,flip,shape:part.name,kind:part.kind,side:part.side,part});});return items;}
-function* runOrderGen(o,id,lim=LIMIT){const [W0,H0]=sheetWH(o,id),items=orderItems(o,id),labs=new Map(),byId=items.map(({part})=>{if(!labs.has(part))labs.set(part,labelPt(part));return {part,lab:labs.get(part)};});
+function* runOrderGen(o,id,lim=LIMIT){const [W0,H0]=sheetWH(o,id),items=orderItems(o,id),labs=new Map(),byId=items.map(({part})=>{if(!labs.has(part))labs.set(part,{along:labelAlong(part),lab:labelPt(part)});return {part,...labs.get(part)};});
   const empty=!items.length;
   const {dir,half}=PLACE_OF[o.place],N=empty?{sheets:[],too:[],W:W0,H:H0,box:null}:yield* packGen(items,W0,H0,o.gap,o.margin,dir,lim),{W,H}=N;
-  const sheets=N.sheets.map(s=>({used:s.used,len:s.len,items:s.items.map(i=>half?turnItem(i,2,W,H):i).map(it=>{const {part,lab}=byId[it.id],T=q=>trPt(it.tr,q);
-    return {id:it.id,name:part.name,pts:it.pts,holes:part.holes.map(h=>[...T(h),h[2]]),cuts:(part.cuts||[]).map(c=>c.map(T)),engr:(part.engr||[]).map(z=>[...T([z[0],z[1]]),...T([z[2],z[3]])]),lab:T(lab),tr:it.tr};})}));
+  const sheets=N.sheets.map(s=>({used:s.used,len:s.len,items:s.items.map(i=>half?turnItem(i,2,W,H):i).map(it=>{const {part,lab,along:g}=byId[it.id],T=q=>trPt(it.tr,q),p=g&&T(g.at),q=g&&T([g.at[0]+g.dir[0],g.at[1]+g.dir[1]]);
+    return {id:it.id,name:part.name,pts:it.pts,holes:part.holes.map(h=>[...T(h),h[2]]),cuts:(part.cuts||[]).map(c=>c.map(T)),engr:(part.engr||[]).map(z=>[...T([z[0],z[1]]),...T([z[2],z[3]])]),lab:T(lab),along:g&&{at:p,dir:[q[0]-p[0],q[1]-p[1]],w:g.w,len:g.len},tr:it.tr};})}));
   const placed=sheets.flatMap(s=>s.items.map(it=>byId[it.id].part)),byKind={};
   placed.forEach(p=>{byKind[p.name]=(byKind[p.name]||0)+1;});
   const stats={sheets:sheets.length,fill:sheets.length?sheets.reduce((a,s)=>a+s.used,0)/sheets.length:0,

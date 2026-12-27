@@ -9,7 +9,7 @@ let ORDER=normOrder({...ORDER_DEFAULT,place:store(PLACE_KEY)});
 
 /* ---------- вкладки (как у мангала и коня): клик и стрелки ---------- */
 const TABS=[...document.querySelectorAll('.tabbar [role=tab]')];
-function showTab(k){TABS.forEach(b=>{const on=b.dataset.tab===k;b.setAttribute('aria-selected',String(on));b.tabIndex=on?0:-1;$('tab-'+b.dataset.tab).hidden=!on;});
+function showTab(k){tipClose();TABS.forEach(b=>{const on=b.dataset.tab===k;b.setAttribute('aria-selected',String(on));b.tabIndex=on?0:-1;$('tab-'+b.dataset.tab).hidden=!on;});
   if(k==='draw')drawViews();
   if(k==='joint')jointOpen(()=>ORDER);else jStop();}
 TABS.forEach((b,i)=>{b.addEventListener('click',()=>showTab(b.dataset.tab));
@@ -27,18 +27,21 @@ function writeOrder(){const o=ORDER,set=(id,v)=>{const e=$(id);if(e&&e.value!==S
   set('oLogo',o.logo);set('oSide',o.side);set('oEars',o.ears);set('oStruts',o.struts);set('oStrutL',o.strutL);set('oStrutW',o.strutW??'');set('oBars',o.bars);set('oPlay',o.play);}
 // любое изменение заказа: результат «Рассчитать» сверяется с новым ключом (устарел — убирается, идущий расчёт бросается вместе с потоком), картинки и «Что купить» — сразу
 function onOrderChange(){ORDER=readOrder();CALC.check();if(!CALC.held())workersStop();orderViews();if(!$('tab-draw').hidden)drawViews();}
-// предупреждение: текст или пусто — тогда не видно
-const warn=(id,t)=>{$(id).textContent=t||'';$(id).hidden=!t;};
-// подсказки по числам заказа: расчётные значения в пустых полях, что из них вышло, предупреждения. Считать ни одно не мешает
-function orderNotes(o){const gap=gapOf(o.k,o.play),same=o.t===o.k,n=h=>h.n>0;
+// блоки заказа: рисунок, строка-итог и предупреждение коротко. Новое предупреждение раскрывает свой блок; закрыли его сами — больше не раскрывается, пока оно не уйдёт и не появится снова
+const WARN_IDS=['logoWarn','strutWarn','handWarn','barsWarn'];
+// Блок выше раскрылся — страница прокручивается следом: поле, в котором работают, остаётся на месте
+function blockViews(o){const B=orderBrief(o),W=orderWarns(o),act=$('panel').contains(document.activeElement)&&document.activeElement,y=act&&act.getBoundingClientRect().top;
+  for(const id of WARN_IDS){const w=W.find(q=>q.id===id),e=$(id),fresh=w&&e.hidden;e.textContent=w?w.text:'';e.hidden=!w;if(fresh)e.closest('details').open=true;}
+  if(act)scrollBy({top:act.getBoundingClientRect().top-y,behavior:'instant'});
+  document.querySelectorAll('#panel .ob').forEach(b=>{const k=b.dataset.block,q=s=>b.querySelector(s),t=W.filter(w=>w.block===k).map(w=>w.brief).join(' · ');
+    q('.obpic').innerHTML=BLOCK_PIC[k](o);q('.obs').textContent=B[k].split(' · ').map(x=>x.length<27?x.replace(/ /g,'\u00a0'):x).join(' · ');q('.obw').textContent=t&&'⚠ '+t;q('.obw').hidden=!t;});
+  $('strutPics').innerHTML=strutPics(o);}
+// подсказки по числам заказа: расчётные значения в пустых полях, что из них вышло
+function orderNotes(o){const gap=gapOf(o.k,o.play),same=o.t===o.k;
   $('ownSheet').hidden=o.sheet!=='own';$('ownKSheet').hidden=o.kSheet!=='own';['oKSheet','oKSW','oKSL'].forEach(id=>{$(id).disabled=same;});
   $('oStrutW').placeholder=gap;$('barsNow').textContent=`2 на один нож, он станет ${wideOf(o)} мм`;
-  warn('logoWarn',o.t>6&&o.logo!=='none'&&'Пластины толще 6 мм: прорези 2 мм могут оплавиться, спросите у лазерщика');
-  warn('strutWarn',o.struts>0&&strutWOf(o)!==gap&&`Ширина распорки ${mmText(strutWOf(o))}, а щель ${mmText(gap)}: распорка ${strutWOf(o)>gap?'раздвинет пластины':'не достанет до пластин'}`);
-  warn('handWarn',o.handles.some(h=>n(h)&&h.type==='A')&&'Ручка A: рукоять приходит к пластинам, берегите пальцы');
-  warn('barsWarn',o.bars%2>0&&'На один нож идут две полоски, с двух сторон: одна останется лишней');
   const G=orderGroups(o);$('bDxfP').textContent=G[0].title;$('bDxfK').hidden=G.length<2;if(G[1])$('bDxfK').textContent=G[1].title;}
-// блок «Заточка ножа»: итог с разрезом и варианты.
+// заточка в блоке ножа: итог и варианты.
 // Кнопки вариантов рисуются заново только для другой толщины: иначе нажатая теряла бы фокус
 function edgeViews(o){const b=edgeOf(o),box=$('edgePicks');
   $('edgeSum').innerHTML=edgeSumHtml(o);
@@ -48,7 +51,7 @@ function edgeViews(o){const b=edgeOf(o),box=$('edgePicks');
 function barViews(o){const end=barEndSVG(o),v3=bar3dHtml(o);$('barFig').hidden=$('bar3dFig').hidden=!o.bars;
   $('barBox').innerHTML=o.bars?end:'';$('bar3dBox').innerHTML=o.bars?v3:'';$('sharpEnd').innerHTML=end;$('sharp3d').innerHTML=v3;}
 // всё, что видно по заказу без кнопки: щель, пластины с лого, картинки сборки, ухо, нож с торца, «Заточка», «Что купить»
-function orderViews(){const o=ORDER,L=buyList(o);orderNotes(o);edgeViews(o);
+function orderViews(){const o=ORDER,L=buyList(o);orderNotes(o);blockViews(o);edgeViews(o);
   $('oSide').disabled=o.logo==='none';$('gapNow').textContent=`щель ${mmText(gapOf(o.k,o.play))} мм`;
   for(const s of ['L','R'])$('plate'+s).innerHTML=partSVG(platePart(s,plateLogo(o,s),o.t),{m:8,title:s==='L'?'Левая пластина, стена слева':'Правая пластина, стена справа'});
   asmDraw();$('earSize').textContent=`${earPart(o.t,o.k,o.play).len} × ${EAR.W}`;earPaint($('earSvg'),o,tipHL());barViews(o);$('sharpBox').innerHTML=sharpHtml(o);tipsRefresh();

@@ -1,4 +1,4 @@
-/* ---------- нож в разрезе: заточка (блок «Заточка ножа» в заказе, вкладка «Заточка») и боковины ----------
+/* ---------- нож в разрезе: заточка (варианты заточки в блоке ножа, вкладка «Заточка») и боковины ----------
    Угол считает та же edgeAngle, что и линия заточки на ноже (geom.js). Все разрезы вкладки в одном масштабе. Вкладка только показывает */
 // линия от кромки, мм, чтобы у ножа k вышел угол a: шаг 0,5, в границах EDGE; EDGE_ANGLE — расчётная линия, целые мм
 const edgeRaw=(k,a)=>k/2/Math.tan(deg(a/2));
@@ -12,7 +12,7 @@ const EDGE_PICKS=[25,30,35,45,60];
 function edgePicksHtml(k){return EDGE_PICKS.map(a=>{const r=Math.round(edgeRaw(k,a)*2)/2,b=edgeFor(k,a),q=Math.round(edgeAngle(k,b));
   return r<EDGE[0]||r>EDGE[1]?'':`<button type="button" class="epick" data-angle="${a}" data-mm="${b}" aria-pressed="false">${sharpSVG(k,b,true)}<b>${mmText(b)} мм</b><span>${q}°</span>${gradeHtml(q,'small')}</button>`;}).join('');}
 function edgeSumHtml(o){const b=edgeOf(o),a=Math.round(edgeAngle(o.k,b));
-  return sharpSVG(o.k,b)+`<p>Нож <b>${o.k} мм</b> · точить на <b>${mmText(b)} мм</b> от кромки · угол <b>${a}°</b>${gradeHtml(a,'span')}</p>`;}
+  return `<p>Нож <b>${o.k} мм</b> · точить на <b>${mmText(b)} мм</b> от кромки · угол <b>${a}°</b>${gradeHtml(a,'span')}</p>`;}
 const SHARP=[[5,7,'подходит'],[10,7,'тупо, мнёт дерево'],[10,14,'крепкая, как у колуна'],[10,16,'выбрано',true],[10,19,'острее, но слабее']];   // [нож, кромка, что выйдет, выделить]
 // нож k в разрезе, лезвие вниз; b — ширина кромки (от острия до линии заточки). plain — без чисел, для маленьких вариантов
 function sharpSVG(k,b,plain=false){const X=x=>x+20,Y=y=>44-y,a=Math.round(edgeAngle(k,b));
@@ -47,5 +47,6 @@ function barEndSVG(o){const fs=2.6,H=o.k/2+o.t+28,X=x=>x+H,top=edgeOf(o)+BAR_UP+
     +dimMark(X,Y,[-h-t,0],[-h-t,b],5,mmText(b),'cout',fs)
     +note(h+q*.3,u1+q*.35,'шов сзади','cweld')+note(h+t*.6,u0+7.5,`полоска ${BAR_W} × ${t}`,'cstrip')+note(side(u0+2.6)-.2,u0+2.6,'угол снят','cgasket')+note(side(u0-1.4)-.2,u0-1.4,'шов спереди','cweld')
     +`<g class="dm cin"><text x="${f1(X(0))}" y="${f1(Y(-4))}" font-size="3.6" text-anchor="middle">${Math.round(edgeAngle(o.k,b))}°</text></g></svg>`;}
-function sharpHtml(o){const card=(k,b,name,note,cls='')=>`<figure class="sharpc${cls}" data-angle="${Math.round(edgeAngle(k,b))}"><figcaption><b>${name}</b></figcaption>${sharpSVG(k,b)}<p>${note}</p></figure>`,size=(k,b)=>`${k} мм, кромка ${mmText(b)}`,b=edgeOf(o);
-  return card(o.k,b,'Ваш нож',size(o.k,b),' own')+SHARP.map(([k,q,note,pick])=>card(k,q,size(k,q),note,pick?' pick':'')).join('');}
+// первым — нож из заказа; такой же вариант из списка второй раз не показывается, его слово — у «Вашего ножа»
+function sharpHtml(o){const card=(k,b,name,note,cls='')=>`<figure class="sharpc${cls}" data-angle="${Math.round(edgeAngle(k,b))}"><figcaption><b>${name}</b></figcaption>${sharpSVG(k,b)}<p>${note}</p></figure>`,size=(k,b)=>`${k} мм, кромка ${mmText(b)}`,b=edgeOf(o),own=([k,q])=>k===o.k&&q===b,same=SHARP.find(own);
+  return card(o.k,b,'Ваш нож',size(o.k,b)+(same?' · '+same[2]:''),' own')+SHARP.filter(v=>!own(v)).map(([k,q,note,pick])=>card(k,q,size(k,q),note,pick?' pick':'')).join('');}

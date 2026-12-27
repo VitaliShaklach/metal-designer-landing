@@ -2,7 +2,7 @@
 // Файлы js/ склеиваются и исполняются в области одной функции (как у Дровокола: в vm раскладка в ~17 раз медленнее). run(s) — прямой eval в этой области.
 // Сами алгоритмы раскладки (столбцы, полоса, серия, перебор) проверяет smoke Дровокола: файлы здесь те же байт в байт, это сверяет часть geom
 const fs=require('fs'),path=require('path'),P=__dirname+'/../js/';
-const FILES=['geom','logo','engrave','nest','columns','strip','turn','rows','search','pack','dxf','order','calc-run','view','ear','sharp','drawing','bar3d','play','bar-play','strut-play','stage','bar-scene','joint','tips'];
+const FILES=['geom','logo','engrave','nest','columns','strip','turn','rows','search','pack','dxf','order','calc-run','view','ear','sharp','drawing','bar3d','play','bar-play','strut-play','stage','bar-scene','joint','tips','blocks'];
 const PARTS=['geom','order','nest','pics'],WANT=process.argv[2];
 if(WANT&&!PARTS.includes(WANT)){console.error('нет такой части: '+WANT+', есть '+PARTS.join(', '));process.exit(2);}
 const part=(name,fn)=>{if(!WANT||WANT===name){console.log('— '+name);fn();}};
@@ -119,7 +119,9 @@ const has=(e,L,t)=>{let h='';try{h=run(e);}catch(x){ok(false,t+': '+x.message);r
 // всё рисуется на обычном и крайних заказах без NaN
 {const O=['ORDER_DEFAULT','normOrder({...ORDER_DEFAULT,t:10,k:10,play:6,struts:0,edge:24})',"normOrder({...ORDER_DEFAULT,t:3,k:3,play:1,strutL:50,strutW:30,edge:4,logo:'none',handles:[]})",'normOrder({...ORDER_DEFAULT,t:8,k:4})'],bad1=[];
   for(const o of O){for(const f of ['drawPlate','drawLogo','drawEar','drawStrut','drawFront','drawTop','earSVG','sharpHtml','edgeSumHtml','barEndSVG','bar3dHtml'])if(/NaN|undefined/.test(run(`${f}(${o})`)))bad1.push(f+' '+o);
-    for(const k of Object.keys(run('TIPS'))){const h=run(`tipFig('${k}',${o})`);if(!/<svg/.test(h)||/NaN|undefined/.test(h)||!run(`TIPS['${k}'].text`))bad1.push('tip '+k+' '+o);}}
+    for(const k of Object.keys(run('TIPS'))){const f=run(`!!TIP_FIG['${k}']`),h=run(`tipFig('${k}',${o})`);if(f&&!/<svg/.test(h)||/NaN|undefined/.test(h)||!run(`TIPS['${k}'].text`))bad1.push('tip '+k+' '+o);}
+    for(const [k,h] of [...Object.keys(run('BLOCK_PIC')).map(k=>[k,run(`BLOCK_PIC['${k}'](${o})`)]),['strutPics',run(`strutPics(${o})`)]])if(!/<svg/.test(h)||/NaN|undefined/.test(h))bad1.push('блок '+k+' '+o);
+    if(/NaN|undefined|null/.test(Object.values(run(`orderBrief(${o})`)).join()))bad1.push('итог '+o);}
   for(const t of ['A','B'])for(const p of [1,2,3,4,5])for(const l of [60,70,80])for(const f of ['t','s'])for(const h of [run(`asmSVG('${t}',${p},{form:'${f}',len:${l},boxLen:80,k:3,edge:4,bars:2,strutL:50})`),run(`drawHandle('${t}',${p},${l},'${f}',{k:3})`),run(`thumbSVG('${t}',${p})`)])if(/NaN|undefined/.test(h))bad1.push('ручка '+t+p+'-'+l+f);
   ok(!bad1.length,'чертежи, сборки и подсказки: без NaN'+(bad1.length?' — '+bad1.join('; '):''));}
 // ухо с размерами
@@ -174,8 +176,11 @@ for(const t of ['A','B'])for(const l of [60,70,80]){const e=n=>run(`asmSVG('${t}
   ok(!cross.length,'по шагам: выноски не идут поверх чужих подписей'+(cross.length?' — '+cross.slice(0,5).join('; '):''));
   ok(S(O,1)!==S('normOrder({...ORDER_DEFAULT,k:5})',1)&&S(O,1)!==S('normOrder({...ORDER_DEFAULT,edge:12})',1)&&S(O,0)!==S("normOrder({...ORDER_DEFAULT,handles:[{type:'A',prof:3,len:80,form:'t',n:1}]})",0),'по шагам: рисунки меняются с толщиной ножа, заточкой и ручкой');}
 // подсказки
-{const html=fs.readFileSync(__dirname+'/../index.html','utf8'),btn=[...html.matchAll(/data-tip="(\w+)"/g)].map(m=>m[1]),keys=Object.keys(run('TIPS'));
-  ok(keys.length===21&&['knife','ksheet','kown','strutL','strutW','edge','bars'].every(k=>keys.includes(k))&&btn.every(k=>keys.includes(k))&&keys.every(k=>btn.includes(k)),'21 подсказка, у каждой своя «?»');
+{const html=fs.readFileSync(__dirname+'/../index.html','utf8'),btn=[...html.matchAll(/data-tip="([\w ]+)"/g)].map(m=>m[1].split(' ')),keys=Object.keys(run('TIPS'));
+  ok(keys.length===21&&btn.flat().slice().sort().join()===keys.slice().sort().join()&&btn.map(k=>k.length).join()==='6,8,4,1,1,1','подсказки: 21 поле, «?» — одна на блок и у «Размещения», ни одно поле не потеряно');
+  // поля формы — все на месте, каждое в своём блоке
+  const F0={sheet:'oSheet oKSheet oSW oSL oKSW oKSL oGap oMargin',plates:'oT oPlatesL oPlatesR oLogo oSide oStruts oStrutL oStrutW',knife:'oK hrows oPlay',bars:'oBars',ears:'oEars'},B=[...html.matchAll(/data-block="(\w+)"([\s\S]*?)<\/details>/g)];
+  ok(B.map(b=>b[1]).join()===Object.keys(F0).join()&&B.every(([,k,h])=>[...h.matchAll(/ id="(o[A-Z]\w*|hrows)"/g)].map(m=>m[1]).join(' ')===F0[k])&&!/<details[^>]*open/.test(html),'пять блоков по порядку, поля на месте, при открытии свёрнуты');
   const v=[...html.matchAll(/\?v=([\w-]+)/g)].map(m=>m[1]);ok(v.length>20&&new Set(v).size===1,'метка ?v= одна у всех тегов');
   const F=FILES.filter(f=>!html.includes(`js/${f}.js?v=`));ok(!F.length,'все файлы подключены на странице'+(F.length?' — нет '+F:''));}
 {const b=run("tipFig('bars',ORDER_DEFAULT)");ok(['1. Вырезать','2. Приварить','3. Снять угол','4. Наточить'].every(s=>tx(b).includes(s))&&['260','12','20'].every(s=>tx(b).includes(s)),'боковины: четыре шага');
@@ -195,8 +200,26 @@ ok([26,27,32,33,41,42,54,55].map(a=>run(`edgeGrade(${a}).text`)).join('|')==='с
   ok(V(10)==='25 22,5 мм 25°; 30 18,5 мм 30°; 35 16 мм 35°; 45 12 мм 45°; 60 8,5 мм 61°'&&V(3)==='25 7 мм 24°; 30 5,5 мм 31°; 35 5 мм 33°','варианты: ножу 10 — пять, ножу 3 — те, что в границах');}
 {const h=run('edgeSumHtml(ORDER_DEFAULT)').replace(/<[^>]+>/g,''),g=run('edgeSumHtml({...ORDER_DEFAULT,edge:8})').replace(/<[^>]+>/g,'');ok(h.includes('Нож 10 мм · точить на 16 мм от кромки · угол 35°')&&h.includes('хорошо')&&g.includes('угол 64°')&&g.includes('тупо, мнёт дерево'),'итог заточки');}
 const ang=o=>[...run(`sharpHtml(${o})`).matchAll(/data-angle="(\d+)"/g)].map(m=>m[1]).join();
-ok(ang('ORDER_DEFAULT')==='35,39,71,39,35,29'&&ang('{...ORDER_DEFAULT,k:6,edge:12}').startsWith('28,39,71,39,35,29'),'заточка: «Ваш нож» и пять разрезов');
-ok(/Ваш нож[\s\S]*подходит[\s\S]*тупо, мнёт дерево[\s\S]*как у колуна[\s\S]*выбрано[\s\S]*слабее/.test(run('sharpHtml(ORDER_DEFAULT)')),'заточка: порядок и подписи');
+ok(ang('ORDER_DEFAULT')==='35,39,71,39,29'&&ang('{...ORDER_DEFAULT,k:6,edge:12}').startsWith('28,39,71,39,35,29'),'заточка: «Ваш нож» и пять разрезов');
+ok(/Ваш нож[\s\S]*выбрано[\s\S]*подходит[\s\S]*тупо, мнёт дерево[\s\S]*как у колуна[\s\S]*слабее/.test(run('sharpHtml(ORDER_DEFAULT)'))&&/Ваш нож[\s\S]*подходит[\s\S]*как у колуна[\s\S]*выбрано[\s\S]*слабее/.test(run('sharpHtml({...ORDER_DEFAULT,edge:8})')),'заточка: порядок и подписи, свой нож второй раз не повторяется');
+// строки-итоги блоков и предупреждения (#303)
+{const B=(p={})=>run(`orderBrief(normOrder({...ORDER_DEFAULT,...${JSON.stringify(p)}}))`),D=B(),W=p=>run(`orderWarns(normOrder({...ORDER_DEFAULT,...${JSON.stringify(p)}}))`).map(w=>w.block+': '+w.brief).join('; ');
+  ok(D.sheet==='1250 × 2500 · между 5, от края 10 мм'&&D.plates==='1 левая + 1 правая · 5 мм · лого на всех · распорка 1 шт, 405 × 13'&&D.knife==='1 шт · 10 мм · B1, 60 см · заточка 35° · ход 3'&&D.bars==='0 шт · нож обычный, 10 мм'&&D.ears==='3 шт · 120 × 40','итоги блоков по умолчанию');
+  ok(B({bars:2}).bars==='2 шт · нож станет 20 мм'&&B({struts:0,logo:'none',platesL:2,platesR:11}).plates==='2 левые + 11 правых · 5 мм · без лого · распорка 0 шт'&&B({logo:'icon',side:'L',strutW:12.5}).plates.includes('значок на левых · распорка 1 шт, 405 × 12,5'),'итоги: полоски, лого, распорка');
+  // любое поле меняет строку своего блока
+  const h={type:'B',prof:1,len:60,form:'s',n:1},F={sheet:[{sheet:'1000x2000'},{kSheet:'1500x3000'},{sheet:'own',sw:700,sl:900},{kSheet:'own',kSW:300,kSL:900},{gap:6},{margin:5}],plates:[{t:6},{platesL:2},{platesR:0},{logo:'text'},{side:'R'},{struts:2},{strutL:300},{strutW:12}],
+    knife:[{k:8},{edge:20},{play:2},...[{type:'A'},{prof:2},{len:80},{form:'t'},{n:2}].map(x=>({handles:[{...h,...x}]})),{handles:[h,{...h,prof:3}]}],bars:[{bars:1}],ears:[{ears:2},{t:10,play:6}]};
+  const same=Object.entries(F).flatMap(([k,L])=>L.filter(p=>B(p)[k]===D[k]).map(p=>k+JSON.stringify(p)));ok(!same.length,'каждое поле видно в итоге своего блока'+(same.length?' — нет '+same:''));
+  ok(W({})===''&&W({t:7})==='plates: лого может оплавиться'&&W({t:7,logo:'none'})===''&&W({t:7,platesL:0,platesR:0})===''&&W({t:7,side:'L',platesL:0})===''&&B({platesL:0,platesR:0}).plates==='0 левых + 0 правых · 5 мм · распорка 1 шт, 405 × 13'&&W({strutW:12})==='plates: распорка 12, а щель 13'&&W({struts:0,strutW:12})===''&&W({bars:3})==='bars: на нож идут две'&&W({handles:[{...h,type:'A'}]})==='knife: ручка A: берегите пальцы'&&W({handles:[{...h,type:'A',n:0}]})==='','предупреждения — в своих блоках');}
+// подписи узких деталей на листе — вдоль детали и целиком на ней
+{const o="normOrder({...ORDER_DEFAULT,t:10,k:10,platesL:0,platesR:0,ears:2,struts:4,bars:4,handles:[{type:'A',prof:3,len:80,form:'t',n:2},{type:'B',prof:1,len:60,form:'s',n:1},{type:'B',prof:5,len:60,form:'t',n:1}]})",R=run(`runOrder(${o},'all')`),bad2=[];let n=0;
+  for(const s of R.sheets){const svg=run('sheetSVG')(s,R.W,R.H),T=[...svg.matchAll(/translate\(([-\d.]+) ([-\d.]+)\) rotate\(([-\d.]+)\)"[^>]*font-size="([\d.]+)"[^>]*>([^<]+)</g)],L=s.items.filter(i=>i.along);n+=T.length;if(T.length!==L.length)bad2.push('число');
+    T.forEach((m,i)=>{const [x,y,a,fs]=m.slice(1,5).map(Number),w=m[5].length*.3*fs,q=.365*fs,r=-a*Math.PI/180;if(Math.abs(a)>90.01)bad2.push('вверх ногами '+m[5]);
+      for(const [u,v] of [[-w,-q],[w,-q],[w,q],[-w,q]])if(!c.inPoly([x+u*Math.cos(r)-v*Math.sin(r),R.H-y+u*Math.sin(r)+v*Math.cos(r)],L[i].pts))bad2.push(m[5]);});}
+  // распорка 3 мм: подписи крупнее неё, но не мельче половины обычной и друг на друга не налезают
+  const Q=run("runOrder(normOrder({...ORDER_DEFAULT,platesL:0,platesR:0,ears:0,struts:5,strutW:3}),'plates')"),M=[...run('sheetSVG')(Q.sheets[0],Q.W,Q.H).matchAll(/translate\(([-\d.]+) ([-\d.]+)\)[^>]*font-size="([\d.]+)"/g)].map(m=>m.slice(1).map(Number));
+  ok(M.length===5&&M.every(([x,y,fs],i)=>fs>15&&M.every(([u,v],j)=>i===j||Math.hypot(x-u,y-v)>=fs*1.09)),'подписи распорок 3 мм читаются и не слипаются');
+  ok(n===12&&!bad2.length,'подписи узких деталей: вдоль и внутри своей детали'+(bad2.length?' — нет '+bad2:''));}
 // варианты сборки: с распоркой, без неё, нож с боковинами
 {const J=run('JOINTS'),miss=J.filter(j=>!j.steps).flatMap(j=>j.shots.map((s,i)=>[s,j.id+i])).filter(([s,n])=>!s.title||!fs.existsSync(path.join(__dirname,'..','img','joint',n+'.png'))).map(q=>q[1]);
   ok(J.map(j=>j.id+' '+j.title+' '+run(`jointFrames(JOINTS.find(j=>j.id==='${j.id}'),ORDER_DEFAULT).length`)).join('; ')==='R С распоркой 10; N Без распорки 8; K Нож с боковинами 7'&&J.every(j=>j.note),'варианты: «С распоркой» первый, «Нож с боковинами» третий, 10, 8 и 7 рисунков');

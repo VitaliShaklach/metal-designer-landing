@@ -1,6 +1,7 @@
 /* ---------- подсказки «?» у параметров заказа (#258) ----------
-   Таблица TIPS: ключ → {name, text, fig}. Кнопка в разметке: <button class="qm" data-tip="КЛЮЧ">?</button> внутри подписи поля.
-   Рисунки строятся теми же функциями деталей (earPart, platePart, handlePart, strutPart), что и раскладка; файлов-картинок нет. Ухо с размерами — ear.js, разрезы ножа и боковин — sharp.js */
+   TIPS: поле → {name, text}, TIP_FIG: рисунок, если его нет в самом блоке. Кнопка — одна на блок заказа: <button class="qm" data-tip="ПОЛЕ ПОЛЕ …">?</button>,
+   в подсказке — тексты всех его полей по порядку (#303). У «Размещения» — своя, с одним полем.
+   Рисунки строятся теми же функциями деталей (earPart, platePart, handlePart), что и раскладка; файлов-картинок нет. Ухо с размерами — ear.js, разрезы ножа и боковин — sharp.js */
 // рисунок из деталей: items — [{pts, holes, cuts, cls, cutCls(i), dx, dy}], мм, Y вверх; o.sx — растяжение поперёк (для узких видов), o.pad — поля в долях шрифта [л, в, п, н]
 function tipSVG(items,o={}){const sx=o.sx||1,mv=(p,it)=>[p[0]*sx+(it.dx||0),p[1]+(it.dy||0)],S=items.map(it=>({...it,pts:it.pts.map(p=>mv(p,it)),cuts:(it.cuts||[]).map(c=>c.map(p=>mv(p,it))),holes:(it.holes||[]).map(q=>[...mv(q,it),q[2]])}));
   const [a,b,c,d]=bounds(S.flatMap(it=>it.pts)),fs=Math.max(c-a,d-b)/16,pd=(o.pad||[1,1,1,1]).map(k=>k*fs),x0=a-pd[0],x1=c+pd[2],y0=b-pd[3],y1=d+pd[1],X=x=>x-x0,Y=y=>y1-y;
@@ -23,6 +24,14 @@ function barSteps(o){const L=HANDLE.BLADE_TO-HANDLE.BLADE_FROM,W=112,H=100,fs=6.
     +cell(1,'Приварить',p.knife+p.strips+p.back+p.front+p.red+note(h+t*.3,u1+q*.4,'сзади','cweld')+note(h+t*.2,u0-1,'спереди','cweld'))
     +cell(2,'Снять угол',p.knife+p.strips+p.back+p.front+p.off+grind+note(h+t*.85,u0+1.5,'снять','cgasket'))
     +cell(3,'Наточить',p.knife+p.ground+p.back+p.red+dimMark(X,Y,[-h-t,u1],[h+t,u1],8/z*1.1+q,String(wideOf(o)),'cout',fs,{from:1})+note(h*.4,b*.5,mmText(b)+' мм','cknife'))+`</svg>`;}
+// где стоит распорка: рисунки в её блоке заказа (blocks.js), в подсказке их нет
+const STRUT_FIG={
+  back:o=>{const t=o.t,g=gapOf(o.k,o.play),q=strutAt(o.strutL,t),H=PLATE.H;
+    return tipSVG([rectOf(0,0,t,H,'metal'),rectOf(t+g,0,2*t+g,H,'metal'),rectOf(t,q.y0,t+g,q.y1,'hl')],{sx:5,pad:[2,2,2,1],title:'Вид сзади: между пластинами распорка',
+      extra:(X,Y,fs)=>tTxt(X,Y,(2*t+g)*5/2,H+fs*.6,'вид сзади')});},
+  side:o=>{const q=strutAt(o.strutL,o.t),y=(q.y0+q.y1)/2;
+    return tipSVG([platePart('R','none',o.t),rectOf(plateX(q.r1),q.y0,plateX(q.r0),q.y1,'hl')],{pad:[7,1,1,1],title:'Пластина сбоку, распорка вдоль шейки выделена',
+      extra:(X,Y,fs)=>tLine(X,Y,-fs,q.y0,-fs,q.y1,'dl')+tLine(X,Y,-fs,q.y0,plateX(q.r1),q.y0,'dl')+tLine(X,Y,-fs,q.y1,plateX(q.r1),q.y1,'dl')+tTxt(X,Y,-fs*1.4,y,mmText(o.strutL)+' мм','end')});}};
 const TIP_FIG={
   metal:o=>{const e=earPart(o.t,o.k,o.play),c=slotMid(e)[0],r=EAR.W/2,t=o.t;
     return tipSVG([{...e},rectOf(c-t/2,r-TENON.h/2,c+t/2,r+TENON.h/2,'hl')],{pad:[1,3,1,1],title:'Шип пластины в пазу уха, толщина металла выделена',
@@ -42,20 +51,8 @@ const TIP_FIG={
   margin:o=>{const g=o.margin,e=earPart(o.t,o.k,o.play),sw=e.len+g+40,sh=EAR.W+g+30;
     return tipSVG([{pts:rectPts(0,0,sw,sh),cls:'sheetbox'},rectOf(0,0,g,sh,'hl'),rectOf(0,0,sw,g,'hl'),{...e,dx:g,dy:g}],{pad:[1,1,1,1],title:'Угол листа, поле по краю выделено',
       extra:(X,Y,fs)=>tTxt(X,Y,sw/2,sh-fs*.6,'поле '+mmText(g)+' мм')});},
-  plate:s=>o=>{const t=o.t,wx=s==='R'?PLATE.W+t:-t;
-    return tipSVG([platePart(s,'none',t)],{pad:[2,1,2,1],title:s==='L'?'Левая пластина у стены слева':'Правая пластина у стены справа',
-      extra:(X,Y,fs)=>tLine(X,Y,wx,-10,wx,PLATE.H+10,'wall')+tTxt(X,Y,wx+(s==='R'?fs*.4:-fs*.4),PLATE.H/2,'стена',s==='R'?'start':'end')});},
-  logo:o=>{const lg=o.logo==='none'?'all':o.logo;return tipSVG([{...platePart('R',lg,o.t),cutCls:()=>'hl'}],{pad:[1,1,1,1],title:'Пластина, прорези лого выделены'});},
-  side:o=>{const o2={...o,logo:o.logo==='none'?'all':o.logo};
-    return tipSVG([{...platePart('L',plateLogo(o2,'L'),o.t),cutCls:()=>'hl'},{...platePart('R',plateLogo(o2,'R'),o.t),dx:PLATE.W+40,cutCls:()=>'hl'}],{pad:[1,1,1,1],title:'Левая и правая пластины, лого на выбранных'});},
   ears:o=>{const e=earPart(o.t,o.k,o.play),r=EAR.W/2,t=o.t;
     return tipSVG([{...e},...slotMid(e).map(c=>rectOf(c-t/2,r-TENON.h/2,c+t/2,r+TENON.h/2,'hl'))],{pad:[1,1,1,1],title:'Ухо, в пазах два шипа пластин'});},
-  struts:o=>{const t=o.t,g=gapOf(o.k,o.play),q=strutAt(o.strutL,t),H=PLATE.H;
-    return tipSVG([rectOf(0,0,t,H,'metal'),rectOf(t+g,0,2*t+g,H,'metal'),rectOf(t,q.y0,t+g,q.y1,'hl')],{sx:5,pad:[2,2,2,1],title:'Вид сзади: между пластинами распорка',
-      extra:(X,Y,fs)=>tTxt(X,Y,(2*t+g)*5/2,H+fs*.6,'вид сзади')});},
-  strutL:o=>{const q=strutAt(o.strutL,o.t),y=(q.y0+q.y1)/2;
-    return tipSVG([platePart('R','none',o.t),rectOf(plateX(q.r1),q.y0,plateX(q.r0),q.y1,'hl')],{pad:[7,1,1,1],title:'Пластина сбоку, распорка вдоль шейки выделена',
-      extra:(X,Y,fs)=>tLine(X,Y,-fs,q.y0,-fs,q.y1,'dl')+tLine(X,Y,-fs,q.y0,plateX(q.r1),q.y0,'dl')+tLine(X,Y,-fs,q.y1,plateX(q.r1),q.y1,'dl')+tTxt(X,Y,-fs*1.4,y,mmText(o.strutL)+' мм','end')});},
   strutW:o=>{const t=o.t,g=gapOf(o.k,o.play),w=strutWOf(o),c=t+g/2,h=26;
     return tipSVG([rectOf(0,0,t,h,'metal'),rectOf(t+g,0,2*t+g,h,'metal'),rectOf(c-w/2,h/2-t/2,c+w/2,h/2+t/2,'hl')],{pad:[5,2.6,5,2.2],title:'Вид сверху: распорка между пластинами',
       extra:(X,Y,fs)=>tTxt(X,Y,c,h+fs,`распорка ${mmText(w)} мм`)+tTxt(X,Y,c,-fs*1.4,`щель ${mmText(g)} мм`)});},
@@ -72,7 +69,6 @@ const TIP_FIG={
     const left=one(2*m+2*pw+g,up+PLATE.H+m,m,up),low=one(rt+2*pw+g+m,h.bb[3]+m,rt,m);
     return tipSVG([left,half(left),low,half(low)].flatMap((A,i)=>A.map(q=>({...q,dx:i*step}))),{pad:[.3,.3,.3,1.5],title:'Четыре листа: полоса вверх по левому краю, вверх по правому, вдоль нижнего и вдоль верхнего',
       extra:(X,Y,fs)=>['слева','справа','снизу','сверху'].map((s,i)=>tTxt(X,Y,i*step+W/2,-fs*1.1,s)).join('')});}};
-TIP_FIG.kown=TIP_FIG.ksheet;TIP_FIG.platesL=TIP_FIG.plate('L');TIP_FIG.platesR=TIP_FIG.plate('R');TIP_FIG.own=TIP_FIG.sheet;
 const TIPS={
   metal:{name:'Толщина пластин',text:'Из этого листа режутся пластины, уши, распорка и полоски боковин. От толщины зависят длина шипов и ширина пазов в ухе'},
   knife:{name:'Толщина ножа',text:'Нож режется из своего листа; толщина та же, что у пластин, — из общего. От толщины зависят щель между пластинами, пазы в ухе и линия заточки'},
@@ -100,27 +96,32 @@ const tipFig=(k,o)=>TIP_FIG[k]?TIP_FIG[k](o):'';
 /* ---------- поведение: одна подсказка на странице, подсветка пазов ---------- */
 let TIP={btn:null,pinned:false,off:0},HL={focus:false,until:0,tm:0},TIP_O=()=>ORDER;
 const tipHL=()=>HL.focus||Date.now()<HL.until;
-function tipRender(){const b=TIP.btn;if(!b)return;const k=b.dataset.tip,o=TIP_O(),box=$('tipfig');
-  if(k==='play')earPaint(box,o,tipHL());else box.innerHTML=tipFig(k,o);}
-function tipPlace(){const t=$('tip'),b=TIP.btn;if(!b||t.hidden)return;const a=(b.closest('label,.hhead')||b).getBoundingClientRect(),vw=document.documentElement.clientWidth,vh=innerHeight,w=Math.min(340,vw-16);
-  t.style.width=w+'px';t.style.maxHeight=(vh-16)+'px';const h=t.offsetHeight;let y=a.bottom+6;if(y+h>vh-8)y=a.top-6-h;y=Math.max(8,Math.min(y,vh-8-h));
-  t.style.left=Math.min(Math.max(8,a.left),vw-w-8)+'px';t.style.top=y+'px';}
-function tipOpen(b,pin){clearTimeout(TIP.off);if(TIP.btn===b){if(pin)TIP.pinned=true;return;}tipClose();const k=b.dataset.tip,d=TIPS[k];if(!d)return;TIP.btn=b;TIP.pinned=!!pin;b.setAttribute('aria-expanded','true');
-  const t=$('tip');t.setAttribute('aria-label',d.name);t.innerHTML=`<p class="tiptext">${d.text}</p><div class="tipfig" id="tipfig"></div>`;t.hidden=false;tipRender();tipPlace();}
+const tipKeys=b=>b.dataset.tip.split(' '),tipHost=e=>e.closest('.ob')||e.closest('label');
+function tipRender(){if(!TIP.btn)return;const o=TIP_O();document.querySelectorAll('#tip .tipfig').forEach(d=>{const k=d.dataset.fig;if(k==='play')earPaint(d,o,tipHL());else d.innerHTML=tipFig(k,o);});}
+// подсказка блока — слева от него, если там есть место: поля блока видны, пока читаешь; иначе под заголовком, как у обычного поля
+function tipPlace(){const t=$('tip'),b=TIP.btn;if(!b||t.hidden)return;const ob=b.closest('.ob'),a=(ob?ob.querySelector('summary'):b.closest('label')||b).getBoundingClientRect(),vw=document.documentElement.clientWidth,vh=innerHeight,w=Math.min(ob?400:340,vw-16),side=ob&&a.left-w-16>=0;
+  if(!side&&(a.bottom<0||a.top>vh)){tipClose();return;}   // заголовок ушёл с экрана: на телефоне подсказка осталась бы без своего «?»
+  // под заголовком или над ним — где больше места: сам «?» остаётся виден, повторное нажатие закрывает. Длинная подсказка прокручивается внутри
+  const below=vh-14-a.bottom,above=a.top-14;t.style.width=w+'px';t.style.maxHeight=(vh-16)+'px';let h=t.offsetHeight;const up=!side&&h>below&&above>below;
+  if(!side){h=Math.min(h,Math.max(160,up?above:below));t.style.maxHeight=h+'px';}
+  const y=Math.max(8,Math.min(side?a.top:up?a.top-6-h:a.bottom+6,vh-8-h));
+  t.style.left=(side?a.left-w-8:Math.min(Math.max(8,a.left),vw-w-8))+'px';t.style.top=y+'px';}
+function tipOpen(b,pin){clearTimeout(TIP.off);if(TIP.btn===b){if(pin)TIP.pinned=true;return;}tipClose();const K=tipKeys(b);TIP.btn=b;TIP.pinned=!!pin;b.setAttribute('aria-expanded','true');
+  const t=$('tip');t.setAttribute('aria-label',b.getAttribute('aria-label'));t.innerHTML=K.map(k=>`<section>${K.length>1?`<b class="tipname">${TIPS[k].name}</b>`:''}<p class="tiptext">${TIPS[k].text}</p>${TIP_FIG[k]?`<div class="tipfig" data-fig="${k}"></div>`:''}</section>`).join('');t.hidden=false;t.scrollTop=0;tipRender();tipPlace();}
 function tipClose(){if(!TIP.btn)return;TIP.btn.setAttribute('aria-expanded','false');TIP.btn=null;TIP.pinned=false;$('tip').hidden=true;}
 // порядок заказа поменялся — открытая подсказка перерисовывается по новым числам
 function tipsRefresh(){tipRender();tipPlace();}
 // подсветка пазов: пока «Ход ножа» в фокусе и 2 секунды после изменения; рисунок уха — большой и в подсказке
-function tipHLSync(){earPaint($('earSvg'),TIP_O(),tipHL());if(TIP.btn&&TIP.btn.dataset.tip==='play')tipRender();}
+function tipHLSync(){earPaint($('earSvg'),TIP_O(),tipHL());if(TIP.btn&&tipKeys(TIP.btn).includes('play'))tipRender();}
 function tipsInit(getO){TIP_O=getO;const t=document.createElement('div');t.id='tip';t.className='tip';t.setAttribute('role','dialog');t.hidden=true;document.body.appendChild(t);
-  const hover=matchMedia('(hover:hover)'),qm=e=>e.target.closest&&e.target.closest('.qm'),later=()=>{clearTimeout(TIP.off);TIP.off=setTimeout(()=>{if(!TIP.pinned)tipClose();},200);};
-  document.addEventListener('mouseover',e=>{const b=qm(e);if(b&&hover.matches&&!TIP.pinned)tipOpen(b,false);else if(e.target.closest('#tip'))clearTimeout(TIP.off);});
-  document.addEventListener('mouseout',e=>{if((qm(e)||e.target.closest('#tip'))&&!TIP.pinned)later();});
+  const hover=matchMedia('(hover:hover)'),qm=e=>e.target.closest&&e.target.closest('.qm'),keep=e=>TIP.btn&&(e.closest('#tip')||TIP.btn.closest('.ob')?.contains(e)),later=()=>{clearTimeout(TIP.off);TIP.off=setTimeout(()=>{if(!TIP.pinned)tipClose();},200);};
+  document.addEventListener('mouseover',e=>{const b=qm(e);if(b&&hover.matches&&!TIP.pinned)tipOpen(b,false);else if(keep(e.target))clearTimeout(TIP.off);});
+  document.addEventListener('mouseout',e=>{if((qm(e)||keep(e.target))&&!TIP.pinned)later();});
   document.addEventListener('focusin',e=>{const b=qm(e);if(b)tipOpen(b,false);});
   document.addEventListener('focusout',e=>{if(qm(e)&&!TIP.pinned)tipClose();});
   document.addEventListener('click',e=>{const b=qm(e);if(!b)return;e.preventDefault();e.stopPropagation();if(TIP.btn===b&&TIP.pinned)tipClose();else tipOpen(b,true);});
   document.addEventListener('keydown',e=>{if(e.key==='Escape')tipClose();});
-  document.addEventListener('pointerdown',e=>{if(!TIP.btn||e.target.closest('#tip')||qm(e))return;if(e.target.closest('label,.hhead')!==TIP.btn.closest('label,.hhead'))tipClose();});
+  document.addEventListener('pointerdown',e=>{if(!TIP.btn||e.target.closest('#tip')||qm(e))return;if(tipHost(e.target)!==tipHost(TIP.btn))tipClose();});
   addEventListener('resize',tipPlace);addEventListener('scroll',tipPlace,{passive:true});
   const pl=$('oPlay');pl.addEventListener('focus',()=>{HL.focus=true;tipHLSync();});pl.addEventListener('blur',()=>{HL.focus=false;tipHLSync();});
   pl.addEventListener('input',()=>{HL.until=Date.now()+2000;clearTimeout(HL.tm);HL.tm=setTimeout(tipHLSync,2050);tipHLSync();});}

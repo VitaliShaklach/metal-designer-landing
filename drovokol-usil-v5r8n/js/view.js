@@ -18,9 +18,14 @@ const waitText=({ms,sheets,strip})=>`· ${Math.floor(ms/1000)} с`+(!sheets||str
 // ход расчёта нескольких групп: [{title, step, done}] — «Пластины, 5 мм · 12 с · полоса 136 мм; Нож, 10 мм · готово»; шага ещё не было — 0 секунд
 const waitAll=L=>L.map(g=>`${g.title} ${g.done?'· готово':waitText(g.step||{ms:0,sheets:0,strip:null})}`).join('; ');
 // лист раскладки: контур листа, детали с отверстиями и гравировкой, подписи деталей (только на странице, в DXF их нет)
-function sheetSVG(s,W,H){const X=x=>x,Y=y=>H-y,fs0=Math.max(18,Math.min(40,H/40));
+function sheetSVG(s,W,H){const X=x=>x,Y=y=>H-y,fs0=Math.max(18,Math.min(40,H/40)),put=[];
   // подпись — внутри картинки (лист и поле 10 мм вокруг): буква шрифта — 0,6 кегля; шире узкого листа — мельче
-  const label=it=>{const n=it.name.length*.6,fs=Math.min(fs0,(W+20)/n),w=n*fs/2,h=fs/2,x=Math.max(w-10,Math.min(W+10-w,it.lab[0])),y=Math.max(h-10,Math.min(H+10-h,Y(it.lab[1])));
+  // узкая деталь — подпись вдоль неё и целиком на ней (прописные — 0,73 кегля). Мельче половины обычной не бывает: у совсем узкой
+  // она выходит за края, поэтому рядом с чужой такой же сдвигается вдоль детали
+  const label=it=>{const n=it.name.length*.6;if(it.along){const {dir,w,len}=it.along,fs=Math.min(fs0,Math.max(w*1.25,fs0/2),len/n),D=Math.hypot(...dir),far=q=>put.every(p=>Math.hypot(p[0]-q[0],p[1]-q[1])>Math.max(g,p[2])),g=Math.max(n*fs,fs*1.1),room=(len-n*fs)/2;
+      const spots=[0,.3,-.3,.6,-.6,.9,-.9].map(k=>[0,1].map(i=>it.along.at[i]+dir[i]/D*room*k)),at=fs>w*1.25&&spots.find(far)||spots[0];put.push([...at,g]);let a=-Math.atan2(dir[1],dir[0])*180/Math.PI;if(a>90.01)a-=180;else if(a<-89.99)a+=180;
+      return `<text transform="translate(${f1(X(at[0]))} ${f1(Y(at[1]))}) rotate(${f1(a)})" y="${f1(fs*.365)}" class="lab along" font-size="${f1(fs)}" text-anchor="middle">${escH(it.name)}</text>`;}
+    const fs=Math.min(fs0,(W+20)/n),w=n*fs/2,h=fs/2,x=Math.max(w-10,Math.min(W+10-w,it.lab[0])),y=Math.max(h-10,Math.min(H+10-h,Y(it.lab[1])));
     return `<text x="${f1(x)}" y="${f1(y)}" class="lab" font-size="${f1(fs)}" text-anchor="middle" dominant-baseline="middle">${escH(it.name)}</text>`;};
   return `<svg class="nestsvg${W<H?` tall" width="${2*(W+20)}" height="${2*(H+20)}`:''}" xmlns="http://www.w3.org/2000/svg" viewBox="-10 -10 ${W+20} ${H+20}" role="img" aria-label="Лист ${W} × ${H}">`
     +`<rect x="0" y="0" width="${W}" height="${H}" class="sheetbox"/>`

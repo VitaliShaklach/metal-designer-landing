@@ -1,9 +1,16 @@
-// Дровокол усиленный (drovokol-usil-v5r8n/): две толщины, два листа, два DXF, боковины (#298); размеры на картинках, «Чертежи», «Заточка» (#299); полоски числом и блок «Заточка ножа» (#301); «С распоркой / Без распорки» (#300); «Нож с боковинами» по шагам (#302); 3D с ползунком по шагам (#304). Только desktop: телефон 390 — глазами (скриншоты)
+// Дровокол усиленный (drovokol-usil-v5r8n/): две толщины, два листа, два DXF, боковины (#298); размеры на картинках, «Чертежи», «Заточка» (#299); полоски числом и блок «Заточка ножа» (#301); «С распоркой / Без распорки» (#300); «Нож с боковинами» по шагам (#302); 3D с ползунком по шагам (#304); заказ блоками и приёмка (#303). Только desktop: телефон 390 — глазами (скриншоты)
 const {test, expect} = require('@playwright/test');
 const fs = require('fs');
-const {openEditor} = require('./editor-helpers');
+const {openEditor: openClosed} = require('./editor-helpers');
 
 const URL = '/drovokol-usil-v5r8n/';
+// страница с раскрытыми блоками заказа: при открытии они свёрнуты, поля не видны (openClosed — как есть)
+async function openEditor(page, url) {
+  const r = await openClosed(page, url);
+  await page.evaluate(() => document.querySelectorAll('#panel details').forEach(d => { d.open = true; }));
+  return r;
+}
+const ob = (page, k) => page.locator(`#panel .ob[data-block=${k}]`);
 // перебор на контурах — малый бюджет: на странице расчёт по умолчанию до минуты
 const fastSearch = page => page.evaluate(() => { LIMIT.work = Math.min(LIMIT.work, 1e8); });
 async function calc(page) {
@@ -198,16 +205,13 @@ test('дровокол усиленный: полоски — картинки �
   await expect(warn).toBeHidden();
 });
 
-test('дровокол усиленный: «+ ручка» сразу под ручками, линия — над полосками', async ({page}) => {
+test('дровокол усиленный: «+ ручка» сразу под ручками', async ({page}) => {
   await openEditor(page, URL);
   await page.click('#hAdd');
   const at = s => page.locator(s).last().boundingBox();
-  const row = await at('#hrows .hrow'), add = await at('#hAdd'), bars = await at('label[for=oBars]');
+  const row = await at('#hrows .hrow'), add = await at('#hAdd');
   expect(add.y - row.y - row.height).toBeLessThan(12);
   expect(await page.locator('#hrows .hrow').last().evaluate(e => getComputedStyle(e).borderBottomWidth)).toBe('0px');
-  const ys = await page.locator('#panel hr').evaluateAll(L => L.map(e => e.getBoundingClientRect().y));
-  expect(ys.some(y => y > add.y + add.height && y < bars.y)).toBe(true);
-  await expect(page.locator('.hhead', {hasText: 'Ручки'})).not.toContainText('боковины');
 });
 
 test('дровокол усиленный: блок «Заточка ножа» — итог, варианты, угол держится при смене ножа', async ({page}) => {
@@ -215,8 +219,8 @@ test('дровокол усиленный: блок «Заточка ножа» 
   const sum = page.locator('#edgeSum'), on = page.locator('#edgePicks [aria-pressed=true]');
   await expect(sum).toContainText('Нож 10 мм · точить на 16 мм от кромки · угол 35°');
   await expect(sum).toContainText('хорошо');
-  // блок — сразу под толщинами, полей с числами в нём нет
-  expect(await page.locator('#edgeBlock').evaluate(e => !!e.previousElementSibling.querySelector('#oK'))).toBe(true);
+  // полей с числами в заточке нет, большой разрез — только в выбранном варианте
+  await expect(page.locator('#edgeSum svg')).toHaveCount(0);
   await expect(page.locator('#edgeBlock input')).toHaveCount(0);
   // свой угол держится при смене ножа: 9,5 мм — это 29,5°, и обратно снова 18,5 и 30
   await pick(page, 30);
@@ -252,7 +256,7 @@ test('дровокол усиленный: вариант заточки мен�
   await expect(btn(45)).toHaveAttribute('aria-pressed', 'true');
   await expect(btn(45)).toBeFocused();
   await expect(btn(35)).toHaveAttribute('aria-pressed', 'false');
-  await expect(page.locator('#edgeSum svg')).toHaveAttribute('aria-label', /кромка 12 мм, угол 45°/);
+  await expect(btn(45).locator('svg')).toHaveAttribute('aria-label', /кромка 12 мм, угол 45°/);
   expect(await red('#asmB .edgel')).not.toBe(y0);
   await page.click('#t-draw');
   await expect(page.locator('#dHandleCap')).toContainText('12 мм от кромки, угол 45°');
@@ -422,11 +426,12 @@ test('дровокол усиленный: полоски на сборках и
     await page.selectOption('#oK', k);
     await pick(page, e);
     expect(await overlaps(page, '#barBox svg'), `${t} / ${k} / ${e}`).toEqual([]);
-    for (const s of ['#edgeSum svg', '#bar3dBox svg.bar3d', '#bar3dBox svg.barcut']) expect(await overlaps(page, s), `${s} ${t} / ${k} / ${e}`).toEqual([]);
+    for (const s of ['#bar3dBox svg.bar3d', '#bar3dBox svg.barcut']) expect(await overlaps(page, s), `${s} ${t} / ${k} / ${e}`).toEqual([]);
   }
   // столбиком: ухо, рисунки в 3/4, пояснение, нож с торца — на любой ширине
   for (const width of [1777, 1440, 1024, 768, 390]) {
     await page.setViewportSize({width, height: 900});
+    await page.evaluate(() => scrollTo(0, 0));   // форма высокая: выбор поля прокрутил страницу
     let end = 0;
     for (const s of ['#earFig', '#bar3dFig', '#pics > .note', '#barFig']) {
       const r = await page.locator(s).boundingBox();
@@ -437,17 +442,200 @@ test('дровокол усиленный: полоски на сборках и
   await noSideScroll(page);
 });
 
-test('дровокол усиленный: у каждого нового поля подсказка с текстом и рисунком', async ({page}) => {
+test('дровокол усиленный: у блока одна подсказка — тексты всех его полей; в блоке она не закрывается', async ({page}) => {
   await openEditor(page, URL);
-  await page.selectOption('#oKSheet', 'own');
-  for (const [near, k] of [['label[for=oK]', 'knife'], ['label[for=oKSheet]', 'ksheet'], ['label[for=oKSW]', 'kown'], ['label[for=oStrutL]', 'strutL'], ['label[for=oStrutW]', 'strutW'], ['#edgeBlock .hhead', 'edge'], ['label[for=oBars]', 'bars']]) {
-    await page.click(`${near} .qm`);
-    await expect(page.locator('#tip'), k).toBeVisible();
-    await expect(page.locator(`${near} .qm`)).toHaveAttribute('data-tip', k);
-    await expect(page.locator('#tip .tiptext'), k).not.toBeEmpty();
-    await expect(page.locator('#tip .tipfig svg'), k).toHaveCount(1);
+  const tip = page.locator('#tip');
+  await expect(page.locator('#panel .qm')).toHaveCount(5);
+  for (const [k, n, words] of [['sheet', 6, ['Лист для пластин', 'Свой лист для ножа', 'От края листа']], ['plates', 8, ['Толщина пластин', 'Пластин правых', 'Лого, где', 'Ширина распорки']],
+    ['knife', 4, ['Толщина ножа', 'Ручки', 'Заточка ножа', 'Ход ножа']], ['bars', 1, ['болгаркой']], ['ears', 1, ['шипами']]]) {
+    await ob(page, k).locator('.qm').click();
+    await expect(tip, k).toBeVisible();
+    await expect(tip.locator('.tiptext'), k).toHaveCount(n);
+    for (const w of words) await expect(tip, k).toContainText(w);
+    await expect(tip.locator('.tipfig:empty'), k).toHaveCount(0);
+    const b = await tip.boundingBox(), v = page.viewportSize();
+    expect(b.y).toBeGreaterThanOrEqual(0);
+    expect(b.y + b.height).toBeLessThanOrEqual(v.height);
     await page.keyboard.press('Escape');
+    await expect(tip).toBeHidden();
   }
+  // поле своего блока — подсказка открыта и перерисовывается; чужого — закрывается
+  await ob(page, 'knife').locator('.qm').click();
+  await page.click('#oPlay');
+  await page.fill('#oPlay', '5');
+  await expect(tip.locator('svg.ear')).toHaveAttribute('data-in', '15');
+  await page.click('#oGap');
+  await expect(tip).toBeHidden();
+  // «?» блок не раскрывает и не сворачивает
+  const open = () => ob(page, 'ears').locator('details').evaluate(d => d.open);
+  await ob(page, 'ears').locator('.qm').click();
+  expect(await open()).toBe(true);
+});
+
+/* ---------- заказ блоками (#303) ---------- */
+const BLOCKS = {
+  sheet: ['oSheet', 'oKSheet', 'oGap', 'oMargin'],
+  plates: ['oT', 'oPlatesL', 'oPlatesR', 'oLogo', 'oSide', 'oStruts', 'oStrutL', 'oStrutW'],
+  knife: ['oK', 'hrows', 'hAdd', 'edgePicks', 'oPlay'],
+  bars: ['oBars'],
+  ears: ['oEars'],
+};
+
+test('дровокол усиленный: при открытии пять свёрнутых блоков на одном экране, до любого поля одно нажатие', async ({page}) => {
+  const r = await openClosed(page, URL);
+  expect(await page.locator('#panel .ob').evaluateAll(L => L.map(e => e.dataset.block))).toEqual(Object.keys(BLOCKS));
+  const p = await page.locator('#panel').boundingBox();
+  expect(p.height).toBeLessThan(700);
+  expect(p.y + p.height).toBeLessThanOrEqual(900);
+  for (const [k, t] of [['sheet', '1250 × 2500 · между 5, от края 10 мм'], ['plates', '1 левая + 1 правая · 5 мм · лого на всех · распорка 1 шт, 405 × 13'], ['knife', '1 шт · 10 мм · B1, 60 см · заточка 35° · ход 3'], ['bars', '0 шт · нож обычный, 10 мм'], ['ears', '3 шт · 120 × 40']]) {
+    await expect(ob(page, k).locator('.obs'), k).toHaveText(t);
+    await expect(ob(page, k).locator('.obpic svg'), k).toHaveCount(1);
+    await expect(ob(page, k).locator('.obw'), k).toBeHidden();
+  }
+  for (const [k, ids] of Object.entries(BLOCKS)) {
+    for (const id of ids) await expect(page.locator('#' + id), id).toBeHidden();
+    await ob(page, k).locator('summary').click();
+    for (const id of ids) await expect(page.locator('#' + id), id).toBeVisible();
+  }
+  expect(r.errors).toEqual([]);
+});
+
+test('дровокол усиленный: блоки открываются и закрываются с клавиатуры', async ({page}) => {
+  await openClosed(page, URL);
+  await page.locator('#thumbs button').last().focus();
+  for (const k of Object.keys(BLOCKS)) {
+    await page.keyboard.press('Tab');
+    await expect(ob(page, k).locator('.qm'), k).toBeFocused();
+    await expect(page.locator('#tip')).toBeVisible();
+    await page.keyboard.press('Tab');
+    await expect(page.locator('#tip')).toBeHidden();
+    await expect(ob(page, k).locator('summary'), k).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#' + BLOCKS[k][0]), k).toBeVisible();
+    await page.keyboard.press('Space');
+    await expect(page.locator('#' + BLOCKS[k][0]), k).toBeHidden();
+  }
+});
+
+test('дровокол усиленный: выбор лого меняет рисунки пластин и строку-итог', async ({page}) => {
+  await openEditor(page, URL);
+  const sum = ob(page, 'plates').locator('.obs'), cuts = s => page.locator(`#plate${s} svg polygon.hole`).count();
+  const all = await cuts('L');
+  await page.selectOption('#oLogo', 'icon');
+  await expect(sum).toContainText('значок на всех');
+  const icon = await cuts('L');
+  expect(icon).toBeGreaterThan(0);
+  expect(icon).toBeLessThan(all);
+  await page.selectOption('#oSide', 'R');
+  await expect(sum).toContainText('значок на правых');
+  expect([await cuts('L'), await cuts('R')]).toEqual([0, icon]);
+  await page.selectOption('#oLogo', 'none');
+  await expect(sum).toContainText('без лого');
+  expect(await cuts('R')).toBe(0);
+  // распорка — своим рисунком: сбоку и между пластинами
+  await expect(page.locator('#strutPics svg')).toHaveCount(2);
+  await put(page, '#oStrutL', '200');
+  await expect(page.locator('#strutPics')).toContainText('200 мм');
+  await expect(sum).toContainText('распорка 1 шт, 200 × 13');
+});
+
+test('дровокол усиленный: предупреждение раскрывает свой закрытый блок и видно в строке-итоге', async ({page}) => {
+  await openClosed(page, URL);
+  const open = () => page.locator('#panel .ob:has(details[open])').evaluateAll(L => L.map(e => e.dataset.block));
+  const head = k => ob(page, k).locator('summary').click(), warn = k => ob(page, k).locator('.obw');
+  // своя ширина распорки, блок свёрнут; ход ножа другой — распорка уже не по щели
+  await head('plates');
+  await put(page, '#oStrutW', '13');
+  await head('plates');
+  await head('knife');
+  expect(await open()).toEqual(['knife']);
+  // блок выше раскрылся — поле, в котором работают, на экране не сдвинулось
+  await page.focus('#oPlay');
+  const y = async () => (await page.locator('#oPlay').boundingBox()).y, y0 = await y();
+  await put(page, '#oPlay', '4');
+  expect(await open()).toEqual(['plates', 'knife']);
+  await page.waitForTimeout(100);
+  expect(Math.abs(await y() - y0)).toBeLessThan(2);
+  await expect(page.locator('#strutWarn')).toBeVisible();
+  await expect(warn('plates')).toContainText('распорка 13, а щель 14');
+  // свернули сами — не раскрывается, но в строке видно
+  await head('plates');
+  await put(page, '#oPlay', '5');
+  expect(await open()).toEqual(['knife']);
+  await expect(warn('plates')).toContainText('распорка 13, а щель 15');
+  await put(page, '#oPlay', '3');
+  await expect(warn('plates')).toBeHidden();
+  await put(page, '#oPlay', '4');
+  expect(await open()).toEqual(['plates', 'knife']);
+});
+
+test('дровокол усиленный: подписи узких деталей на листе — вдоль детали (что они внутри своей детали, сверяет smoke); «Пластины» и «Нож» в рамках', async ({page}) => {
+  test.slow();
+  await openEditor(page, URL);
+  await put(page, '#oStruts', '4');
+  await put(page, '#oBars', '4');
+  await put(page, '#hrows .hN', '2');
+  await calc(page);
+  for (const [id, n] of [['plates', 8], ['knife', 2]]) {
+    await expect(grp(page, id).locator('svg .lab.along'), id).toHaveCount(n);
+    expect(await grp(page, id).evaluate(e => parseFloat(getComputedStyle(e).borderTopWidth)), id).toBeGreaterThan(0);
+  }
+  // подписи — только на картинке
+  expect((await dxf(page, '#bDxfP')).txt).not.toMatch(/TEXT|Бк/);
+});
+
+test('дровокол усиленный: «Чертежи» — в две колонки на широком экране, на 1024 в своих пикселях', async ({page}) => {
+  await openEditor(page, URL);
+  await page.click('#t-draw');
+  const at = s => page.locator('.dfig', {has: page.locator(s)}).boundingBox();
+  for (const [l, q] of [['#dFront', '#dTop'], ['#dPlate', '#dLogo']]) {
+    const a = await at(l), b = await at(q);
+    expect(b.x).toBeGreaterThan(a.x + a.width);
+    expect(Math.abs(b.y - a.y)).toBeLessThan(2);
+  }
+  expect(await page.locator('.drows .frame').evaluateAll(L => L.filter(e => e.offsetParent && e.scrollWidth > e.clientWidth).map(e => e.id))).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThan(5000);
+  await noSideScroll(page);
+  await page.setViewportSize({width: 1024, height: 900});
+  expect((await page.locator('#dFront svg').boundingBox()).width).toBeGreaterThan(660);
+  await noSideScroll(page);
+});
+
+test('дровокол усиленный: 390 px — длинная подсказка блока не закрывает свой «?», второе нажатие её закрывает', async ({page}) => {
+  await page.setViewportSize({width: 390, height: 844});
+  await openClosed(page, URL);
+  for (const k of Object.keys(BLOCKS)) {
+    const q = ob(page, k).locator('.qm');
+    await q.click();
+    await expect(page.locator('#tip'), k).toBeVisible();
+    const t = await page.locator('#tip').boundingBox(), b = await q.boundingBox();
+    expect(t.y >= b.y + b.height || t.y + t.height <= b.y, k).toBe(true);
+    expect(t.height, k).toBeGreaterThan(200);
+    await q.click();
+    await expect(page.locator('#tip'), k).toBeHidden();
+  }
+  // заголовок ушёл с экрана или открыли другую вкладку — подсказки нет
+  await ob(page, 'plates').locator('.qm').click();
+  await page.evaluate(() => scrollTo(0, 0));
+  await expect(page.locator('#tip')).toBeHidden();
+  await ob(page, 'plates').locator('.qm').click();
+  await page.evaluate(() => showTab('buy'));
+  await expect(page.locator('#tip')).toBeHidden();
+});
+
+test('дровокол усиленный: 390 px — на всех шести вкладках без прокрутки вбок, расчёт сделан', async ({page}) => {
+  test.slow();
+  const r = await openEditor(page, URL);
+  await page.setViewportSize({width: 390, height: 844});
+  await put(page, '#oBars', '2');
+  await page.selectOption('#oKSheet', 'own');
+  await calc(page);
+  for (const t of ['nest', 'order', 'draw', 'sharp', 'joint', 'buy']) {
+    await page.click('#t-' + t);
+    if (t === 'joint') await expect(page.locator('#jBox canvas')).toBeVisible({timeout: 30000});
+    await noSideScroll(page);
+  }
+  expect(r.errors).toEqual([]);
 });
 
 test('дровокол усиленный: чертежи по заказу — щель, линия заточки, без распорки', async ({page}) => {
@@ -471,9 +659,11 @@ test('дровокол усиленный: «Заточка» — заточка
   await openEditor(page, URL);
   const angles = () => page.locator('#sharpBox figure').evaluateAll(L => L.map(f => f.dataset.angle).join());
   await page.click('#t-sharp');
-  await expect(page.locator('#sharpBox figure')).toHaveCount(6);
+  await expect(page.locator('#sharpBox figure')).toHaveCount(5);
   await expect(page.locator('#sharpBox figure').first()).toContainText('Ваш нож');
-  expect(await angles()).toBe('35,39,71,39,35,29');
+  // 10 мм, кромка 16 — это и есть «Ваш нож», второй раз не показывается
+  expect(await angles()).toBe('35,39,71,39,29');
+  await expect(page.locator('#sharpBox figure').first()).toContainText('выбрано');
   await page.click('#t-order');
   await pick(page, 25);
   await page.click('#t-sharp');
@@ -492,7 +682,7 @@ test('дровокол усиленный: 390 px — «Заказ», «Черт
   await openEditor(page, URL);
   await noSideScroll(page);
   expect(await overlaps(page, '#earSvg svg.ear')).toEqual([]);
-  await page.click('label[for=oBars] .qm');
+  await ob(page, 'bars').locator('.qm').click();
   await expect(page.locator('#tip')).toContainText('4. Наточить');
   const b = await page.locator('#tip').boundingBox();
   expect(b.x).toBeGreaterThanOrEqual(0);
