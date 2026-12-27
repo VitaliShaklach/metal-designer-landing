@@ -26,7 +26,8 @@ function writeOrder(){const o=ORDER,set=(id,v)=>{const e=$(id);if(e&&e.value!==S
   set('oT',o.t);set('oK',o.k);set('oSheet',o.sheet);set('oSW',o.sw);set('oSL',o.sl);set('oKSheet',o.kSheet);set('oKSW',o.kSW);set('oKSL',o.kSL);set('oGap',o.gap);set('oMargin',o.margin);set('oPlace',o.place);set('oPlatesL',o.platesL);set('oPlatesR',o.platesR);
   set('oLogo',o.logo);set('oSide',o.side);set('oEars',o.ears);set('oStruts',o.struts);set('oStrutL',o.strutL);set('oStrutW',o.strutW??'');set('oBars',o.bars);set('oPlay',o.play);}
 // любое изменение заказа: результат «Рассчитать» сверяется с новым ключом (устарел — убирается, идущий расчёт бросается вместе с потоком), картинки и «Что купить» — сразу
-function onOrderChange(){ORDER=readOrder();CALC.check();if(!CALC.held())workersStop();orderViews();if(!$('tab-draw').hidden)drawViews();}
+// сменили металл ножа — своя ширина распорки сбрасывается: пустое поле считается по новой щели (#305)
+function onOrderChange(){if(+val('oK')!==ORDER.k)$('oStrutW').value='';ORDER=readOrder();CALC.check();if(!CALC.held())workersStop();orderViews();if(!$('tab-draw').hidden)drawViews();}
 // блоки заказа: рисунок, строка-итог и предупреждение коротко. Новое предупреждение раскрывает свой блок; закрыли его сами — больше не раскрывается, пока оно не уйдёт и не появится снова
 const WARN_IDS=['logoWarn','strutWarn','handWarn','barsWarn'];
 // Блок выше раскрылся — страница прокручивается следом: поле, в котором работают, остаётся на месте

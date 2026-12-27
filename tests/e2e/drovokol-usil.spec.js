@@ -302,6 +302,28 @@ test('дровокол усиленный: своя ширина распорк�
   for (const b of ['#bDxfP', '#bDxfK']) expect((await dxf(page, b)).txt).not.toMatch(/NaN|undefined|null/);
 });
 
+test('дровокол усиленный: сменили металл ножа — ширина распорки сразу по новой щели, и своя тоже (#305)', async ({page}) => {
+  await openEditor(page, URL);
+  const w = page.locator('#oStrutW'), sum = ob(page, 'plates').locator('.obs');
+  const is = async (v, hint, s) => { await expect(w).toHaveValue(v); await expect(w).toHaveAttribute('placeholder', hint); await expect(sum).toContainText('405 × ' + s); };
+  await is('', '13', '13');
+  await page.selectOption('#oK', '8');
+  await is('', '11', '11');
+  await put(page, '#oStrutW', '12');
+  await is('12', '11', '12');
+  await expect(page.locator('#strutWarn')).toBeVisible();
+  await page.selectOption('#oK', '6');
+  await is('', '9', '9');
+  await expect(page.locator('#strutWarn')).toBeHidden();
+  // остальные поля свою ширину не трогают
+  await put(page, '#oStrutW', '8.5');
+  await page.selectOption('#oT', '6');
+  await put(page, '#oStrutL', '300');
+  await expect(w).toHaveValue('8.5');
+  await page.click('#t-draw');
+  await expect(page.locator('#dStrut')).toContainText('8,5');
+});
+
 test('дровокол усиленный: предупреждения про лого и ручку A; «+ ручка» добавляет B', async ({page}) => {
   await openEditor(page, URL);
   await page.selectOption('#oT', '8');
@@ -381,7 +403,7 @@ test('дровокол усиленный: блок «Уши к стене» —
     expect(await pic.evaluate(svg => { const G = [...svg.querySelectorAll('.dm')]; return G.flatMap(a => G.filter(q => q !== a).flatMap(q => { const t = q.querySelector('text'), b = t.getBoundingClientRect(); return [...a.querySelectorAll('line')].filter(l => { const m = l.getScreenCTM(), [p, r] = [1, 2].map(i => new DOMPoint(l['x' + i].baseVal.value, l['y' + i].baseVal.value).matrixTransform(m)); return Array.from({length: 41}, (_, n) => n / 40).some(v => { const x = p.x + (r.x - p.x) * v, y = p.y + (r.y - p.y) * v; return x > b.left && x < b.right && y > b.top + 3 && y < b.bottom - 3; }); }).map(() => a.textContent + ' → ' + t.textContent); })); })).toEqual([]);
   };
   await is('13', '23', 120, '5,4', '12,6');
-  await expect(b).toContainText('скачайте DXF пластин заново');
+  await expect(b).toContainText('Сменили нож, пластины или ход — нажмите «Рассчитать» и скачайте DXF с ушами заново');
   await expect(b).not.toContainText('серединами');
   await page.selectOption('#oK', '8');
   await is('11', '21', 120, '5,4', '10,6');
