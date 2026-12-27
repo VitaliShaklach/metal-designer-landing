@@ -249,7 +249,7 @@ svg.drw .edgel{stroke:#d11;stroke-width:2.8px}
 .sharpnote{margin:0;font-weight:600}
 @media (max-width:1100px){.sharps{grid-template-columns:repeat(3,minmax(0,1fr))}}
 
-/* «Варианты сборки»: 3D слева, рисунки справа; на узком экране столбцом. Поле 3D и рисунки белые и в тёмной теме */
+/* «Варианты сборки»: 3D слева, рисунки справа по два в ряд; на узком экране столбцом, на телефоне рисунки ножа по одному. Поле 3D и рисунки белые и в тёмной теме */
 .jpick{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;font-size:13px;color:var(--muted);min-width:0}
 .jpick select{font:600 15px var(--f-body);color:var(--ink);background:var(--panel);border:1px solid var(--line);padding:8px 10px;max-width:100%;min-width:0}
 #jNote{margin:0;max-width:900px}
@@ -266,10 +266,28 @@ svg.drw .edgel{stroke:#d11;stroke-width:2.8px}
 #jPics button{font:inherit;font-size:13px;line-height:1.4;color:var(--ink);text-align:left;padding:0;background:var(--panel);border:1px solid var(--line);cursor:zoom-in;display:flex;flex-direction:column;min-width:0}
 #jPics button:hover,#jPics button:focus-visible{border-color:var(--accent);outline:2px solid var(--accent)}
 #jPics span{padding:8px 10px}
-/* «Нож с боковинами»: без 3D, рисунки шагов крупно — по два в ряд, на телефоне по одному */
-.jlive[hidden],#jBig [hidden]{display:none}
-.jgrid.steps{grid-template-columns:minmax(0,1fr)}
-.steps #jPics span{font-size:15px}
+#jBig [hidden],.jctl[hidden],.jplay[hidden],.jstep[hidden]{display:none}
+/* ползунок по шагам (#304): подпись шага, 3D, ползунок с отметками, кнопки. Ход бегунка — от середины до середины, отметки --i из --n стоят ровно под ним */
+.jlive.play #jBox{height:calc(100vh - 300px)}
+.jstep{margin:0;padding:8px 14px;min-height:62px;display:flex;align-items:center;font-weight:600;line-height:1.35;border-bottom:1px solid var(--line)}
+.jplay{padding:10px 14px 12px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
+.jrail input{display:block;width:100%;height:32px;margin:0;background:none;-webkit-appearance:none;appearance:none;cursor:pointer}
+.jrail input::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:var(--line)}
+.jrail input::-moz-range-track{height:6px;border-radius:3px;background:var(--line)}
+.jrail input::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;margin-top:-10px;border:3px solid var(--panel);border-radius:50%;background:var(--accent)}
+.jrail input::-moz-range-thumb{width:20px;height:20px;border:3px solid var(--panel);border-radius:50%;background:var(--accent)}
+.jrail input:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.jrail input:disabled{opacity:.4;cursor:default}
+.jticks{position:relative;height:30px;margin:0 13px}
+.jticks button{position:absolute;left:calc(100%*var(--i)/var(--n));transform:translateX(-50%);width:30px;height:30px;padding:0;border:0;background:none;color:var(--muted);font:600 13px var(--f-mono);cursor:pointer}
+.jticks button.on{color:var(--accent);font-size:16px}
+.jbtns{display:flex;flex-wrap:wrap;gap:8px}
+.jbtns button{font:inherit;min-width:52px;min-height:44px;padding:0 12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.jbtns button:hover:enabled{border-color:var(--accent)}
+.jbtns button:disabled{opacity:.45;cursor:default}
+#jRun{min-width:72px;background:var(--accent);border-color:var(--accent);color:#fff}
+#jView{margin-left:auto}
+#jPics button[aria-current]{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
 .barstep{display:block;width:100%;height:auto;margin-top:auto;background:#fff}
 #jPics img{display:block;width:100%;height:auto;margin-top:auto;background:#fff}
 #jBig{border:0;padding:0;background:var(--panel);color:var(--ink);width:min(96vw,calc((100vh - 130px)*4/3));max-width:none;max-height:none}
@@ -278,7 +296,8 @@ svg.drw .edgel{stroke:#d11;stroke-width:2.8px}
 .jbar{display:flex;gap:8px;align-items:center;padding:8px 12px}
 .jbar b{flex:1;font-weight:600;min-width:0}
 .jbar button{font:inherit;min-width:44px;min-height:44px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
-@media (max-width:800px){.jgrid{grid-template-columns:minmax(0,1fr)}.jlive{position:static}#jBox{height:55vh;min-height:280px}}
+@media (max-width:800px){.jgrid{grid-template-columns:minmax(0,1fr)}.jlive{position:static}#jBox,.jlive.play #jBox{height:55vh;min-height:280px}}
+@media (max-width:380px){.jstep{min-height:82px}}
 @media (max-width:600px){.steps #jPics{grid-template-columns:minmax(0,1fr)}}
 
 /* «Что купить» */

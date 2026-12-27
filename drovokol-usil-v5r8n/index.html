@@ -6,8 +6,8 @@
 <meta name="robots" content="noindex,nofollow">
 <title>Дровокол усиленный · раскладка под лазер</title>
 <link rel="icon" href="../editor/mangal/img/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../fonts/fonts.css?v=2026-12-27j">
-<link rel="stylesheet" href="css/style.css?v=2026-12-27j">
+<link rel="stylesheet" href="../fonts/fonts.css?v=2026-12-27k">
+<link rel="stylesheet" href="css/style.css?v=2026-12-27k">
 </head>
 <body>
 <div class="wrap">
@@ -152,8 +152,13 @@
       <p class="tabnote" id="jAbout">Пример: пластины 5 мм, нож 10 мм, щель 13 мм. На заказ и DXF вкладка не влияет: распорку в заказ ставит поле «Распорки, шт» (0 — без неё).</p>
       <div class="jgrid" id="jGrid">
         <div class="jlive" id="jLive">
+          <p class="jstep" id="jStep"></p>
           <div id="jBox"></div>
-          <div class="jctl">
+          <div class="jplay" id="jPlay" hidden>
+            <div class="jrail"><input id="jLine" type="range" min="0" max="9" step=".01" value="0" aria-label="Ход сборки, шаг"><div class="jticks" id="jTicks"></div></div>
+            <div class="jbtns"><button type="button" id="jBack" aria-label="На шаг назад">←</button><button type="button" id="jRun" aria-label="Проиграть">▶</button><button type="button" id="jFwd" aria-label="На шаг вперёд">→</button><button type="button" id="jView" disabled>Вернуть вид</button></div>
+          </div>
+          <div class="jctl" id="jOld">
             <label class="jex">Собрано <input id="jEx" type="range" min="0" max="1" step=".01" value="0"> Разобрано</label>
             <label><input id="jKnife" type="checkbox" checked> Нож</label>
             <label><input id="jWeld" type="checkbox"> Швы</label>
@@ -170,27 +175,32 @@
     </div>
   </section>
 </div>
-<script src="../editor/common/calc.js?v=2026-12-27j"></script>
-<script src="js/geom.js?v=2026-12-27j"></script>
-<script src="js/logo.js?v=2026-12-27j"></script>
-<script src="js/engrave.js?v=2026-12-27j"></script>
-<script src="js/nest.js?v=2026-12-27j"></script>
-<script src="js/columns.js?v=2026-12-27j"></script>
-<script src="js/strip.js?v=2026-12-27j"></script>
-<script src="js/turn.js?v=2026-12-27j"></script>
-<script src="js/rows.js?v=2026-12-27j"></script>
-<script src="js/search.js?v=2026-12-27j"></script>
-<script src="js/pack.js?v=2026-12-27j"></script>
-<script src="js/dxf.js?v=2026-12-27j"></script>
-<script src="js/order.js?v=2026-12-27j"></script>
-<script src="js/calc-run.js?v=2026-12-27j"></script>
-<script src="js/view.js?v=2026-12-27j"></script>
-<script src="js/ear.js?v=2026-12-27j"></script>
-<script src="js/sharp.js?v=2026-12-27j"></script>
-<script src="js/drawing.js?v=2026-12-27j"></script>
-<script src="js/bar3d.js?v=2026-12-27j"></script>
-<script src="js/joint.js?v=2026-12-27j"></script>
-<script src="js/tips.js?v=2026-12-27j"></script>
-<script src="js/ui.js?v=2026-12-27j"></script>
+<script src="../editor/common/calc.js?v=2026-12-27k"></script>
+<script src="js/geom.js?v=2026-12-27k"></script>
+<script src="js/logo.js?v=2026-12-27k"></script>
+<script src="js/engrave.js?v=2026-12-27k"></script>
+<script src="js/nest.js?v=2026-12-27k"></script>
+<script src="js/columns.js?v=2026-12-27k"></script>
+<script src="js/strip.js?v=2026-12-27k"></script>
+<script src="js/turn.js?v=2026-12-27k"></script>
+<script src="js/rows.js?v=2026-12-27k"></script>
+<script src="js/search.js?v=2026-12-27k"></script>
+<script src="js/pack.js?v=2026-12-27k"></script>
+<script src="js/dxf.js?v=2026-12-27k"></script>
+<script src="js/order.js?v=2026-12-27k"></script>
+<script src="js/calc-run.js?v=2026-12-27k"></script>
+<script src="js/view.js?v=2026-12-27k"></script>
+<script src="js/ear.js?v=2026-12-27k"></script>
+<script src="js/sharp.js?v=2026-12-27k"></script>
+<script src="js/drawing.js?v=2026-12-27k"></script>
+<script src="js/bar3d.js?v=2026-12-27k"></script>
+<script src="js/play.js?v=2026-12-27k"></script>
+<script src="js/bar-play.js?v=2026-12-27k"></script>
+<script src="js/strut-play.js?v=2026-12-27k"></script>
+<script src="js/stage.js?v=2026-12-27k"></script>
+<script src="js/bar-scene.js?v=2026-12-27k"></script>
+<script src="js/joint.js?v=2026-12-27k"></script>
+<script src="js/tips.js?v=2026-12-27k"></script>
+<script src="js/ui.js?v=2026-12-27k"></script>
 </body>
 </html>

@@ -1,4 +1,4 @@
-// Дровокол усиленный (drovokol-usil-v5r8n/): две толщины, два листа, два DXF, боковины (#298); размеры на картинках, «Чертежи», «Заточка» (#299); полоски числом и блок «Заточка ножа» (#301); «С распоркой / Без распорки» (#300); «Нож с боковинами» по шагам (#302). Только desktop: телефон 390 — глазами (скриншоты)
+// Дровокол усиленный (drovokol-usil-v5r8n/): две толщины, два листа, два DXF, боковины (#298); размеры на картинках, «Чертежи», «Заточка» (#299); полоски числом и блок «Заточка ножа» (#301); «С распоркой / Без распорки» (#300); «Нож с боковинами» по шагам (#302); 3D с ползунком по шагам (#304). Только desktop: телефон 390 — глазами (скриншоты)
 const {test, expect} = require('@playwright/test');
 const fs = require('fs');
 const {openEditor} = require('./editor-helpers');
@@ -506,7 +506,7 @@ test('дровокол усиленный: 390 px — «Заказ», «Черт
 /* ---------- «Варианты сборки»: с распоркой и без (#300) ---------- */
 // пути всех запросов страницы к библиотеке 3D и рисункам
 const jointReqs = page => { const L = []; page.on('request', q => { const p = new (require('url').URL)(q.url()).pathname; if (/vendor\/three|img\/joint/.test(p)) L.push(p); }); return L; };
-const PICS = {R: 9, N: 8};
+const PICS = {R: 10, N: 8};
 const names = v => Array.from({length: PICS[v]}, (_, i) => `img/joint/${v}${i}.png`);
 const shots = page => page.locator('#jPics img').evaluateAll(L => L.map(e => e.getAttribute('src').replace(/\?.*/, '')));
 const canvas = page => page.locator('#jBox canvas').evaluate(c => c.toDataURL());
@@ -526,6 +526,8 @@ const dots = loc => loc.evaluate(async e => {
   }
   return {green, drawn};
 });
+// поставить ползунок по шагам
+const go = (page, v) => page.locator('#jLine').evaluate((e, q) => { e.value = q; e.dispatchEvent(new Event('input')); }, v);
 const noStrut = async (loc, name) => {
   const {green, drawn} = await dots(loc);
   expect(green, name).toBe(0);
@@ -543,7 +545,7 @@ test('дровокол усиленный: «Варианты сборки» —
   await expect(page.locator('#jVar')).toHaveValue('R');
   await expect(page.locator('#jVar option')).toHaveText(['С распоркой', 'Без распорки', 'Нож с боковинами']);
   expect(await shots(page)).toEqual(names('R'));
-  await expect.poll(() => page.locator('#jPics img').evaluateAll(L => L.filter(e => e.naturalWidth === 1200).length)).toBe(9);
+  await expect.poll(() => page.locator('#jPics img').evaluateAll(L => L.filter(e => e.naturalWidth === 1200).length)).toBe(10);
   expect(reqs.filter(p => p.includes('vendor/three')).length).toBe(2);
   await page.selectOption('#jVar', 'N');
   expect(await shots(page)).toEqual(names('N'));
@@ -562,11 +564,11 @@ test('дровокол усиленный: «Без распорки» — её 
   await page.click('#t-joint');
   const box = page.locator('#jBox canvas'), pic = i => page.locator('#jPics img').nth(i);
   await expect(box).toBeVisible();
-  for (const k of ['0', '1']) {
-    await page.locator('#jEx').fill(k);
-    expect((await dots(box)).green, 'R, 3D, ползунок ' + k).toBeGreaterThan(200);
+  for (const v of [0, 4.5, 9]) {
+    await go(page, v);
+    expect((await dots(box)).green, 'R, 3D, ползунок ' + v).toBeGreaterThan(200);
   }
-  for (const i of [0, 1, 2, 3, 4, 7]) expect((await dots(pic(i))).green, 'R' + i).toBeGreaterThan(200);
+  for (const i of [0, 1, 2, 3, 4, 7, 8]) expect((await dots(pic(i))).green, 'R' + i).toBeGreaterThan(200);
   await page.selectOption('#jVar', 'N');
   for (const k of ['0', '1']) {
     await page.locator('#jEx').fill(k);
@@ -575,39 +577,46 @@ test('дровокол усиленный: «Без распорки» — её 
   for (let i = 0; i < 8; i++) await noStrut(pic(i), 'N' + i);
 });
 
-test('дровокол усиленный: рисунок «варим вторую пластину» — её шов виден, пластина его не закрывает', async ({page}) => {
+test('дровокол усиленный: рисунки «варим вторую пластину» — её швы видны спереди и сзади, пластина их не закрывает', async ({page}) => {
   test.slow();
   await openEditor(page, URL);
   await page.click('#t-joint');
   await expect(page.locator('#jBox canvas')).toBeVisible();
-  // в ракурсе рисунка — только швы второй пластины; швов нет — оранжевого нет
+  // в ракурсе рисунка — только швы второй пластины с этой стороны; швов нет — оранжевого нет
   const orange = await page.evaluate(() => {
-    const s = jointScene(), view = JOINTS[0].shots.find(x => /вторую пластину к распорке/.test(x.title)).view;
+    const s = jointScene(), c = document.createElement('canvas'), g = c.getContext('2d');
     s.rd.setSize(1200, 900);
-    s.cam.position.set(...view[0]);
-    s.cam.lookAt(...view[1]);
-    const c = document.createElement('canvas'), g = c.getContext('2d');
     c.width = 1200;
     c.height = 900;
-    return [{seams: [], ears: []}, {seams: jSeams(1, true, JFRONT), ears: []}].map(welds => {
-      s.draw('R', {welds});
-      g.drawImage(s.rd.domElement, 0, 0);
-      const d = g.getImageData(0, 0, 1200, 900).data;
-      let n = 0;
-      for (let i = 0; i < d.length; i += 4) if (d[i] > 180 && d[i] > 1.5 * d[i + 1] && d[i + 1] > 1.5 * d[i + 2]) n++;
-      return n;
+    return [[/к распорке спереди/, true], [/к распорке сзади/, false]].map(([name, front]) => {
+      const view = JOINTS[0].shots.find(x => name.test(x.title)).view;
+      s.cam.position.set(...view[0]);
+      s.cam.lookAt(...view[1]);
+      return [{seams: [], ears: []}, {seams: JWELDS.R.seams.filter(q => q[0] === 1 && q[1] === front), ears: []}].map(welds => {
+        s.draw('R', {welds});
+        g.drawImage(s.rd.domElement, 0, 0);
+        const d = g.getImageData(0, 0, 1200, 900).data;
+        let n = 0;
+        for (let i = 0; i < d.length; i += 4) if (d[i] > 180 && d[i] > 1.5 * d[i + 1] && d[i + 1] > 1.5 * d[i + 2]) n++;
+        return n;
+      });
     });
   });
-  expect(orange[0]).toBe(0);
-  expect(orange[1]).toBeGreaterThan(1000);
+  for (const [none, some] of orange) {
+    expect(none).toBe(0);
+    expect(some).toBeGreaterThan(1000);
+  }
 });
 
-test('дровокол усиленный: «Варианты сборки» — ползунок, «Нож», «Швы»; ракурс при смене варианта не сбрасывается', async ({page}) => {
+test('дровокол усиленный: «Без распорки» — «Собрано – Разобрано», «Нож», «Швы»; свой ракурс при смене варианта не сбрасывается', async ({page}) => {
   test.slow();
   const r = await openEditor(page, URL);
   await page.click('#t-joint');
   await expect(page.locator('#jBox canvas')).toBeVisible();
-  const start = await canvas(page);
+  for (const id of ['#jEx', '#jKnife', '#jWeld']) await expect(page.locator(id), id).toBeHidden();
+  await page.selectOption('#jVar', 'N');
+  for (const id of ['#jLine', '#jRun', '#jView', '#jStep']) await expect(page.locator(id), id).toBeHidden();
+  const start = await settled(page);
   await page.locator('#jWeld').check();
   expect(await canvas(page)).not.toBe(start);
   await page.locator('#jWeld').uncheck();
@@ -623,17 +632,198 @@ test('дровокол усиленный: «Варианты сборки» —
   await expect(page.locator('#jKnife')).toBeEnabled();
   expect(await canvas(page)).toBe(start);
   // повернуть мышью, сменить вариант и вернуться — картинка та же, что после поворота
+  await turn(page);
+  const turned = await canvas(page);
+  expect(turned).not.toBe(start);
+  await page.selectOption('#jVar', 'R');
+  expect(await settled(page)).not.toBe(turned);
+  await page.selectOption('#jVar', 'N');
+  expect(await settled(page)).toBe(turned);
+  expect(r.errors).toEqual([]);
+});
+
+/* ---------- ползунок по шагам: «С распоркой» и «Нож с боковинами» (#304) ---------- */
+// холст после смены размера: два кадра подряд одинаковые
+async function settled(page) {
+  let was = '';
+  await expect.poll(async () => { const now = await canvas(page), same = now === was; was = now; return same; }, {intervals: [150]}).toBe(true);
+  return was;
+}
+async function turn(page) {
   const b = await page.locator('#jBox canvas').boundingBox();
   await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
   await page.mouse.down();
   await page.mouse.move(b.x + b.width / 2 + 160, b.y + b.height / 2 + 30, {steps: 5});
   await page.mouse.up();
-  const turned = await canvas(page);
-  expect(turned).not.toBe(start);
-  await page.selectOption('#jVar', 'N');
-  expect(await canvas(page)).not.toBe(turned);
+}
+const lineV = page => page.locator('#jLine').evaluate(e => +e.value);
+const nowPic = page => page.locator('#jPics button').evaluateAll(L => L.map((b, i) => b.getAttribute('aria-current') ? i + 1 : 0).filter(Boolean));
+
+for (const [id, name, marks, mid] of [['R', 'С распоркой', 10, 1.6], ['K', 'Нож с боковинами', 7, 1.4]]) {
+  test(`дровокол усиленный: «${name}» — ползунок: отметки, назад та же картинка, кнопки, подпись и рисунок шага`, async ({page}) => {
+    test.slow();
+    const r = await openEditor(page, URL);
+    await page.click('#t-joint');
+    await expect(page.locator('#jBox canvas')).toBeVisible();
+    await page.selectOption('#jVar', id);
+    await expect(page.locator('#jTicks button')).toHaveCount(marks);
+    await expect(page.locator('#jPics button')).toHaveCount(marks);
+    const step = page.locator('#jStep'), titles = await page.locator('#jPics button > span').allTextContents();
+    const seen = [await settled(page)];
+    // «→» по отметкам: каждый раз другая картинка, подпись та же, что под рисунком, и этот рисунок выделен
+    for (let i = 1; i < marks; i++) {
+      await page.click('#jFwd');
+      expect(await lineV(page)).toBe(i);
+      await expect(step).toHaveText(titles[i]);
+      expect(await nowPic(page)).toEqual([i + 1]);
+      seen.push(await canvas(page));
+    }
+    expect(new Set(seen).size).toBe(marks);
+    await page.click('#jFwd');
+    expect(await lineV(page)).toBe(marks - 1);
+    // назад — те же положения
+    for (let i = marks - 2; i >= 0; i--) {
+      await page.click('#jBack');
+      expect(await canvas(page), 'назад, отметка ' + (i + 1)).toBe(seen[i]);
+    }
+    // между отметками — то, что делают на следующем шаге
+    await go(page, mid);
+    await expect(step).toHaveText(titles[2]);
+    const half = await canvas(page);
+    expect(seen).not.toContain(half);
+    await go(page, mid + .2);
+    expect(await canvas(page)).not.toBe(half);
+    await go(page, mid);
+    expect(await canvas(page)).toBe(half);
+    // цифра под ползунком и клавиши
+    await page.locator('#jTicks button').nth(3).click();
+    expect(await lineV(page)).toBe(3);
+    await page.locator('#jLine').focus();
+    await page.keyboard.press('ArrowRight');
+    expect(await lineV(page)).toBe(3.1);
+    await page.keyboard.press('PageUp');
+    expect(await lineV(page)).toBe(4);
+    await page.keyboard.press('PageDown');
+    expect(await lineV(page)).toBe(3);
+    await expect(page.locator('#jLine')).toHaveAttribute('aria-valuetext', titles[3]);
+    // повернули мышью — камера больше не ездит, «Вернуть вид» возвращает
+    await expect(page.locator('#jView')).toBeDisabled();
+    await turn(page);
+    await expect(page.locator('#jView')).toBeEnabled();
+    expect(await canvas(page)).not.toBe(seen[3]);
+    await page.click('#jFwd');
+    expect(await canvas(page)).not.toBe(seen[4]);
+    await page.click('#jView');
+    expect(await canvas(page)).toBe(seen[4]);
+    await expect(page.locator('#jView')).toBeDisabled();
+    expect(r.errors).toEqual([]);
+  });
+}
+
+test('дровокол усиленный: «▶» — едет, пауза, стоит после ухода с вкладки и смены варианта; у каждого варианта своё место', async ({page}) => {
+  test.slow();
+  const r = await openEditor(page, URL), run = page.locator('#jRun');
+  await page.click('#t-joint');
+  await expect(page.locator('#jBox canvas')).toBeVisible();
+  const stands = async name => { await expect(run, name).toHaveAttribute('aria-label', 'Проиграть'); const v = await lineV(page); await page.waitForTimeout(400); expect(await lineV(page), name).toBe(v); return v; };
+  await run.click();
+  await expect(run).toHaveAttribute('aria-label', 'Пауза');
+  await expect.poll(() => lineV(page), {timeout: 20000}).toBeGreaterThan(.1);
+  await run.click();
+  await stands('пауза');
+  await run.click();
+  await page.click('#t-order');
+  await page.click('#t-joint');
+  const v = await stands('ушли с вкладки');
+  await run.click();
+  await page.selectOption('#jVar', 'K');
+  expect(await stands('сменили вариант')).toBe(0);
+  await go(page, 2);
   await page.selectOption('#jVar', 'R');
-  expect(await canvas(page)).toBe(turned);
+  expect(await lineV(page)).toBeGreaterThanOrEqual(v);
+  await page.selectOption('#jVar', 'K');
+  expect(await lineV(page)).toBe(2);
+  // доиграли до конца — стоит; ещё раз — сначала
+  await go(page, 5.97);
+  await run.click();
+  await expect.poll(() => lineV(page), {timeout: 20000}).toBe(6);
+  await stands('конец');
+  await run.click();
+  await expect.poll(() => lineV(page)).toBeLessThan(3);
+  await run.click();
+  // анимация в системе выключена — по отметкам
+  await page.emulateMedia({reducedMotion: 'reduce'});
+  await go(page, .5);
+  await run.click();
+  await expect.poll(() => lineV(page)).not.toBe(.5);
+  expect(await lineV(page)).toBe(1);
+  await run.click();
+  await stands('пауза без анимации');
+  expect(r.errors).toEqual([]);
+});
+
+test('дровокол усиленный: «Нож с боковинами» — 3D по заказу: толщина готового ножа та, что в подписи; ручка и заточка меняют картинку', async ({page}) => {
+  test.slow();
+  const r = await openEditor(page, URL);
+  await page.click('#t-joint');
+  await expect(page.locator('#jBox canvas')).toBeVisible();
+  await page.selectOption('#jVar', 'K');
+  await go(page, 6);
+  let was = await settled(page);
+  for (const [t, k, e, type] of [['5', '5', 35, 'B'], ['3', '3', 25, 'B'], ['10', '10', 25, 'A']]) {
+    await page.click('#t-order');
+    await page.selectOption('#oT', t);
+    await page.selectOption('#oK', k);
+    await pick(page, e);
+    await page.locator('#hrows .hType').selectOption(type);
+    await page.click('#t-joint');
+    const name = [t, k, e, type].join(' / '), now = await settled(page);
+    expect(await lineV(page), name).toBe(6);
+    expect(now, name).not.toBe(was);
+    was = now;
+    // лучом с двух сторон по полоске: сколько металла между ними в готовой сцене
+    const wide = await page.evaluate(() => {
+      const K = jointStage(), s = barSizes(ORDER);
+      let scene;
+      K.rd.render = q => { scene = q; };
+      barScene(K, ORDER).draw(barPlay(ORDER, 6));
+      scene.updateMatrixWorld(true);
+      const hit = z => {
+        const ray = new THREE.Raycaster(new THREE.Vector3(-170, s.u1 - .5 - HANDLE.W / 2, z), new THREE.Vector3(0, 0, -Math.sign(z)));
+        ray.camera = K.cam;   // без неё луч спотыкается об искру электрода
+        return ray.intersectObject(scene, true).filter(h => h.object.isMesh)[0].point.z;
+      };
+      return hit(300) - hit(-300);
+    });
+    expect(wide, name).toBeCloseTo(+k + 2 * +t, 3);
+    await expect(page.locator('#jStep'), name).toContainText(`нож ${+k + 2 * +t} мм`);
+  }
+  expect(r.errors).toEqual([]);
+});
+
+test('дровокол усиленный: ползунок на 390 px — ведётся, всё управление на экране, прокрутки вбок нет', async ({page}) => {
+  test.slow();
+  const r = await openEditor(page, URL);
+  await page.setViewportSize({width: 390, height: 844});
+  await page.click('#t-joint');
+  await expect(page.locator('#jBox canvas')).toBeVisible();
+  for (const [id, n] of [['R', 9], ['K', 6]]) {
+    await page.selectOption('#jVar', id);
+    await noSideScroll(page);
+    await page.locator('#jLive').scrollIntoViewIfNeeded();
+    const live = await page.locator('#jLive').boundingBox();
+    expect(live.height).toBeLessThan(844);
+    await page.evaluate(() => document.getElementById('jLive').scrollIntoView());
+    const b = await page.locator('#jLine').boundingBox();
+    await page.mouse.move(b.x + 13, b.y + b.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, {steps: 6});
+    await page.mouse.up();
+    expect(Math.abs(await lineV(page) - n / 2), id).toBeLessThan(.2);
+    // цифры отметок не налезают
+    const T = await page.locator('#jTicks button').evaluateAll(L => L.map(q => q.getBoundingClientRect()).map(q => [q.left, q.right]));
+    for (let i = 1; i < T.length; i++) expect(T[i][0], `${id}, отметка ${i + 1}`).toBeGreaterThanOrEqual(T[i - 1][1] - 1);
+  }
   expect(r.errors).toEqual([]);
 });
 
@@ -645,10 +835,10 @@ test('дровокол усиленный: «Варианты сборки» —
   const before = await state();
   await page.click('#t-joint');
   const big = page.locator('#jBig'), title = page.locator('#jTitle');
-  await page.locator('#jPics button').nth(8).click();
-  await expect(title).toContainText('9 из 9');
+  await page.locator('#jPics button').nth(9).click();
+  await expect(title).toContainText('10 из 10');
   await page.keyboard.press('ArrowRight');
-  await expect(title).toContainText('1 из 9');
+  await expect(title).toContainText('1 из 10');
   await page.keyboard.press('Escape');
   await expect(big).toBeHidden();
   await page.selectOption('#jVar', 'N');
@@ -678,14 +868,18 @@ test('дровокол усиленный: «Варианты сборки» б�
   await page.setViewportSize({width: 390, height: 844});
   await page.click('#t-joint');
   await expect(page.locator('#jBox')).toContainText('3D в этом браузере не запустилось, смотрите рисунки');
-  await expect(page.locator('#jEx')).toBeDisabled();
+  for (const id of ['#jLine', '#jRun', '#jBack', '#jFwd', '#jView', '#jEx']) await expect(page.locator(id), id).toBeDisabled();
+  await page.selectOption('#jVar', 'K');
+  await expect(steps(page)).toHaveCount(7);
+  for (const q of [page.locator('#jRun'), page.locator('#jTicks button').nth(3)]) await expect(q).toBeDisabled();
+  await noSideScroll(page);
   for (const v of ['N', 'R']) {
     await page.selectOption('#jVar', v);
     expect(await shots(page)).toEqual(names(v));
     await noSideScroll(page);
   }
   await page.locator('#jPics button').first().click();
-  await expect(page.locator('#jTitle')).toContainText('1 из 9');
+  await expect(page.locator('#jTitle')).toContainText('1 из 10');
   await page.keyboard.press('Escape');
   // 3D сверху, рисунки под ним
   const box = await page.locator('#jBox').boundingBox(), pics = await page.locator('#jPics').boundingBox();
@@ -698,28 +892,25 @@ test('дровокол усиленный: «Варианты сборки» б�
 /* ---------- «Нож с боковинами» по шагам (#302) ---------- */
 const steps = page => page.locator('#jPics svg.barstep');
 
-test('дровокол усиленный: «Нож с боковинами» — семь рисунков вместо 3D, вернулись — 3D и ползунок на месте', async ({page}) => {
+test('дровокол усиленный: «Нож с боковинами» — 3D и семь рисунков; «Без распорки» после него как была', async ({page}) => {
   test.slow();
   const r = await openEditor(page, URL);
   await page.click('#t-joint');
   await expect(page.locator('#jBox canvas')).toBeVisible();
-  await expect(page.locator('#jPics img').first()).toBeVisible();
+  await page.selectOption('#jVar', 'N');
   await page.locator('#jEx').fill('0.5');
-  const before = await canvas(page);
+  const before = await settled(page);
   await page.selectOption('#jVar', 'K');
-  await expect(page.locator('#jBox')).toBeHidden();
+  await expect(page.locator('#jBox canvas')).toBeVisible();
   await expect(page.locator('#jEx')).toBeHidden();
-  await expect(page.locator('#jPics button')).toHaveCount(7);
   await expect(steps(page)).toHaveCount(7);
   await expect(page.locator('#jPics img')).toHaveCount(0);
   await expect(page.locator('#jPics button').first()).toContainText('Вырезано: нож и две полоски 260 × 12');
   await expect(page.locator('#jPics button').last()).toContainText('Готово: нож 20 мм');
-  await page.selectOption('#jVar', 'R');
-  await expect(page.locator('#jBox canvas')).toBeVisible();
-  await expect(page.locator('#jEx')).toBeVisible();
+  await page.selectOption('#jVar', 'N');
   await expect(page.locator('#jEx')).toHaveValue('0.5');
-  expect(await shots(page)).toEqual(names('R'));
-  expect(await canvas(page)).toBe(before);
+  expect(await shots(page)).toEqual(names('N'));
+  expect(await settled(page)).toBe(before);
   expect(r.errors).toEqual([]);
 });
 

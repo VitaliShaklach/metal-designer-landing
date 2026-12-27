@@ -2,7 +2,7 @@
 // Файлы js/ склеиваются и исполняются в области одной функции (как у Дровокола: в vm раскладка в ~17 раз медленнее). run(s) — прямой eval в этой области.
 // Сами алгоритмы раскладки (столбцы, полоса, серия, перебор) проверяет smoke Дровокола: файлы здесь те же байт в байт, это сверяет часть geom
 const fs=require('fs'),path=require('path'),P=__dirname+'/../js/';
-const FILES=['geom','logo','engrave','nest','columns','strip','turn','rows','search','pack','dxf','order','calc-run','view','ear','sharp','drawing','bar3d','joint','tips'];
+const FILES=['geom','logo','engrave','nest','columns','strip','turn','rows','search','pack','dxf','order','calc-run','view','ear','sharp','drawing','bar3d','play','bar-play','strut-play','stage','bar-scene','joint','tips'];
 const PARTS=['geom','order','nest','pics'],WANT=process.argv[2];
 if(WANT&&!PARTS.includes(WANT)){console.error('нет такой части: '+WANT+', есть '+PARTS.join(', '));process.exit(2);}
 const part=(name,fn)=>{if(!WANT||WANT===name){console.log('— '+name);fn();}};
@@ -199,19 +199,68 @@ ok(ang('ORDER_DEFAULT')==='35,39,71,39,35,29'&&ang('{...ORDER_DEFAULT,k:6,edge:1
 ok(/Ваш нож[\s\S]*подходит[\s\S]*тупо, мнёт дерево[\s\S]*как у колуна[\s\S]*выбрано[\s\S]*слабее/.test(run('sharpHtml(ORDER_DEFAULT)')),'заточка: порядок и подписи');
 // варианты сборки: с распоркой, без неё, нож с боковинами
 {const J=run('JOINTS'),miss=J.filter(j=>!j.steps).flatMap(j=>j.shots.map((s,i)=>[s,j.id+i])).filter(([s,n])=>!s.title||!fs.existsSync(path.join(__dirname,'..','img','joint',n+'.png'))).map(q=>q[1]);
-  ok(J.map(j=>j.id+' '+j.title+' '+run(`jointFrames(JOINTS.find(j=>j.id==='${j.id}'),ORDER_DEFAULT).length`)).join('; ')==='R С распоркой 9; N Без распорки 8; K Нож с боковинами 7'&&J.every(j=>j.note),'варианты: «С распоркой» первый, «Нож с боковинами» третий, 9, 8 и 7 рисунков');
+  ok(J.map(j=>j.id+' '+j.title+' '+run(`jointFrames(JOINTS.find(j=>j.id==='${j.id}'),ORDER_DEFAULT).length`)).join('; ')==='R С распоркой 10; N Без распорки 8; K Нож с боковинами 7'&&J.every(j=>j.note),'варианты: «С распоркой» первый, «Нож с боковинами» третий, 10, 8 и 7 рисунков');
   ok(!miss.length,'варианты: у каждого рисунка подпись и файл'+(miss.length?' — нет '+miss:''));
-  const st=(id,k)=>run(`jointState('${id}',${k},true,true)`);
-  ok([0,1].every(k=>st('R',k).insert===true&&st('N',k).insert===false),'распорка в 3D только у «С распоркой»');
-  ok(['R','N'].every(id=>st(id,0).knife&&st(id,0).welds&&!st(id,.5).knife&&!st(id,.5).welds&&st(id,1).k===1)&&st('R',1).kx>0&&st('N',1).kx===0&&st('R',0).kx===0,'ползунок: нож и швы только на собранном, у «С распоркой» отходит вторая пластина');
+  const st=k=>run(`jointState(${k},true,true)`);ok(st(0).knife&&st(0).welds&&!st(.5).knife&&!st(.5).welds&&st(1).k===1,'«Собрано – Разобрано»: нож и швы только на собранном');
   // швы распорки: [пластина −1 первая / 1 вторая, спереди ли, низ, верх]
   const S=run('JWELDS.R.seams');
-  ok(S.every(([,,a,b])=>a>=75&&b<=480&&a<b)&&S.filter(q=>q[1]).every(([,,a,b])=>b<150||a>170)&&S.some(q=>q[0]===-1&&!q[1])&&!S.some(q=>q[0]===1&&!q[1])&&S.some(q=>q[0]===1),'швы распорки: по её длине, спереди не там, где клык; вторая пластина — только спереди');
+  ok(S.every(([,,a,b])=>a>=75&&b<=480&&a<b)&&S.filter(q=>q[1]).every(([,,a,b])=>b<150||a>170)&&[-1,1].every(p=>[true,false].every(f=>S.some(q=>q[0]===p&&q[1]===f))),'швы распорки: по её длине, спереди не там, где клык; обе пластины — спереди и сзади');
+  // сзади ко второй пластине варят уже в ушах: швы — в просветах между ними
+  {const E=run('TENON.y').map(y=>[y-run('EAR.W')/2,y+run('EAR.W')/2]),B=S.filter(q=>q[0]===1&&!q[1]);ok(B.length===4&&B.every(([,,a,b])=>E.every(([p,q])=>b<=p||a>=q)),'задние швы второй пластины: четыре, все между ушами');}
   ok(!run('JWELDS.N.seams').length&&['R','N'].every(id=>run(`JWELDS.${id}.ears`).map(String).sort().join(' ')==='-1,20 -1,240 -1,460 1,20 1,240 1,460'),'пластины к ушам: все шесть швов в обоих вариантах');
   ok(run('drawTop(ORDER_DEFAULT)').includes('шов спереди')&&!/шов сзади/.test(run('drawTop(ORDER_DEFAULT)')+fs.readFileSync(__dirname+'/../index.html','utf8')),'вид сверху: ухо варят спереди, сзади шва нет');
   // пластина в 3D: u — от стены (ухо 0…5, пластина от 5), шип уходит в паз до u = 1
   for(const s of ['L','R']){const p=run(`jointPlate('${s}')`),u=P=>P.map(q=>q[0]);
     ok(Math.min(...u(p.pts))===5&&p.tenons.length===3&&p.tenons.every(t=>Math.min(...u(t))===1&&Math.max(...u(t))===5)&&p.cuts.length===run(`logoCuts('${s}','all').length`),'3D '+s+': пластина от уха, 3 шипа до 1 мм от стены, все прорези');}}
+/* ползунок «Ножа с боковинами» (#304): barPlay — что где стоит при v от 0 до 6 */
+const every=(n,f)=>Array.from({length:n*200+1},(_,i)=>i/200).filter(v=>!f(v));   // положения ползунка, где правило нарушено
+const O0='normOrder({...ORDER_DEFAULT,t:5,k:10})';
+{const B=v=>run(`barPlay(${O0},${v})`),L=260,none=w=>!w.back&&!w.endT&&!w.endF&&!w.front,full=w=>w.back===L&&w.endT===12&&w.endF===12&&w.front===L,M=Array.from({length:7},(_,i)=>B(i)),sum=a=>a[0]+a[1];
+  ok(sum(M[0].place)===0&&M[0].weld.every(none)&&!M[0].turn&&!M[0].clamp&&!M[0].rod&&!M[0].grinder&&!M[0].grip,'нож, отметка 1: полоски рядом, ничего не сварено');
+  ok(M[1].place.join()==='1,0'&&M[1].clamp&&M[1].clamp.on===1&&M[1].clamp.side===0&&M[1].weld.every(none),'нож, отметка 2: полоска на месте, прижата, швов нет');
+  ok(M[2].weld[0].back===L&&M[2].weld[0].endT===12&&M[2].weld[0].endF===12&&!M[2].weld[0].front&&none(M[2].weld[1])&&!M[2].clamp&&M[2].rod,'нож, отметка 3: сзади и торцы, спереди ещё нет, струбцин нет');
+  ok(full(M[3].weld[0])&&none(M[3].weld[1])&&!M[3].turn&&M[3].rod,'нож, отметка 4: первая сторона сварена');
+  ok(M[4].turn===1&&M[4].place.join()==='1,1'&&M[4].weld.every(full)&&M[4].mark===1&&!sum(M[4].cut)&&!M[4].rod&&!M[4].clamp,'нож, отметка 5: перевёрнут, вторая сторона сварена, линия размечена');
+  ok(!M[5].turn&&M[5].cut.join()==='260,260'&&!sum(M[5].sharp)&&M[5].grinder,'нож, отметка 6: угол снят с двух сторон, лезвие ещё нет');
+  ok(!M[6].turn&&M[6].sharp.join()==='260,260'&&M[6].grip===1&&!M[6].grinder&&!M[6].rod,'нож, отметка 7: наточен, рукоять на месте, инструмента нет');
+  const grow=s=>[...s.place,...s.weld.flatMap(w=>[w.back,w.endT,w.endF,w.front]),...s.cut,...s.sharp,s.grip,s.mark];
+  let bad4=every(6,v=>{if(!v)return true;const a=grow(B(v-.005)),b=grow(B(v));return b.every((q,i)=>q>=a[i]-1e-9);});ok(!bad4.length,'нож: швы, снятый угол и заточка только растут'+(bad4.length?' — '+bad4.slice(0,4):''));
+  bad4=every(6,v=>{const s=B(v),n=B(Math.min(6,v+.005)),w=i=>JSON.stringify(s.weld[i])!==JSON.stringify(n.weld[i]);
+    return (!w(0)||s.turn===0&&s.place[0]===1&&!s.clamp)&&(!w(1)||s.turn===1&&s.place[1]===1&&!s.clamp)&&(!sum(s.cut)||s.weld.every(full))&&(!sum(s.sharp)||sum(s.cut)===2*L)&&(!s.grip||sum(s.sharp)===2*L)
+      &&[0,1].every(i=>s.cut[i]===n.cut[i]&&s.sharp[i]===n.sharp[i]||s.turn===i)&&(s.place[1]===n.place[1]||s.turn===1&&s.mark===1);});
+  ok(!bad4.length,'нож: порядок — вторую сторону варят после переворота, угол снимают со сваренного, точат после этого'+(bad4.length?' — '+bad4.slice(0,4):''));
+  bad4=every(6,v=>{const s=B(v);return (!s.rod||v>1&&v<4)&&(!s.clamp||v>.5&&v<1.2||v>3.2&&v<3.6)&&(!s.grinder||v>4&&v<5.8)&&[s.rod,s.clamp,s.grinder].filter(Boolean).length<2;});ok(!bad4.length,'нож: инструмент виден только на своём участке и по одному'+(bad4.length?' — '+bad4.slice(0,4):''));
+  // электрод — у растущего конца шва
+  {const F=40,s=B(1.4),f=B(2.5);ok(near(s.rod.tip[0],F+s.weld[0].back,1e-6)&&s.weld[0].back>50&&s.weld[0].back<L&&near(f.rod.tip[0],300-f.weld[0].front,1e-6)&&f.weld[0].front>50,'нож: электрод у конца растущего шва');}
+  const fin=x=>typeof x==='number'?Number.isFinite(x):!x||typeof x!=='object'||Object.values(x).every(fin);
+  const bad5=[];for(const t of [3,5,10])for(const k of [3,5,10])for(const e of [4,16,24])for(const hd of ["type:'B',prof:1,len:60,form:'s'","type:'A',prof:5,len:80,form:'t'"]){const o=`normOrder({...ORDER_DEFAULT,t:${t},k:${k},edge:${e},handles:[{${hd},n:1}]})`;
+    if(Array.from({length:121},(_,i)=>i/20).some(v=>!fin(run(`[barPlay(${o},${v}),barCam(${o},${v})]`))||run(`barCam(${o},${v})`).dist<200))bad5.push([t,k,e].join('/'));}
+  ok(!bad5.length,'нож: крайние толщины, заточка и ручки — камера без NaN'+(bad5.length?' — '+bad5.slice(0,4):''));
+  // камера не прыгает: соседние положения ползунка — близкие ракурсы
+  const jump=(cam,n)=>every(n,v=>{if(!v)return true;const [a,b]=[v-.005,v].map(q=>run(cam+q+')'));return Math.abs(a.yaw-b.yaw)<25&&Math.abs(a.el-b.el)<15&&Math.abs(a.dist-b.dist)<120&&Math.hypot(...a.at.map((q,i)=>q-b.at[i]))<60;});
+  bad4=jump(`barCam(${O0},`,6);ok(!bad4.length,'нож: камера едет плавно'+(bad4.length?' — '+bad4.slice(0,6):''));
+  bad4=jump('strutCam(',9);ok(!bad4.length,'распорка: камера едет плавно'+(bad4.length?' — '+bad4.slice(0,6):''));}
+/* ползунок «С распоркой» (#304): strutPlay — v от 0 до 9, швы — из JWELDS.R */
+{const S=v=>run(`strutPlay(${v})`),W=run('JWELDS.R'),key=(q,f)=>W.seams.filter(s=>s[0]===q&&s[1]===f).length,M=Array.from({length:10},(_,i)=>S(i)),
+    done=(s,q,f)=>s.welds.seams.filter(x=>x[0]===q&&x[1]===f&&W.seams.some(w=>w.join()===x.join())).length===key(q,f),no=(s,q,f)=>!s.welds.seams.some(x=>x[0]===q&&x[1]===f),ears=s=>s.welds.ears.filter(e=>e[2]===30).length;
+  ok(M[0].lay===1&&M[0].table===1&&M[0].sx>50&&!M[0].right&&!M[0].ears&&!M[0].welds.seams.length&&!M[0].knife,'распорка, отметка 1: первая пластина на столе, распорка над ней');
+  ok(M[1].sx===0&&M[1].lay===1&&!M[1].welds.seams.length,'распорка, отметка 2: стоит на ребре');
+  ok(done(M[2],-1,true)&&no(M[2],-1,false)&&M[2].rod,'распорка, отметка 3: сварена спереди');
+  ok(done(M[3],-1,true)&&done(M[3],-1,false)&&!M[3].right&&M[3].rod,'распорка, отметка 4: сварена и сзади');
+  ok(M[4].right===1&&M[4].kx===0&&M[4].lay===1&&!M[4].rod,'распорка, отметка 5: вторая пластина легла');
+  ok(M[5].lay===0&&M[5].k===0&&M[5].ears===1&&!M[5].table&&!ears(M[5]),'распорка, отметка 6: стоит, шипы в ушах, к ушам ещё не варили');
+  ok(ears(M[6])===6&&no(M[6],1,true)&&M[6].rod,'распорка, отметка 7: шесть швов к ушам');
+  ok(done(M[7],1,true)&&no(M[7],1,false)&&M[7].rod,'распорка, отметка 8: вторая пластина сварена спереди');
+  ok(done(M[8],1,false)&&!M[8].knife&&M[8].rod,'распорка, отметка 9: и сзади');
+  ok(M[9].knife===1&&M[9].bolt===1&&!M[9].rod&&M[9].welds.seams.length===W.seams.length&&M[9].welds.ears.length===6,'распорка, отметка 10: нож на оси, все швы на месте');
+  const mm=s=>s.welds.seams.reduce((a,q)=>a+q[3]-q[2],0)+s.welds.ears.reduce((a,q)=>a+q[2],0);
+  let bad6=every(9,v=>!v||mm(S(v))>=mm(S(v-.005))-1e-9);ok(!bad6.length,'распорка: швы только растут'+(bad6.length?' — '+bad6.slice(0,4):''));
+  bad6=every(9,v=>{const s=S(v);return (!s.right||done(s,-1,true)&&done(s,-1,false))&&(!s.ears||s.lay===0)&&(!s.lay||!s.ears)&&(!(s.k<1&&s.lay<1)||s.ears===1||!s.ears&&s.lay>0)&&(!s.welds.ears.length||s.k===0&&s.ears===1)&&(!s.knife||done(s,1,false)&&!s.rod&&v>8)&&(!s.table||s.lay===1);});
+  ok(!bad6.length,'распорка: порядок — вторая пластина после двух сторон, в уши только стоя, нож последним'+(bad6.length?' — '+bad6.slice(0,4):''));
+  // сзади электрод идёт между пластинами и не задевает уши: Ø5,2 от кончика к держателю
+  bad6=[];for(let v=7.22;v<=7.95;v+=.01){const r=S(v).rod,L=Math.hypot(...r.dir),d=r.dir.map(q=>q/L),g=run('JGAP')/2;for(let m=0;m<60;m++){const [x,y,z]=r.tip.map((q,i)=>q+d[i]*m),R=m<8?1.6:2.6;if(z>0&&z<34&&Math.abs(x)>g-R+.01||z>-R&&z<5+R&&run('TENON.y').some(c=>Math.abs(y-c)<20+R))bad6.push(v.toFixed(2)+'/'+m);}}
+  ok(!bad6.length,'распорка: сзади электрод проходит между пластинами мимо ушей'+(bad6.length?' — '+bad6.slice(0,4):''));}
+ok(JSON.stringify([0,.4,1,1.01,5.99,6].map(v=>run(`stepAt(${v},7)`)))==='[0,1,1,2,6,6]','подпись: на отметке — её шаг, между отметками — тот, который делают');
 ok(!/\bORDER\b/.test(fs.readFileSync(P+'joint.js','utf8')),'«Варианты сборки» заказ не читают');
 });
 console.log(bad?`\n${bad} FAIL`:'\nвсё ok');process.exit(bad?1:0);
