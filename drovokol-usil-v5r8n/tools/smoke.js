@@ -1,0 +1,124 @@
+// проверка ядра усиленного дровокола в Node: node drovokol-usil-v5r8n/tools/smoke.js [geom|order|nest|pics], без аргумента — всё
+// Файлы js/ склеиваются и исполняются в области одной функции (как у Дровокола: в vm раскладка в ~17 раз медленнее). run(s) — прямой eval в этой области.
+// Сами алгоритмы раскладки (столбцы, полоса, серия, перебор) проверяет smoke Дровокола: файлы здесь те же байт в байт, это сверяет часть geom
+const fs=require('fs'),path=require('path'),P=__dirname+'/../js/';
+const FILES=['geom','logo','engrave','nest','columns','strip','turn','rows','search','pack','dxf','order','calc-run','view','drawing','joint','tips'];
+const PARTS=['geom','order','nest','pics'],WANT=process.argv[2];
+if(WANT&&!PARTS.includes(WANT)){console.error('нет такой части: '+WANT+', есть '+PARTS.join(', '));process.exit(2);}
+const part=(name,fn)=>{if(!WANT||WANT===name){console.log('— '+name);fn();}};
+const run=new Function(FILES.map(f=>fs.readFileSync(P+f+'.js','utf8')).join('\n;\n')+'\n;return s=>eval(s);')();
+run('LIMIT.work=1e8');   // перебор на контурах — малый бюджет, около секунды на расчёт
+const c=new Proxy({},{get:(_,k)=>run(String(k))});let bad=0;
+const ok=(b,t)=>{console.log((b?'ok  ':'FAIL')+' '+t);if(!b)bad++;};
+const near=(a,b,e=1e-6)=>Math.abs(a-b)<=e;
+// контур замкнут (≥ 3 точек, без нулевых сторон) и без самопересечений
+const simple=P=>{const n=P.length;if(n<3)return false;for(let i=0;i<n;i++){const a=P[i],b=P[(i+1)%n];if(Math.hypot(b[0]-a[0],b[1]-a[1])<1e-6)return false;}
+  for(let i=0;i<n;i++)for(let j=i+2;j<n;j++){if(i===0&&j===n-1)continue;if(c.segX(P[i],P[(i+1)%n],P[j],P[(j+1)%n]))return false;}return true;};
+// отверстие внутри металла: центр внутри контура, до кромки не ближе m мм; отверстия не ближе m друг к другу
+const holesIn=(p,m=3)=>{const d=c.polyDist(p.pts);return p.holes.every(h=>c.inPoly([h[0],h[1]],p.pts)&&d([h[0],h[1]])-h[2]/2>=m-1e-9)
+  &&p.holes.every((h,i)=>p.holes.every((g,j)=>j<=i||Math.hypot(h[0]-g[0],h[1]-g[1])-(h[2]+g[2])/2>=m));};
+const bbox=P=>{const xs=P.map(p=>p[0]),ys=P.map(p=>p[1]);return [Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)];};
+
+// детали не внахлёст (зазор ≥ gap) и не за краем с отступом
+// лист стоймя (#259): у результата W и H свои, но стороны — те же, что в заказе
+const layoutOK=(res,o,id)=>{const S=run(`sheetWH(${JSON.stringify(o)},'${id}')`),[W,H]=res.W?[res.W,res.H]:S;let good=Math.max(W,H)===S[0]&&Math.min(W,H)===S[1];
+  // габариты сначала: дальше зазора друг от друга — контуры можно не сверять (иначе серия в 300 деталей проверяется минутами)
+  res.sheets.forEach(s=>{const B=s.items.map(a=>bbox(a.pts)),far=(p,q)=>p[0]>=q[2]+o.gap||q[0]>=p[2]+o.gap||p[1]>=q[3]+o.gap||q[1]>=p[3]+o.gap;
+    s.items.forEach((a,i)=>{const [x0,y0,x1,y1]=B[i];if(x0<o.margin-.01||y0<o.margin-.01||x1>W-o.margin+.01||y1>H-o.margin+.01)good=false;
+    s.items.forEach((b,j)=>{if(j>i&&!far(B[i],B[j])&&c.polyGap(a.pts,b.pts)<o.gap-.01)good=false;});
+    if(!a.holes.every(h=>c.inPoly([h[0],h[1]],a.pts)))good=false;});});return good;};
+// куски металла детали: растр 0,1 мм, прорези и отверстия раздуты на grow мм с каждой стороны; куски мельче 0,5 мм² не считаются.
+// 1 — ничего не вываливается; при grow = 1 — ещё и каждая перемычка не тоньше 2 мм (ход — check.js черновика лого)
+function metalPieces(p,grow){const S=10,[bx0,by0,bx1,by1]=bbox(p.pts),ox=bx0-1,oy=by0-1,W=Math.ceil((bx1-bx0+2)*S),H=Math.ceil((by1-by0+2)*S),M=new Uint8Array(W*H);
+  const fill=(P,v)=>{const [,y0,,y1]=bbox(P);for(let y=Math.max(0,Math.floor((y0-oy)*S));y<Math.min(H,Math.ceil((y1-oy)*S)+1);y++){const yy=oy+(y+.5)/S,xs=[];
+    P.forEach((a,i)=>{const b=P[(i+1)%P.length];if((a[1]>yy)!==(b[1]>yy))xs.push(a[0]+(b[0]-a[0])*(yy-a[1])/(b[1]-a[1]));});xs.sort((a,b)=>a-b);
+    for(let k=0;k+1<xs.length;k+=2)for(let x=Math.max(0,Math.ceil((xs[k]-ox)*S-.5));x<Math.min(W,(xs[k+1]-ox)*S-.5);x++)M[y*W+x]=v;}};
+  const near0=(a,b,r)=>{for(let y=Math.max(0,Math.floor((Math.min(a[1],b[1])-r-oy)*S));y<Math.min(H,Math.ceil((Math.max(a[1],b[1])+r-oy)*S));y++)
+    for(let x=Math.max(0,Math.floor((Math.min(a[0],b[0])-r-ox)*S));x<Math.min(W,Math.ceil((Math.max(a[0],b[0])+r-ox)*S));x++)if(c.ptSegD([ox+(x+.5)/S,oy+(y+.5)/S],a,b)<r)M[y*W+x]=0;};
+  fill(p.pts,1);p.cuts.forEach(P=>{fill(P,0);if(grow>0)P.forEach((a,i)=>near0(a,P[(i+1)%P.length],grow));});p.holes.forEach(h=>near0([h[0],h[1]],[h[0],h[1]],h[2]/2+grow));
+  let n=0;for(let i=0;i<M.length;i++)if(M[i]===1){let k=0;const st=[i];M[i]=2;while(st.length){const q=st.pop(),x=q%W;k++;for(const d of [x?q-1:-1,x<W-1?q+1:-1,q-W,q+W])if(d>=0&&d<M.length&&M[d]===1){M[d]=2;st.push(d);}}if(k>50)n++;}
+  return n;}
+const cutCount=d=>{const e=d.split('ENTITIES')[1];return {poly:(e.match(/POLYLINE\r\n8\r\nCUT/g)||[]).length,circ:(e.match(/CIRCLE\r\n8\r\nCUT/g)||[]).length,sheet:(e.match(/POLYLINE\r\n8\r\nSHEET/g)||[]).length};};
+
+/* ---------- геометрия и гравировка ---------- */
+part('geom',()=>{
+for(const f of ['nest','columns','strip','turn','rows','search','pack','dxf','logo'])ok(fs.readFileSync(P+f+'.js').equals(fs.readFileSync(__dirname+'/../../drovokol-q7m4z/js/'+f+'.js')),f+'.js — как в Дровоколе');
+{const p=run("platePart('R','none')"),b=bbox(p.pts),T=bbox(run("logoCuts('R','text')").flat()),I=bbox(run("logoCuts('R','icon')").flat());
+  ok(near(b[2],104)&&near(b[3],480)&&near(p.holes[0][0],21)&&near(p.holes[0][1],459)&&simple(p.pts),'пластина 480, ось 79 / 459');
+  ok(run('PLATE.BRACE_Y')===404&&run('TENON.y.join()')==='20,240,460','косынка 404, шипы 20/240/460');
+  ok([[285,38],[225,35],[175,32],[125,29],[75,26]].every(([y,x])=>p.pts.some(q=>near(q[0],x)&&near(q[1],y))),'зубья на месте');
+  ok(near(T[1],141,.1)&&near(T[3],393,.1)&&near(I[1],12,.1)&&near(I[3],63.3,.1),'надпись +30, значок на месте');}
+for(const s of ['L','R']){const p=run(`platePart('${s}','all')`);ok(metalPieces(p,0)===1&&metalPieces(p,1)===1&&p.cuts.every(q=>Math.min(...q.map(c.polyDist(p.pts)))>=5),`лого ${s}: ничего не вываливается, перемычки ≥ 2, до края ≥ 5`);}
+const earOf=(t,k,p)=>{const e=run(`earPart(${t},${k},${p})`),[a,b]=e.cuts.map(bbox);return {e,len:e.len,inn:b[0]-a[2]+.4,out:b[2]-a[0]-.4,mid:(b[0]+b[2]-a[0]-a[2])/2,holes:e.holes.map(h=>h[0]).join(),d:Math.min(...e.holes.flatMap(h=>e.cuts.map(q=>c.polyDist(q)([h[0],h[1]])-h[2]/2)))};};
+for(const [t,k,p,len,inn,out,mid,holes] of [[5,10,3,120,13,23,18,'20,38,82,100'],[8,10,3,122,13,29,21,'20,38,84,102'],[10,10,3,126,13,33,23,'20,38,88,106'],[10,10,6,130,16,36,26,'20,38,92,110'],[3,3,1,120,4,10,7,'20,38,82,100']]){const r=earOf(t,k,p);
+  ok(r.len===len&&near(bbox(r.e.pts)[2],len)&&near(r.inn,inn)&&near(r.out,out)&&near(r.mid,mid)&&r.holes===holes,`ухо ${t}/${k}/${p}`);}
+ok([3,4,5,6,7,8,9,10].every(t=>[3,6,10].every(k=>[1,3,6].every(p=>{const r=earOf(t,k,p);return r.d>=5-1e-6&&holesIn(r.e,3)&&simple(r.e.pts);}))),'ухо: от паза до отверстия ≥ 5 при всех толщинах');
+{const H=['A','B'].flatMap(t=>[1,2,3,4,5].flatMap(p=>[60,70,80].flatMap(l=>['t','s'].map(f=>run(`handlePart('${t}',${p},${l},'${f}')`)))));
+  ok(H.length===60&&H.every(h=>simple(h.pts)&&c.areaS(h.pts)>0&&holesIn(h,3)),'60 ножей: контур целый, против часовой');
+  ok(H.every(h=>{const z=h.pts.filter(q=>q[0]>280&&q[0]<336&&q[1]>20.01);return near(Math.max(...z.map(q=>q[1])),44.33,.03)&&near(Math.min(...z.map(q=>q[0])),290.36,.03);}),'ограничитель на всех, остриё R2');}
+ok([3,4,5,6,7,8,9,10].map(k=>run(`edgeAuto(${k})`)).join()==='5,6,8,10,11,13,14,16','кромка под 35°');
+ok([[5,7],[10,7],[10,14],[10,16],[10,19]].map(q=>Math.round(run(`edgeAngle(${q})`))).join()==='39,71,39,35,29','углы заточки');
+for(const k of [3,5,10])for(const e of [null,4,24])for(const b of [false,true]){const h=run(`handlePart('B',1,60,'s',{k:${k},edge:${e},bar:${b}})`),n=b?5:1,E=h.engr,y=20-(e??run(`edgeAuto(${k})`)),d=c.polyDist(h.pts);
+  ok(E[E.length-n].join()===[40,y,300,y].join()&&E.slice(0,-n).every(z=>Math.max(z[1],z[3])<=y-2+1e-9)&&E.every(z=>[[z[0],z[1]],[z[2],z[3]]].every(q=>c.inPoly(q,h.pts)&&d(q)>=4-1e-9))&&JSON.stringify(h.pts)===JSON.stringify(run("handlePart('B',1,60,'s').pts")),`гравировка: нож ${k}, кромка ${e}, боковины ${b}`);}
+{const s=bbox(run('strutPart()').pts),q=bbox(run('barPart()').pts),a=run('strutAt(405,5)');
+  ok(near(s[2],405)&&near(s[3],13)&&near(q[2],260)&&near(q[3],12)&&[a.r0,a.r1,a.y0,a.y1].join()==='29,34,75,480'&&run('strutAt(50,5).y0')===252.5,'распорка 405 × 13 на месте, полоска 260 × 12');
+  ok([3,4,5,6,7,8,9,10].every(t=>{const z=run(`strutAt(405,${t})`);return ['L','R'].every(s=>run(`logoCuts('${s}','all')`).flat().every(([x,y])=>{const r=s==='L'?x:100-x;return !(r>z.r0&&r<z.r1&&y>z.y0&&y<z.y1);}));}),'распорка не заходит на прорези лого');
+  ok([3,4,5,6,7,8,9,10].map(t=>run(`strutAt(405,${t}).r1`)).join()==='34,34,34,34,34,35,36,37','распорка: 34 от стены, у толстых пластин 35–37');
+  ok(['A','B'].every(t=>[1,2,3,4,5].every(p=>{for(let a=90;a<=270;a+=a<262?2:.25)if(run(`polyGap(handlePart('${t}',${p},60,'s').pts.map(q=>rotPt(q,${a},...PLATE_PIVOT)),rectPts(66,75,71,480))`)<=0)return false;return true;})),'нож и клык не достают до распорки ни при каком угле, до самой вертикали');}
+{const gap=k=>{const y=20-run(`edgeAuto(${k})`);let m=1e9;for(let a=90;a<=270;a++)m=Math.min(m,run(`polyGap(rectPts(40,${y-12},300,${y}).map(p=>rotPt(p,${a},...PLATE_PIVOT)),plateOutline(5))`));return m;};
+  ok(gap(10)>=7-.01&&gap(8)>0&&gap(6)>0,'полоска не задевает пластины у ножей 6–10');}
+});
+
+/* ---------- заказ: группы по толщине, боковины, DXF ---------- */
+part('order',()=>{
+const N=d=>`normOrder({...ORDER_DEFAULT,${d}})`,G=(d,id)=>run(`orderParts(${N(d)},'${id}').map(p=>p.part.name+'×'+p.n).join()`),BAR="handles:[{type:'B',prof:1,len:60,form:'s',bar:true,n:2}]";
+ok(G('','plates')==='Пл×1,Пп×1,У×3,Р×1'&&G('','knife')==='B1-60п×1','заказ по умолчанию по группам');
+ok(run('orderGroups(ORDER_DEFAULT).map(g=>g.id+g.t).join()')==='plates5,knife10'&&run(`orderGroups(${N('k:5')}).map(g=>g.id+g.t).join()`)==='all5','группы по толщине');
+ok(G(BAR,'plates').endsWith(',Бк×4')&&G(BAR,'knife')==='B1-60п+б×2'&&G(BAR+',bars:3','plates').endsWith(',Бк×3')&&!G(BAR+',bars:0','plates').includes('Бк')&&run('wideOf(ORDER_DEFAULT)')===20,'боковины: 2 на нож, своё число держится');
+ok(run(`(o=>[o.strutL,o.strutW,o.edge,strutWOf(o),edgeOf(o)].join())(${N("strutL:999,strutW:'',edge:''")})`)==='405,,,13,16'&&run(`(o=>[o.strutL,o.strutW,o.edge].join())(${N('strutL:10,strutW:99,edge:1')})`)==='50,30,4','пустые и вне границ');
+const P1=run("P1=runOrder(ORDER_DEFAULT,'plates')"),K1=run("K1=runOrder(ORDER_DEFAULT,'knife')"),dp=run('orderDxf(P1)'),dk=run('orderDxf(K1)'),cp=cutCount(dp),ck=cutCount(dk);
+ok(cp.poly===54&&cp.circ===14&&!/8\r\nENGRAVE\r\n62/.test(dp)&&P1.stats.pierces===68,'DXF пластин: 6 деталей + 6 пазов + 42 прорези, 14 отверстий, без гравировки');
+ok(ck.poly===1&&ck.circ===3&&(dk.match(/LINE\r\n8\r\nENGRAVE/g)||[]).length===run("handlePart('B',1,60,'s').engr.length")&&K1.stats.pierces===4,'DXF ножа: один контур, 3 отверстия, гравировка');
+ok(near(P1.stats.mass,2.794,.002)&&near(K1.stats.mass,1.913,.002)&&run('groupTotals([P1,K1])').pierces===72,'масса по своей толщине, общий итог');
+ok(JSON.stringify(run(`runOrder(${N("kSheet:'1000x2000'")},'plates').sheets`))===JSON.stringify(P1.sheets)&&run(`runOrder(${N("kSheet:'1000x2000'")},'knife').W`)!==K1.W,'лист ножа меняет только раскладку ножа');
+ok(cutCount(run(`orderDxf(runOrder(${N('k:5')},'all'))`)).poly===55,'одна толщина: один DXF, все 7 деталей');
+ok(run(`runOrder(${N('handles:[]')},'knife').empty`)&&run(`runOrder(${N('platesL:0,platesR:0,ears:0,struts:0')},'plates').empty`),'пустая группа не падает');
+ok(run("(r=>r.too.join()==='B1-60п'&&!r.sheets.length)(runOrder(normOrder({...ORDER_DEFAULT,kSheet:'own',kSW:300,kSL:300}),'knife'))"),'нож не лезет на свой обрезок');
+ok(run('buyList(ORDER_DEFAULT)').map(r=>r.size+'×'+r.n).join('; ')==='M12 × 45×1; M12×1; M12×2; до 1,5 мм×2; 200 мм×2; M6 / Ø6×2; под Ø10×6; до 5,5 мм, под Ø6×6','что купить');
+// ключ задания: каждая настройка его меняет; то, от чего раскладка та же, — нет
+{const K=d=>run(`orderKey(${N(d)})`),K0=K(''),miss=['t:4','k:8',"sheet:'1500x3000'","kSheet:'1500x3000'",'gap:6','margin:12',"place:'bottom'",'platesL:2','platesR:2','play:2',"logo:'text'","side:'L'",'ears:4','struts:2','strutL:300','strutW:12','edge:12','bars:1',BAR].filter(d=>K(d)===K0);
+  ok(!miss.length,'ключ меняется от каждой настройки'+(miss.length?' — не меняется от '+miss.join('; '):''));
+  ok(K("k:5,kSheet:'1000x2000'")===K('k:5')&&K('struts:0,strutL:200,strutW:9')===K('struts:0')&&K('edge:16')===K0&&K('strutW:13')===K0&&K(BAR+',bars:4')===K(BAR),'ключ: лист ножа при равных толщинах, размеры ненужной распорки и числа, равные расчётным, его не меняют');}
+ok(run(`normOrder({...ORDER_DEFAULT,handles:[true,false,true].map(bar=>({type:'B',prof:1,len:60,form:'s',bar,n:1}))}).handles.map(h=>h.bar+':'+h.n).join()`)==='true:2,false:1','ножи с боковинами и без не складываются');
+ok(run("dxfName(ORDER_DEFAULT,'plates',new Date(2026,11,27))")==='drovokol-usil-plastiny-5mm-2026-12-27.dxf'&&run("dxfName({...ORDER_DEFAULT,place:'top'},'knife',new Date(2026,11,27))")==='drovokol-usil-nozh-10mm-2026-12-27-sverhu.dxf'&&run("dxfName({...ORDER_DEFAULT,k:5},'all',new Date(2026,11,27))")==='drovokol-usil-vse-5mm-2026-12-27.dxf','имена DXF');
+ok(run("waitAll([{title:'Пластины, 5 мм',step:{ms:12300,sheets:1,strip:136}},{title:'Нож, 10 мм',done:true}])")==='Пластины, 5 мм · 12 с · полоса 136 мм; Нож, 10 мм · готово'&&run("waitAll([{title:'Нож, 10 мм'}])")==='Нож, 10 мм · 0 с','ход расчёта двух групп');
+{const E=run(`orderDxf(runOrder(${N("edge:'',strutW:'',strutL:'',bars:''")},'plates'))+orderDxf(runOrder(${N('edge:99,strutW:0,strutL:1')},'plates'))+orderDxf(runOrder(${N('edge:-5')},'knife'))`);ok(!/NaN|undefined|null/.test(E),'DXF: пустые и крайние распорка и кромка — без NaN');}
+{const a=run("K1").sheets[0].items[0],b=run(`runOrder(${N(BAR)},'knife')`).sheets[0].items[0];ok(JSON.stringify(run("handlePart('B',1,60,'s',{bar:true}).pts"))===JSON.stringify(run("handlePart('B',1,60,'s').pts"))&&b.engr.length===a.engr.length+4&&run(`JSON.stringify(orderParts(${N(BAR)}).find(x=>x.part.kind==='ear').part)===JSON.stringify(orderParts(ORDER_DEFAULT).find(x=>x.part.kind==='ear').part)`),'боковины: контур ножа и ухо те же, гравировки на 4 уголка больше');}
+// поток расчёта (calc-worker.js) в Node: importScripts грузит файлы расчёта с меткой потока, на {o, id} в конце отвечает {res} — то же, что runOrder(o, id).
+// Часы потока идут по 300 мс на каждый вопрос, поэтому шаги {step} точно будут
+{let now=0;const vm=require('vm'),out=[],got=[],ctx={performance:{now:()=>now+=300},location:{search:'?v=t'},postMessage:m=>out.push(JSON.parse(JSON.stringify(m)))};ctx.self=ctx;
+  ctx.importScripts=(...F)=>F.forEach(f=>{got.push(f);vm.runInContext(fs.readFileSync(P+f.split('?')[0],'utf8'),ctx);});vm.createContext(ctx);vm.runInContext(fs.readFileSync(P+'calc-worker.js','utf8'),ctx);
+  for(const id of ['plates','knife']){out.length=0;const o=run(`normOrder({...ORDER_DEFAULT,platesL:0,platesR:0,ears:2,struts:0})`);ctx.onmessage({data:{o,id,lim:{work:1e7,ms:55000}}});const last=out.pop();
+    ok(got.every(f=>f.endsWith('?v=t'))&&out.every(m=>m.step)&&last.res.stats.byKind[id==='knife'?'B1-60п':'У']===(id==='knife'?1:2)&&Object.keys(last.res.stats.byKind).length===1,`поток: ${id} — только свои детали`);}}
+});
+
+/* ---------- раскладка обеих групп ---------- */
+part('nest',()=>{
+// nest: 8 пластин, 12 ушей, 4 распорки, 16 ножей разной формы; layoutOK берёт лист группы
+run("OB=normOrder({...ORDER_DEFAULT,platesL:4,platesR:4,ears:12,struts:4,handles:[['A',1,60],['B',1,60],['A',3,80],['B',5,70]].flatMap(([type,prof,len])=>['t','s'].map(form=>({type,prof,len,form,bar:form==='s',n:2})))})");
+for(const place of ['left','right','bottom','top'])for(const id of ['plates','knife']){const r=run(`runOrder({...OB,place:'${place}'},'${id}')`);ok(!r.too.length&&layoutOK(r,run('OB'),id),`раскладка ${id}, ${place}: зазор и край соблюдены`);}
+});
+
+/* ---------- картинки, чертежи, подсказки ---------- */
+part('pics',()=>{
+// виды и рисунки подсказок рисуются на обычном и крайних заказах без NaN; сами размеры на них — следующие тикеты
+{const O=['ORDER_DEFAULT','normOrder({...ORDER_DEFAULT,t:10,k:10,play:6,struts:0,edge:24})',"normOrder({...ORDER_DEFAULT,t:3,k:3,play:1,strutL:50,strutW:30,edge:4,logo:'none',handles:[]})",'normOrder({...ORDER_DEFAULT,t:8,k:4})'],bad1=[];
+  for(const o of O){for(const f of ['drawPlate','drawLogo','drawEar','drawStrut','drawFront','drawTop'])if(/NaN|undefined/.test(run(`${f}(${o})`)))bad1.push(f+' '+o);
+    for(const k of Object.keys(run('TIPS'))){const h=run(`tipFig('${k}',${o})`);if(!/<svg/.test(h)||/NaN|undefined/.test(h))bad1.push('tip '+k+' '+o);}}
+  for(const t of ['A','B'])for(const h of [run(`asmSVG('${t}',1,{form:'s'})`),run(`drawHandle('${t}',1,60,'s')`),run(`thumbSVG('${t}',3)`)])if(/NaN|undefined/.test(h))bad1.push('ручка '+t);
+  ok(!bad1.length,'чертежи, сборки и подсказки: без NaN'+(bad1.length?' — '+bad1.join('; '):''));}
+{const html=fs.readFileSync(__dirname+'/../index.html','utf8'),btn=[...html.matchAll(/data-tip="(\w+)"/g)].map(m=>m[1]),keys=Object.keys(run('TIPS'));ok(btn.every(k=>keys.includes(k))&&keys.every(k=>btn.includes(k)),'у каждой «?» есть подсказка, у каждой подсказки — «?»');
+  const v=[...html.matchAll(/\?v=([\w-]+)/g)].map(m=>m[1]);ok(v.length>20&&new Set(v).size===1,'метка ?v= одна у всех тегов');}
+ok(!/\bORDER\b/.test(fs.readFileSync(P+'joint.js','utf8')),'«Варианты сборки» заказ не читают');
+});
+console.log(bad?`\n${bad} FAIL`:'\nвсё ok');process.exit(bad?1:0);
