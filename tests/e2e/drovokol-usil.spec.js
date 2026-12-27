@@ -1,4 +1,4 @@
-// Дровокол усиленный (drovokol-usil-v5r8n/): две толщины, два листа, два DXF, боковины (#298). Только desktop: телефон 390 — глазами (скриншоты)
+// Дровокол усиленный (drovokol-usil-v5r8n/): две толщины, два листа, два DXF, боковины (#298); размеры на картинках, «Чертежи», «Заточка» (#299). Только desktop: телефон 390 — глазами (скриншоты)
 const {test, expect} = require('@playwright/test');
 const fs = require('fs');
 const {openEditor} = require('./editor-helpers');
@@ -40,7 +40,7 @@ test('дровокол усиленный: открывается без оши�
   await expect(page.locator('#edgeNow')).toHaveText('угол 35°');
   for (const id of ['#logoWarn', '#strutWarn', '#handWarn', '#barsWarn', '#barsAuto']) await expect(page.locator(id), id).toBeHidden();
   for (const id of ['#bDxfP', '#bDxfK']) await expect(page.locator(id), id).toBeDisabled();
-  for (const t of ['nest', 'draw', 'joint', 'buy', 'order']) {
+  for (const t of ['nest', 'draw', 'sharp', 'joint', 'buy', 'order']) {
     await page.click('#t-' + t);
     await expect(page.locator('#tab-' + t)).toBeVisible();
     await expect(page.locator('#tab-' + t)).not.toContainText(/NaN|undefined/);
@@ -231,4 +231,151 @@ test('дровокол усиленный: край листа помнится 
   expect(await page.evaluate(() => localStorage.getItem('md-drv-place'))).toBeNull();
   await page.reload();
   await expect(page.locator('#oPlace')).toHaveValue('right');
+});
+
+// пары подписей SVG, которые налезли друг на друга (общая площадь больше 1 px по каждой стороне)
+const overlaps = (page, sel) => page.locator(sel).evaluate(svg => {
+  const T = [...svg.querySelectorAll('text')].filter(t => t.textContent).map(t => ({s: t.textContent, b: t.getBoundingClientRect()})), out = [];
+  T.forEach((a, i) => T.slice(i + 1).forEach(q => {
+    if (Math.min(a.b.right, q.b.right) - Math.max(a.b.left, q.b.left) > 1 && Math.min(a.b.bottom, q.b.bottom) - Math.max(a.b.top, q.b.top) > 1) out.push(a.s + ' | ' + q.s);
+  }));
+  const f = svg.getBoundingClientRect();
+  T.forEach(({s, b}) => { if (b.left < f.left - 1 || b.right > f.right + 1 || b.top < f.top - 1 || b.bottom > f.bottom + 1) out.push('за краем: ' + s); });
+  return out;
+});
+const noSideScroll = async page => expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+
+test('дровокол усиленный: размеры на ухе меняются сразу, подписи не налезают', async ({page}) => {
+  await openEditor(page, URL);
+  const ear = page.locator('#earSvg svg.ear');
+  const is = async (a, b, len) => {
+    await expect(ear).toHaveAttribute('data-in', a);
+    await expect(ear).toHaveAttribute('data-out', b);
+    await expect(ear).toHaveAttribute('data-len', len);
+    await expect(ear).toContainText('ВНУТРИ ' + a);
+    await expect(ear).toContainText('СНАРУЖИ ' + b);
+    await expect(page.locator('#earSize')).toHaveText(len + ' × 40');
+    expect(await overlaps(page, '#earSvg svg.ear')).toEqual([]);
+  };
+  await is('13', '23', '120');
+  await page.fill('#oPlay', '2');
+  await is('12', '22', '120');
+  await expect(ear).toContainText('прокладка 1');
+  await page.selectOption('#oT', '10');
+  await page.fill('#oPlay', '6');
+  await is('16', '36', '130');
+  await page.selectOption('#oT', '3');
+  await page.selectOption('#oK', '3');
+  await page.fill('#oPlay', '1');
+  await is('4', '10', '120');
+  await expect(ear).toContainText('НОЖ 3');
+  await expect(page.locator('#nestBox')).toBeEmpty();
+});
+
+test('дровокол усиленный: ход ножа в фокусе подсвечивает пластины на ухе, рисунок не пересоздаётся', async ({page}) => {
+  await openEditor(page, URL);
+  const ear = page.locator('#earSvg svg.ear');
+  await expect(ear).not.toHaveClass(/hl/);
+  await ear.evaluate(e => { e.dataset.same = '1'; });
+  await page.focus('#oPlay');
+  await expect(ear).toHaveClass(/hl/);
+  await page.fill('#oPlay', '5');
+  await expect(ear).toHaveAttribute('data-in', '15');
+  await expect(ear).toHaveAttribute('data-same', '1');
+  await expect(ear.locator('.slot')).toHaveCount(2);
+  await page.locator('#oPlay').blur();
+  await expect(ear).not.toHaveClass(/hl/, {timeout: 5000});
+});
+
+test('дровокол усиленный: сборки — длина ручки меняет картинку, масштаб один', async ({page}) => {
+  await openEditor(page, URL);
+  const A = page.locator('#asmA svg'), B = page.locator('#asmB svg'), vb = l => l.getAttribute('viewBox');
+  const v60 = await vb(A);
+  await expect(A).toContainText('240');
+  await expect(B).toContainText('240');
+  expect(await vb(B)).toBe(v60);
+  await page.locator('#hrows .hLen').selectOption('80');
+  await expect(B).toContainText('440');
+  await expect(A).toContainText('240');
+  expect(await vb(B)).not.toBe(v60);
+  expect(await vb(A)).toBe(await vb(B));
+  await page.locator('#hrows .hType').selectOption('A');
+  await expect(A).toContainText('440');
+  for (const s of ['#asmA svg', '#asmB svg']) expect(await overlaps(page, s), s).toEqual([]);
+  // удалили длинную ручку — её картинка и масштаб обеих снова по 60 см
+  await page.click('#hrows .hDel');
+  await expect(A).toContainText('240');
+  expect(await vb(A)).toBe(v60);
+  expect(await vb(B)).toBe(v60);
+  await expect(B.locator('.strutline')).toHaveCount(1);
+  await put(page, '#oStruts', '0');
+  await expect(B.locator('.strutline')).toHaveCount(0);
+  // своя кромка двигает красную линию на обеих картинках
+  const y = () => B.locator('.edgel').getAttribute('y1'), y0 = await y();
+  await put(page, '#oEdge', '24');
+  expect(await y()).not.toBe(y0);
+});
+
+test('дровокол усиленный: у каждого нового поля подсказка с текстом и рисунком', async ({page}) => {
+  await openEditor(page, URL);
+  await page.selectOption('#oKSheet', 'own');
+  for (const [near, k] of [['label[for=oK]', 'knife'], ['label[for=oKSheet]', 'ksheet'], ['label[for=oKSW]', 'kown'], ['label[for=oStrutL]', 'strutL'], ['label[for=oStrutW]', 'strutW'], ['label[for=oEdge]', 'edge'], ['label[for=oBars]', 'bars'], ['#hrows .hBarL', 'bars']]) {
+    await page.click(`${near} .qm`);
+    await expect(page.locator('#tip'), k).toBeVisible();
+    await expect(page.locator(`${near} .qm`)).toHaveAttribute('data-tip', k);
+    await expect(page.locator('#tip .tiptext'), k).not.toBeEmpty();
+    await expect(page.locator('#tip .tipfig svg'), k).toHaveCount(1);
+    await page.keyboard.press('Escape');
+  }
+  await expect(page.locator('#hrows .hBar')).not.toBeChecked();
+});
+
+test('дровокол усиленный: чертежи по заказу — щель, линия заточки, без распорки', async ({page}) => {
+  await openEditor(page, URL);
+  await page.click('#t-draw');
+  await expect(page.locator('#dGap')).toHaveText('щель 13 = нож 10 + ход 3');
+  await expect(page.locator('#dHandleCap')).toContainText('16 мм от кромки');
+  await expect(page.locator('#dStrutFig')).toBeVisible();
+  await page.click('#t-order');
+  await page.selectOption('#oK', '8');
+  await put(page, '#oStruts', '0');
+  await page.click('#t-draw');
+  await expect(page.locator('#dGap')).toHaveText('щель 11 = нож 8 + ход 3');
+  await expect(page.locator('#dHandle')).toContainText('13');
+  await expect(page.locator('#dHandleCap')).toContainText('13 мм от кромки');
+  await expect(page.locator('#dStrutFig')).toBeHidden();
+  for (const id of ['#dFront', '#dTop']) await expect(page.locator(id)).not.toContainText('распорка');
+});
+
+test('дровокол усиленный: «Заточка» — кромка из заказа меняет только «Ваш нож»; 390 px столбцом', async ({page}) => {
+  await openEditor(page, URL);
+  const angles = () => page.locator('#sharpBox figure').evaluateAll(L => L.map(f => f.dataset.angle).join());
+  await page.click('#t-sharp');
+  await expect(page.locator('#sharpBox figure')).toHaveCount(6);
+  await expect(page.locator('#sharpBox figure').first()).toContainText('Ваш нож');
+  expect(await angles()).toBe('35,39,71,39,35,29');
+  await page.click('#t-order');
+  await put(page, '#oEdge', '24');
+  await page.click('#t-sharp');
+  expect(await angles()).toBe('24,39,71,39,35,29');
+  await page.setViewportSize({width: 390, height: 844});
+  const xs = await page.locator('#sharpBox figure').evaluateAll(L => L.map(f => Math.round(f.getBoundingClientRect().left)));
+  expect(new Set(xs).size).toBe(1);
+  await noSideScroll(page);
+});
+
+test('дровокол усиленный: 390 px — «Заказ», «Чертежи» и подсказка боковин без прокрутки вбок', async ({page}) => {
+  await page.setViewportSize({width: 390, height: 844});
+  await openEditor(page, URL);
+  await noSideScroll(page);
+  expect(await overlaps(page, '#earSvg svg.ear')).toEqual([]);
+  await page.click('label[for=oBars] .qm');
+  await expect(page.locator('#tip')).toContainText('4. Наточить');
+  const b = await page.locator('#tip').boundingBox();
+  expect(b.x).toBeGreaterThanOrEqual(0);
+  expect(b.x + b.width).toBeLessThanOrEqual(390);
+  await noSideScroll(page);
+  await page.keyboard.press('Escape');
+  await page.click('#t-draw');
+  await noSideScroll(page);
 });

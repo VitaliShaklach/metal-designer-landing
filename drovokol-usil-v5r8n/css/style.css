@@ -77,8 +77,11 @@ h1{font-family:var(--f-display);font-weight:600;text-transform:uppercase;letter-
 .thumbbtn:hover{border-color:var(--ink)}
 .thumbbtn[aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 0 0 0 2px var(--accent)}
 .thumbbtn svg{display:block;width:100%;height:34px}
+.thumb .edgel{stroke-width:1.5}
 .thumbbtn span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.earpic{max-width:360px}
+.earpic{max-width:662px}   /* сама картинка — 640 */
+/* сборки и ухо — на белом и в тёмной теме: цвета размеров подобраны под белый лист */
+.asmbox,#earSvg{background:#fff}
 .hlist{display:flex;flex-direction:column;gap:6px}
 .hhead{font-size:13px;color:var(--muted)}
 .hhead small{font-size:12px;opacity:.8}
@@ -100,14 +103,27 @@ h1{font-family:var(--f-display);font-weight:600;text-transform:uppercase;letter-
 .addbtn{align-self:flex-start;padding:6px 14px}
 svg .wall{stroke:#8a6;stroke-width:6}
 svg .floor{stroke:#999;stroke-width:1;stroke-dasharray:4 4}
-svg .wtxt{font:13px var(--f-body);fill:#6a8a46}
-svg .ftxt{font:12px var(--f-body);fill:#888}
+svg .wtxt{font-family:var(--f-body);fill:#5a7a38}
+svg .ftxt{font-family:var(--f-body);fill:#777}
+svg .stxt{font-family:var(--f-body);font-weight:600;fill:#1B2124}
 svg .hdl{fill:#7d8790}
 svg .tube{stroke:#222;stroke-linecap:round;opacity:.85}
 svg .pad{stroke:#8a5a30;stroke-linecap:butt;opacity:.7}
-svg .blade{stroke:#e00;stroke-width:4;stroke-linecap:round;vector-effect:non-scaling-stroke}
-svg .atxt{font:600 15px var(--f-mono);fill:#c00}
-svg .ttl{font:700 22px var(--f-display);fill:#1B2124}
+/* лезвие — чёрная кромка, красная линия — досюда точить, пунктир — распорка за пластиной */
+svg .blade{stroke:#111;stroke-width:4;stroke-linecap:round;vector-effect:non-scaling-stroke}
+svg .edgel{stroke:#e00;stroke-width:2.5;stroke-linecap:round;vector-effect:non-scaling-stroke}
+svg .strutline{fill:#8cc79c55;stroke:#1c7a3a;stroke-width:1.6;stroke-dasharray:6 4;vector-effect:non-scaling-stroke}
+svg .ttl{font-family:var(--f-display);font-weight:700;fill:#1B2124}
+/* размеры и выноски (dimMark): цвет — у группы, у подписи белая обводка, чтобы линии её не перечёркивали */
+.dm line{stroke:currentColor;stroke-width:1.4;vector-effect:non-scaling-stroke}
+.dm text{fill:currentColor;font-family:var(--f-body);font-weight:700;paint-order:stroke;stroke:#fff;stroke-width:.25em;stroke-linejoin:round}
+.cin{color:#d11}.cout{color:#1a5fa8}.cknife{color:#a3260f}.cplate{color:#46617c}.cgasket{color:#6b5314}.cweld{color:#b04a08}
+svg .knife{fill:#f0b09c;stroke:#7a1c10;stroke-width:1.2;vector-effect:non-scaling-stroke}
+svg .plate{fill:#8ea2b8;stroke:#111;stroke-width:1.2;vector-effect:non-scaling-stroke}
+svg .gasket{fill:#f3d98f;stroke:#6b5314;stroke-width:1;vector-effect:non-scaling-stroke}
+svg .strip{fill:#8cc79c;stroke:#1c5c30;stroke-width:1;vector-effect:non-scaling-stroke}
+svg .weld{fill:#ff8a3c;stroke:#7a2d08;stroke-width:1;vector-effect:non-scaling-stroke}
+svg .off{fill:#e6c48f;stroke:#7b5427;stroke-width:1;vector-effect:non-scaling-stroke}
 
 /* SVG деталей */
 svg .metal{fill:var(--metal);stroke:#111;stroke-width:1.2;vector-effect:non-scaling-stroke}
@@ -186,9 +202,22 @@ svg.drw .b{fill:#f1d9a0;stroke:#6b5314}
 svg.drw .w{fill:#86a860;stroke:none}
 svg.drw .s{fill:#333;stroke:#222}
 svg.drw .r{fill:#8cc79c;stroke:#1c5c30}
-svg.drw .blade{stroke:#d11;stroke-width:1.6px;vector-effect:none}
+svg.drw .blade{stroke-width:3.5px}
+svg.drw .edgel{stroke:#d11;stroke-width:2.8px}
+#dHandle{flex-wrap:wrap}
 .ptable{border-collapse:collapse;font-size:14px}
 .ptable th,.ptable td{border:1px solid #c9ccc8;padding:5px 12px;text-align:center}
+
+/* «Заточка»: разрезы в одном масштабе, на телефоне столбцом */
+.sharps{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;min-width:0}
+.sharpc{margin:0;background:var(--panel);border:1px solid var(--line);padding:10px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.sharpc.own{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.sharpc.pick{border-color:var(--accent)}
+.sharpc.pick p{color:var(--accent);font-weight:700}
+.sharpc p{margin:0}
+.sharpc svg{display:block;width:100%;height:auto;background:#fff}
+.sharpnote{margin:0;font-weight:600}
+@media (max-width:1100px){.sharps{grid-template-columns:repeat(3,minmax(0,1fr))}}
 
 /* «Варианты сборки»: 3D слева, рисунки справа; на узком экране столбцом. Поле 3D и рисунки белые и в тёмной теме */
 .jpick{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;font-size:13px;color:var(--muted);min-width:0}
@@ -226,7 +255,8 @@ svg.drw .blade{stroke:#d11;stroke-width:1.6px;vector-effect:none}
   .order{grid-template-columns:minmax(0,1fr)}
 }
 @media (max-width:600px){
-  .asms{grid-template-columns:minmax(0,1fr)}
+  .asms,.sharps{grid-template-columns:minmax(0,1fr)}
+  .sharpc svg{max-width:300px;align-self:center}
   .thumbbtn span{font-size:11px}
   body{padding-top:18px}
   .tabbar{flex-direction:column;gap:6px;border-bottom:0;overflow:visible}
@@ -254,16 +284,13 @@ svg.drw .blade{stroke:#d11;stroke-width:1.6px;vector-effect:none}
 .tipfig svg{display:block;width:100%;height:auto;max-height:200px;margin:0 auto}
 .tipsvg .tt{fill:#1B2124;font-family:var(--f-mono);font-weight:600}
 .tipsvg .hl{fill:var(--accent);stroke:#7a2d08;stroke-width:1.2;vector-effect:non-scaling-stroke}
-.tipsvg .dl,.tipsvg .tk{stroke:#06c;stroke-width:1;vector-effect:non-scaling-stroke}
-.tipsvg .tk{stroke-dasharray:3 3;opacity:0}
-.tipsvg .aw{fill:#06c}
-.tipsvg .dt{fill:#06c}
-.tipsvg .dim{font:7px var(--f-mono)}
+.tipsvg .dl{stroke:#06c;stroke-width:1;vector-effect:non-scaling-stroke}
+.tipsvg .tn{font-family:var(--f-body);font-weight:600;fill:currentColor}
+.tipsvg line.tn{stroke:currentColor;stroke-width:1;vector-effect:non-scaling-stroke}
 .tipsvg .sheetbox{fill:#fff}
 .tipsvg .wall{stroke:#8a6;stroke-width:8;vector-effect:none}
+/* пластины на ухе едут при смене хода; подсветка — пока «Ход ножа» в фокусе */
 svg.ear .slot{transition:transform .4s ease,fill .25s ease}
 svg.ear.hl .slot{fill:var(--accent);stroke:#7a2d08}
-svg.ear.hl .tk{opacity:1}
-.tipfig svg.ear .slot{stroke:var(--accent);stroke-width:1.6}
-.tipfig svg.ear{max-height:none}
+.tipfig svg.ear,.tipfig svg.steps{max-height:none}
 @media (prefers-reduced-motion:reduce){svg.ear .slot{transition:none}}

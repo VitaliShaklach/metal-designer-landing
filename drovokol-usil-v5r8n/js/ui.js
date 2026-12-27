@@ -40,11 +40,11 @@ function orderNotes(o){const gap=gapOf(o.k,o.play),same=o.t===o.k,auto=barsAuto(
   warn('handWarn',o.handles.some(h=>n(h)&&h.type==='A')&&'Ручка A: рукоять приходит к пластинам, берегите пальцы');
   warn('barsWarn',o.bars!==null&&o.bars!==auto&&`По ножам нужно ${auto}: по 2 полоски на каждый нож с боковинами`);
   const G=orderGroups(o);$('bDxfP').textContent=G[0].title;$('bDxfK').hidden=G.length<2;if(G[1])$('bDxfK').textContent=G[1].title;}
-// всё, что видно по заказу без кнопки: щель, пластины с лого, картинки сборки, ухо, «Что купить»
+// всё, что видно по заказу без кнопки: щель, пластины с лого, картинки сборки, ухо, «Заточка», «Что купить»
 function orderViews(){const o=ORDER,L=buyList(o);orderNotes(o);
   $('oSide').disabled=o.logo==='none';$('gapNow').textContent=`щель ${mmText(gapOf(o.k,o.play))} мм`;
   for(const s of ['L','R'])$('plate'+s).innerHTML=partSVG(platePart(s,plateLogo(o,s),o.t),{m:8,title:s==='L'?'Левая пластина, стена слева':'Правая пластина, стена справа'});
-  showAsm('A',SEL.A);showAsm('B',SEL.B);earPaint($('earSvg'),o,tipHL());tipsRefresh();
+  asmDraw();$('earSize').textContent=`${earPart(o.t,o.k,o.play).len} × ${EAR.W}`;earPaint($('earSvg'),o,tipHL());$('sharpBox').innerHTML=sharpHtml(o);tipsRefresh();
   $('buyBox').innerHTML=L.length?`<table class="buy"><thead><tr><th>Что</th><th>Размер</th><th>Штук</th></tr></thead><tbody>${L.map(r=>`<tr><td>${escH(r.name)}</td><td>${escH(r.size)}</td><td>${r.n}</td></tr>`).join('')}</tbody></table>`:'<p class="empty">Покупать нечего: в заказе нет деталей</p>';}
 $('oBars').addEventListener('input',()=>{BARS_OWN=$('oBars').value!=='';});
 $('barsAuto').addEventListener('click',()=>{BARS_OWN=false;onOrderChange();writeOrder();});
@@ -53,12 +53,18 @@ $('oPlace').addEventListener('change',()=>{onOrderChange();store(PLACE_KEY,ORDER
 $('panel').addEventListener('change',()=>{onOrderChange();writeOrder();});
 
 /* ---------- ручки: картинки сборки, миниатюры A1–B5, строки заказа ---------- */
-const SEL={A:1,B:1},FORM={A:'s',B:'s'};   // профиль и сужение на картинке сборки своего типа; по умолчанию — как ручки заказа по умолчанию
-function showAsm(type,prof,form=FORM[type]){SEL[type]=prof;FORM[type]=form;$('asm'+type).innerHTML=asmSVG(type,prof,{form,logo:ORDER.logo,side:ORDER.side});
-  document.querySelectorAll(`#thumbs [data-thumb^="${type}"]`).forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.thumb===type+prof)));}
+// ручка на картинке сборки своего типа; при открытии — как ручка заказа по умолчанию
+const SEL={A:{prof:1,form:'s',len:60,bar:false},B:{prof:1,form:'s',len:60,bar:false}};
+// обе картинки — всегда вместе: рамка у них общая, по длинной ручке
+// ручек типа в заказе нет — его картинка снова 60 см: иначе удалённая длинная ручка держала бы масштаб обеих
+function asmDraw(){const o=ORDER;for(const t of ['A','B'])if(!o.handles.some(h=>h.type===t))Object.assign(SEL[t],{len:60,bar:false});
+  const boxLen=Math.max(SEL.A.len,SEL.B.len);
+  for(const t of ['A','B'])$('asm'+t).innerHTML=asmSVG(t,SEL[t].prof,{...SEL[t],boxLen,logo:o.logo,side:o.side,t:o.t,k:o.k,edge:o.edge,strutL:o.struts>0?o.strutL:0});
+  document.querySelectorAll('#thumbs [data-thumb]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.thumb[1]===SEL[b.dataset.thumb[0]].prof)));}
+function showAsm(type,patch){Object.assign(SEL[type],patch);asmDraw();}
 $('thumbs').innerHTML=['A','B'].map(t=>`<div class="trow"><span class="tlab">${t}</span>${[1,2,3,4,5].map(p=>
   `<button type="button" class="thumbbtn" data-thumb="${t}${p}" aria-pressed="false" title="${t}${p}: угол ${HANDLE_PROFILES[p].angle}°, переход ${HANDLE_PROFILES[p].stub}">${thumbSVG(t,p)}<span>${t}${p} · ${HANDLE_PROFILES[p].angle}°</span></button>`).join('')}</div>`).join('');
-$('thumbs').addEventListener('click',e=>{const b=e.target.closest('[data-thumb]');if(b)showAsm(b.dataset.thumb[0],+b.dataset.thumb[1]);});
+$('thumbs').addEventListener('click',e=>{const b=e.target.closest('[data-thumb]');if(b)showAsm(b.dataset.thumb[0],{prof:+b.dataset.thumb[1]});});
 const opts=(L,v,f=x=>x)=>L.map(x=>`<option value="${x}"${String(x)===String(v)?' selected':''}>${f(x)}</option>`).join('');
 function hrowHtml(h){return `<div class="hrow"><select class="hType" aria-label="Тип ручки">${opts(['A','B'],h.type)}</select>`
   +`<select class="hProf" aria-label="Профиль">${opts([1,2,3,4,5],h.prof)}</select>`
@@ -66,16 +72,16 @@ function hrowHtml(h){return `<div class="hrow"><select class="hType" aria-label=
   +`<select class="hForm" aria-label="Сужение">${opts(['t','s'],h.form,x=>x==='s'?'без сужения':'с сужением')}</select>`
   +`<span class="hx">×</span><input class="inp hN" type="number" min="0" step="1" value="${h.n}" aria-label="Штук">`
   +`<button type="button" class="hDel" aria-label="Удалить строку">✕</button>`
-  +`<label class="hBarL"><input class="hBar" type="checkbox"${h.bar?' checked':''}> с боковинами <span class="hWide"></span></label></div>`;}
+  +`<label class="hBarL"><input class="hBar" type="checkbox"${h.bar?' checked':''}> с боковинами <span class="hWide"></span> <button type="button" class="qm" data-tip="bars" aria-label="Подсказка: боковины" aria-expanded="false" aria-controls="tip">?</button></label></div>`;}
 // строки ручек как в панели (одинаковые складывает normOrder)
 const readHandles=()=>[...document.querySelectorAll('#hrows .hrow')].map(r=>({type:r.querySelector('.hType').value,prof:+r.querySelector('.hProf').value,len:+r.querySelector('.hLen').value,form:r.querySelector('.hForm').value,bar:r.querySelector('.hBar').checked,n:r.querySelector('.hN').value}));
-const rowAsm=r=>showAsm(r.querySelector('.hType').value,+r.querySelector('.hProf').value,r.querySelector('.hForm').value);
+const rowAsm=r=>showAsm(r.querySelector('.hType').value,{prof:+r.querySelector('.hProf').value,form:r.querySelector('.hForm').value,len:+r.querySelector('.hLen').value,bar:r.querySelector('.hBar').checked});
 $('hrows').innerHTML=ORDER.handles.map(hrowHtml).join('');
-// клик и фокус по строке, смена типа, профиля или сужения — картинка своего типа показывает эту ручку
+// клик и фокус по строке, любая смена в ней — картинка своего типа показывает эту ручку
 $('hrows').addEventListener('focusin',e=>{const r=e.target.closest('.hrow');if(r)rowAsm(r);});
-$('hrows').addEventListener('click',e=>{const r=e.target.closest('.hrow');if(!r)return;if(e.target.closest('.hDel')){r.remove();onOrderChange();return;}rowAsm(r);});
-$('hrows').addEventListener('change',e=>{const r=e.target.closest('.hrow');if(r&&e.target.matches('.hType,.hProf,.hForm'))rowAsm(r);if(e.target.matches('.hN')){const n=cnt(e.target.value);if(e.target.value!==String(n))e.target.value=n;}});
-$('hAdd').addEventListener('click',()=>{$('hrows').insertAdjacentHTML('beforeend',hrowHtml({type:'B',prof:SEL.B,len:60,form:FORM.B,bar:false,n:1}));onOrderChange();});
+$('hrows').addEventListener('click',e=>{const r=e.target.closest('.hrow');if(!r)return;if(e.target.closest('.hDel')){const type=r.querySelector('.hType').value;r.remove();onOrderChange();const same=[...document.querySelectorAll('#hrows .hrow')].filter(q=>q.querySelector('.hType').value===type).pop();if(same)rowAsm(same);return;}rowAsm(r);});
+$('hrows').addEventListener('change',e=>{const r=e.target.closest('.hrow');if(r&&e.target.matches('select,.hBar'))rowAsm(r);if(e.target.matches('.hN')){const n=cnt(e.target.value);if(e.target.value!==String(n))e.target.value=n;}});
+$('hAdd').addEventListener('click',()=>{$('hrows').insertAdjacentHTML('beforeend',hrowHtml({type:'B',prof:SEL.B.prof,len:60,form:SEL.B.form,bar:false,n:1}));onOrderChange();});
 
 /* ---------- «Лазер · DXF»: «Рассчитать» — общий makeCalc (editor/common/calc.js); у каждой группы заказа свой поток calc-worker.js ---------- */
 let RESULT=null;   // {res:{id: результат группы}, o} — показанный результат
@@ -122,8 +128,8 @@ DXF_BTN.forEach((b,i)=>b.addEventListener('click',()=>{CALC.check();if(!CALC.rea
 /* ---------- «Чертежи»: всё по текущему заказу, без «Рассчитать»; рисуется при показе вкладки и смене заказа ---------- */
 let dPicked=false;   // ручку выбрали в самой вкладке — заказ её больше не подменяет
 function drawHandleView(){const [type,prof,len,form]=['dType','dProf','dLen','dForm'].map(val);
-  $('dHandle').innerHTML=drawHandle(type,+prof,+len,form);
-  $('dHandleCap').innerHTML=`<b>Ручка ${handleName(type,+prof,+len,form)}</b> · ${form==='s'?'без сужения, под накладки':`с сужением, хвостовик под трубу Ø${TUBE_D} × 2`}`;}
+  const {k,edge}=ORDER,b=edgeOf(ORDER);$('dHandle').innerHTML=drawHandle(type,+prof,+len,form,{k,edge});
+  $('dHandleCap').innerHTML=`<b>Ручка ${handleName(type,+prof,+len,form)}</b> · ${form==='s'?'без сужения, под накладки':`с сужением, хвостовик под трубу Ø${TUBE_D} × 2`} · нож ${k} мм, линия заточки ${mmText(b)} мм от кромки, угол ${Math.round(edgeAngle(k,b))}°`;}
 function drawViews(){const o=ORDER;
   if(!dPicked){const h=firstHandle(o);$('dType').value=h.type;$('dProf').value=h.prof;$('dLen').value=h.len;$('dForm').value=h.form;}
   $('dFront').innerHTML=drawFront(o);$('dTop').innerHTML=drawTop(o);$('dGap').textContent=`щель ${mmText(gapOf(o.k,o.play))} = нож ${o.k} + ход ${mmText(o.play)}`;

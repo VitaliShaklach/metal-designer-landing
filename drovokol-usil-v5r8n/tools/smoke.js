@@ -2,7 +2,7 @@
 // Файлы js/ склеиваются и исполняются в области одной функции (как у Дровокола: в vm раскладка в ~17 раз медленнее). run(s) — прямой eval в этой области.
 // Сами алгоритмы раскладки (столбцы, полоса, серия, перебор) проверяет smoke Дровокола: файлы здесь те же байт в байт, это сверяет часть geom
 const fs=require('fs'),path=require('path'),P=__dirname+'/../js/';
-const FILES=['geom','logo','engrave','nest','columns','strip','turn','rows','search','pack','dxf','order','calc-run','view','drawing','joint','tips'];
+const FILES=['geom','logo','engrave','nest','columns','strip','turn','rows','search','pack','dxf','order','calc-run','view','ear','sharp','drawing','joint','tips'];
 const PARTS=['geom','order','nest','pics'],WANT=process.argv[2];
 if(WANT&&!PARTS.includes(WANT)){console.error('нет такой части: '+WANT+', есть '+PARTS.join(', '));process.exit(2);}
 const part=(name,fn)=>{if(!WANT||WANT===name){console.log('— '+name);fn();}};
@@ -111,14 +111,44 @@ for(const place of ['left','right','bottom','top'])for(const id of ['plates','kn
 
 /* ---------- картинки, чертежи, подсказки ---------- */
 part('pics',()=>{
-// виды и рисунки подсказок рисуются на обычном и крайних заказах без NaN; сами размеры на них — следующие тикеты
+const tx=h=>[...String(h).matchAll(/<text[^>]*>([^<]*)</g)].map(m=>m[1]),cntT=(h,s)=>tx(h).filter(q=>q===s).length;
+// на виде есть все подписи L (числа — точь-в-точь, слова — внутри подписи) и нет NaN
+const has=(e,L,t)=>{let h='';try{h=run(e);}catch(x){ok(false,t+': '+x.message);return;}const miss=L.filter(v=>!tx(h).some(s=>s===v||(/[а-яё]{4}/.test(v)&&s.includes(v))));ok(!miss.length&&!/NaN|undefined/.test(h),t+(miss.length?' — нет: '+miss.join(', '):''));};
+// всё рисуется на обычном и крайних заказах без NaN
 {const O=['ORDER_DEFAULT','normOrder({...ORDER_DEFAULT,t:10,k:10,play:6,struts:0,edge:24})',"normOrder({...ORDER_DEFAULT,t:3,k:3,play:1,strutL:50,strutW:30,edge:4,logo:'none',handles:[]})",'normOrder({...ORDER_DEFAULT,t:8,k:4})'],bad1=[];
-  for(const o of O){for(const f of ['drawPlate','drawLogo','drawEar','drawStrut','drawFront','drawTop'])if(/NaN|undefined/.test(run(`${f}(${o})`)))bad1.push(f+' '+o);
-    for(const k of Object.keys(run('TIPS'))){const h=run(`tipFig('${k}',${o})`);if(!/<svg/.test(h)||/NaN|undefined/.test(h))bad1.push('tip '+k+' '+o);}}
-  for(const t of ['A','B'])for(const h of [run(`asmSVG('${t}',1,{form:'s'})`),run(`drawHandle('${t}',1,60,'s')`),run(`thumbSVG('${t}',3)`)])if(/NaN|undefined/.test(h))bad1.push('ручка '+t);
+  for(const o of O){for(const f of ['drawPlate','drawLogo','drawEar','drawStrut','drawFront','drawTop','earSVG','sharpHtml'])if(/NaN|undefined/.test(run(`${f}(${o})`)))bad1.push(f+' '+o);
+    for(const k of Object.keys(run('TIPS'))){const h=run(`tipFig('${k}',${o})`);if(!/<svg/.test(h)||/NaN|undefined/.test(h)||!run(`TIPS['${k}'].text`))bad1.push('tip '+k+' '+o);}}
+  for(const t of ['A','B'])for(const p of [1,2,3,4,5])for(const l of [60,70,80])for(const f of ['t','s'])for(const h of [run(`asmSVG('${t}',${p},{form:'${f}',len:${l},boxLen:80,k:3,edge:4,bar:true,strutL:50})`),run(`drawHandle('${t}',${p},${l},'${f}',{k:3})`),run(`thumbSVG('${t}',${p})`)])if(/NaN|undefined/.test(h))bad1.push('ручка '+t+p+'-'+l+f);
   ok(!bad1.length,'чертежи, сборки и подсказки: без NaN'+(bad1.length?' — '+bad1.join('; '):''));}
-{const html=fs.readFileSync(__dirname+'/../index.html','utf8'),btn=[...html.matchAll(/data-tip="(\w+)"/g)].map(m=>m[1]),keys=Object.keys(run('TIPS'));ok(btn.every(k=>keys.includes(k))&&keys.every(k=>btn.includes(k)),'у каждой «?» есть подсказка, у каждой подсказки — «?»');
-  const v=[...html.matchAll(/\?v=([\w-]+)/g)].map(m=>m[1]);ok(v.length>20&&new Set(v).size===1,'метка ?v= одна у всех тегов');}
+// ухо с размерами
+{const a=run('earSVG(ORDER_DEFAULT)'),b=run('earSVG({...ORDER_DEFAULT,t:8,k:6,play:2})');
+  ok(['ВНУТРИ 13','СНАРУЖИ 23','НОЖ 10'].every(s=>cntT(a,s)===1)&&cntT(a,'пластина 5')===2&&cntT(a,'прокладка 1,5')===2&&!tx(a).includes('18'),'ухо: внутри, снаружи, нож, прокладки');
+  ok(['ВНУТРИ 8','СНАРУЖИ 24','НОЖ 6'].every(s=>cntT(b,s)===1)&&cntT(b,'пластина 8')===2&&cntT(b,'прокладка 1')===2,'ухо 8/6/2');
+  ok(/data-in="13" data-out="23" data-len="120"/.test(a)&&/data-len="126"/.test(run('earSVG({...ORDER_DEFAULT,t:10})'))&&(a.match(/class="plate slot"/g)||[]).length===2&&!/class="ear hl"/.test(a)&&/class="ear hl"/.test(run('earSVG(ORDER_DEFAULT,true)')),'ухо: числа в data, две пластины едут, подсветка флагом');}
+// сборки
+for(const [t,l,r] of [['A',60,'240'],['B',70,'340'],['B',80,'440']]){const h=run(`asmSVG('${t}',1,{len:${l},strutL:405})`);
+  ok(cntT(h,r)===(l===70?2:1)&&tx(h).includes('340')&&tx(h).includes('480')&&tx(h).includes('ограничитель')&&/class="strutline"/.test(h)&&/class="blade"/.test(h)&&/class="edgel"/.test(h),`сборка ${t}1, ${l} см: размеры, ограничитель, линия, распорка`);}
+ok(!/strutline/.test(run("asmSVG('B',1)")),'сборка: без распорки её контура нет');
+{const vb=e=>run(e).match(/viewBox="([^"]+)"/)[1];ok(vb("asmSVG('A',2,{len:60,boxLen:80})")===vb("asmSVG('B',5,{len:80})")&&vb("asmSVG('A',1)")!==vb("asmSVG('A',1,{len:80})"),'сборки: рамка общая, по длинной ручке');}
+// подсказки
+{const html=fs.readFileSync(__dirname+'/../index.html','utf8'),btn=[...html.matchAll(/data-tip="(\w+)"/g)].map(m=>m[1]),keys=Object.keys(run('TIPS'));
+  ok(keys.length===21&&['knife','ksheet','kown','strutL','strutW','edge','bars'].every(k=>keys.includes(k))&&btn.every(k=>keys.includes(k))&&keys.every(k=>btn.includes(k)),'21 подсказка, у каждой своя «?»');
+  const v=[...html.matchAll(/\?v=([\w-]+)/g)].map(m=>m[1]);ok(v.length>20&&new Set(v).size===1,'метка ?v= одна у всех тегов');
+  const F=FILES.filter(f=>!html.includes(`js/${f}.js?v=`));ok(!F.length,'все файлы подключены на странице'+(F.length?' — нет '+F:''));}
+{const b=run("tipFig('bars',ORDER_DEFAULT)");ok(['1. Вырезать','2. Приварить','3. Снять угол','4. Наточить'].every(s=>tx(b).includes(s))&&['260','12','20'].every(s=>tx(b).includes(s)),'боковины: четыре шага');
+  ok(/с одной стороны/.test(run('TIPS.edge.text'))&&tx(run("tipFig('edge',ORDER_DEFAULT)")).includes('35°'),'кромка: линия с одной стороны, угол на рисунке');}
+// чертежи
+has('drawPlate(ORDER_DEFAULT)',['480','79','21','Ø13','R21','R10','R40','3 шипа 4 × 24'],'чертёж пластины');has('drawLogo(ORDER_DEFAULT)',['480','прорезь 2'],'чертёж лого');
+has('drawEar(ORDER_DEFAULT)',['120','18','между серединами пазов','2 паза 5,4 × 24,4'],'чертёж уха');has('drawEar({...ORDER_DEFAULT,t:8})',['122','21','2 паза 8,4 × 24,4'],'чертёж уха: пластины 8');
+has('drawStrut(ORDER_DEFAULT)',['405','13'],'распорка');has('drawStrut({...ORDER_DEFAULT,strutL:300,strutW:12})',['300','12'],'распорка: свой размер');
+has('drawFront(ORDER_DEFAULT)',['480','23','нож, 10','пластина левая, 5','распорка'],'вид спереди');has('drawTop(ORDER_DEFAULT)',['13','5','нож, 10','распорка'],'вид сверху');
+has("drawHandle('B',1,60,'s')",['340','240','40','260','300','25','16','R2','R3','2 отв. Ø6,5'],'ручка: ограничитель и линия заточки');has("drawHandle('B',1,60,'s',{edge:12})",['12'],'ручка: своя кромка');has("drawHandle('A',3,80,'t',{k:8})",['420','22','13','25'],'ручка A с сужением, нож 8');
+for(const L of [405,200,50]){const m=run(`drawFront(normOrder({...ORDER_DEFAULT,strutL:${L}}))`),H=+m.match(/viewBox="0 0 [\d.]+ ([\d.]+)"/)[1],top=run('PLATE.H')+50,y1=top-+m.match(/y1="([\d.]+)"[^>]*\/><text[^>]*>распорка/)[1],a=run(`strutAt(${L},5)`);ok(y1>=a.y0&&y1<=a.y1,`вид спереди: выноска попадает в распорку ${L}`);}
+ok(!/распорк|class="r"/.test(run('drawFront({...ORDER_DEFAULT,struts:0})+drawTop({...ORDER_DEFAULT,struts:0})')),'без распорки на видах её нет');
+// заточка
+const ang=o=>[...run(`sharpHtml(${o})`).matchAll(/data-angle="(\d+)"/g)].map(m=>m[1]).join();
+ok(ang('ORDER_DEFAULT')==='35,39,71,39,35,29'&&ang('{...ORDER_DEFAULT,k:6,edge:12}').startsWith('28,39,71,39,35,29'),'заточка: «Ваш нож» и пять разрезов');
+ok(/Ваш нож[\s\S]*подходит[\s\S]*тупо, мнёт дерево[\s\S]*как у колуна[\s\S]*выбрано[\s\S]*слабее/.test(run('sharpHtml(ORDER_DEFAULT)')),'заточка: порядок и подписи');
 ok(!/\bORDER\b/.test(fs.readFileSync(P+'joint.js','utf8')),'«Варианты сборки» заказ не читают');
 });
 console.log(bad?`\n${bad} FAIL`:'\nвсё ok');process.exit(bad?1:0);
