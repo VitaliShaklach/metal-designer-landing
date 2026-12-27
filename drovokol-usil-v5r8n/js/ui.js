@@ -40,7 +40,7 @@ function blockViews(o){const B=orderBrief(o),W=orderWarns(o),act=$('panel').cont
 // подсказки по числам заказа: расчётные значения в пустых полях, что из них вышло
 function orderNotes(o){const gap=gapOf(o.k,o.play),same=o.t===o.k;
   $('ownSheet').hidden=o.sheet!=='own';$('ownKSheet').hidden=o.kSheet!=='own';['oKSheet','oKSW','oKSL'].forEach(id=>{$(id).disabled=same;});
-  $('oStrutW').placeholder=gap;$('barsNow').textContent=`2 на один нож, он станет ${wideOf(o)} мм`;
+  $('oStrutW').placeholder=gap;$('barsNow').textContent=`2 на один нож, он станет ${wideOf(o)} мм`;$('barSize').textContent=barSizeText(o);
   const G=orderGroups(o);$('bDxfP').textContent=G[0].title;$('bDxfK').hidden=G.length<2;if(G[1])$('bDxfK').textContent=G[1].title;}
 // заточка в блоке ножа: итог и варианты.
 // Кнопки вариантов рисуются заново только для другой толщины: иначе нажатая теряла бы фокус

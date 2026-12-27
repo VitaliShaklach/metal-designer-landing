@@ -205,6 +205,21 @@ test('дровокол усиленный: полоски — картинки �
   await expect(warn).toBeHidden();
 });
 
+test('дровокол усиленный: размеры полоски в её блоке, толщина — по металлу пластин (#306)', async ({page}) => {
+  await openEditor(page, URL);
+  const s = ob(page, 'bars').locator('#barSize'), is = t => expect(s).toHaveText(`Полоска: длина 260, ширина 12, толщина ${t} мм`);
+  await expect(page.locator('#oBars')).toHaveValue('0');
+  await expect(s).toBeVisible();
+  await is(5);
+  await page.selectOption('#oT', '8');
+  await is(8);
+  await page.selectOption('#oK', '6');
+  await put(page, '#oBars', '2');
+  await is(8);
+  await page.setViewportSize({width: 390, height: 844});
+  await noSideScroll(page);
+});
+
 test('дровокол усиленный: «+ ручка» сразу под ручками', async ({page}) => {
   await openEditor(page, URL);
   await page.click('#hAdd');

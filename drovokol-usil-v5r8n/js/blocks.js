@@ -10,6 +10,8 @@ function orderBrief(o){const sheet=id=>sheetWH(o,id).reverse().join(' × '),S=sh
     knife:[`${n} шт`,`${o.k} мм`,...H.map(hand),`заточка ${Math.round(edgeAngle(o.k,edgeOf(o)))}°`,`ход ${mmText(o.play)}`].join(' · '),
     bars:`${o.bars} шт · ${o.bars>1?`нож станет ${wideOf(o)} мм`:`нож обычный, ${o.k} мм`}`,
     ears:`${o.ears} шт · ${earPart(o.t,o.k,o.play).len} × ${EAR.W} · внутри ${mmText(gapOf(o.k,o.play))}, снаружи ${mmText(gapOf(o.k,o.play)+2*o.t)}`};}
+// размеры полоски в её блоке (#306): длина и ширина — из детали, толщина — металл пластин
+const barSizeText=o=>{const [x0,y0,x1,y1]=bounds(barPart().pts);return `Полоска: длина ${n1(x1-x0)}, ширина ${n1(y1-y0)}, толщина ${o.t} мм`;};
 // предупреждения заказа: [{id — строка у поля, block — где оно, text — у поля, brief — в строке-итоге}]. Считать ни одно не мешает
 function orderWarns(o){const gap=gapOf(o.k,o.play),w=strutWOf(o),out=[],add=(on,id,block,text,brief)=>{if(on)out.push({id,block,text,brief});};
   add(o.t>6&&['L','R'].some(s=>o['plates'+s]&&plateLogo(o,s)!=='none'),'logoWarn','plates','Пластины толще 6 мм: прорези 2 мм могут оплавиться, спросите у лазерщика','лого может оплавиться');
