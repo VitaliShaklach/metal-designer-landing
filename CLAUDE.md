@@ -53,9 +53,11 @@ NODE_OPTIONS=--use-system-ca npx playwright test    # страница: desktop 
 
 Полный прогон Playwright идёт ~30 мин, поэтому проверка в три уровня:
 
-1. **Всегда, перед каждым коммитом** — `npm test` и `npm run test:editor` (~30 с).
+1. **Всегда, перед каждым коммитом** — `npm test` и `npm run test:editor` (~10 мин и дольше: долго идут старый Дровокол и мастерская). Исключения — ниже.
 2. **После правки** — e2e только затронутой области и только desktop (таблица ниже). Правки лендинга не бывает: он заморожен.
 3. **Полный прогон (desktop + phone)** — только по команде Виталия. Запускает его Claude в отдельном окне по правилу `test-progress`.
+
+**Дровокол усиленный — тоже исключение** (решение Виталия, 27.12.2026). Правка только в `drovokol-usil-v5r8n/` и `tests/e2e/drovokol-usil.spec.js` — гоняем её smoke (`node drovokol-usil-v5r8n/tools/smoke.js`) и её e2e (таблица ниже), вместе ~1 мин, и всё: ни `npm test`, ни `npm run test:editor`, ни тесты других изделий — ни перед коммитом, ни перед push, ни перед вливанием в `master`. Меняли ещё и общий код (`editor/common/`, `vendor/`, `fonts/`) или другую страницу — для них действуют обычные уровни.
 
 **Эскизы — исключение из всех трёх уровней** (решение Виталия, 13.12.2026). Правка только в `eskizy-t8w2k/` и `tools/eskizy/` — гоняем один `npx playwright test tests/e2e/eskizy.spec.js` (~1 мин), и всё: ни `npm test`, ни `npm run test:editor`, ни тесты других фигур — ни перед коммитом, ни перед push, ни перед вливанием в `master`. Страница связана только с мастерской и только ссылкой. Меняли ещё что-то — для этого «чего-то» действуют обычные уровни.
 
@@ -67,6 +69,7 @@ NODE_OPTIONS=--use-system-ca npx playwright test    # страница: desktop 
 | Рысь редактора | `npx playwright test tests/e2e/editor-lynx.spec.js --project=desktop` |
 | Главная редактора | `npx playwright test tests/e2e/editor-home.spec.js --project=desktop` |
 | Эскизы | `npx playwright test tests/e2e/eskizy.spec.js` (desktop и phone) |
+| Дровокол усиленный | `npx playwright test tests/e2e/drovokol-usil.spec.js --project=desktop` |
 | Овчарка (мастерская) | `npx playwright test tests/e2e/shepherd-flat.spec.js tests/e2e/shepherd-light.spec.js tests/e2e/shepherd-markup.spec.js --project=desktop` |
 
 Тяжёлым тестам (раскрой, чертежи, карты по «Рассчитать») — `test.slow()` в самом тесте; общий таймаут в `playwright.config.js` не трогаем. После тестов — глазами на десктопе и на телефоне.
