@@ -6,9 +6,9 @@ const METALS=[3,4,5,6,7,8,9,10];
 const SHEETS={'1000x2000':[1000,2000],'1250x2500':[1250,2500],'1500x3000':[1500,3000],'1500x6000':[1500,6000]};
 // зазор и отступ — как у коня (лазер: 5 мм между деталями, 10 мм от края листа)
 // при открытии — один комплект: 2 пластины, 3 уха, распорка, ручка B1-60 без сужения; лого одно на весь заказ: logo — что резать, side — на каких пластинах.
-// null — по расчёту: strutW — по щели, edge (линия заточки) — под угол 35°, bars (полоски боковин) — 2 на каждый нож с галочкой bar
+// null — по расчёту: strutW — по щели, edge (линия заточки) — под угол 35°. bars — полосок для расширения ножа, штук: на один нож идут две
 const ORDER_DEFAULT={t:5,k:10,sheet:'1250x2500',sw:1250,sl:2500,kSheet:'1250x2500',kSW:1250,kSL:2500,gap:5,margin:10,place:'left',platesL:1,platesR:1,play:3,logo:'all',side:'both',
-  ears:3,struts:1,strutL:STRUT.len,strutW:null,edge:null,bars:null,handles:[{type:'B',prof:1,len:60,form:'s',bar:false,n:1}]};
+  ears:3,struts:1,strutL:STRUT.len,strutW:null,edge:null,bars:0,handles:[{type:'B',prof:1,len:60,form:'s',n:1}]};
 const STRUT_W=[3,30],EDGE=[4,24];   // границы своей ширины распорки и своей кромки заточки, мм
 // размещение на листе: вверх по левому | по правому краю, вдоль нижнего | верхнего края.
 // dir — какую полосу считать ('up' — вдоль левого края, 'low' — вдоль нижнего), half — повернуть готовый лист на 180°, tail — край в имени файла DXF
@@ -27,15 +27,13 @@ function normOrder(o,prev=ORDER_DEFAULT){const metal=(v,p)=>METALS.includes(+v)?
     gap:num(o.gap,prev.gap,1),margin:num(o.margin,prev.margin,0),place:PLACES.includes(o.place)?o.place:prev.place,platesL:cnt(o.platesL),platesR:cnt(o.platesR),play:lim05(o.play,prev.play,1,6),
     logo:LOGOS.includes(o.logo)?o.logo:prev.logo,side:LOGO_SIDES.includes(o.side)?o.side:prev.side,
     ears:cnt(o.ears),struts:cnt(o.struts),strutL:lim05(o.strutL,STRUT.len,STRUT.min,STRUT.len),strutW:lim05(o.strutW,null,...STRUT_W),edge:lim05(o.edge,null,...EDGE),
-    bars:o.bars===''||o.bars==null?null:cnt(o.bars),handles:normHandles(o.handles||[])};}
+    bars:cnt(o.bars),handles:normHandles(o.handles||[])};}
 const strutWOf=o=>o.strutW??gapOf(o.k,o.play);   // ширина распорки: своя или по щели
 const edgeOf=o=>o.edge??edgeAuto(o.k);           // линия заточки от кромки: своя или по расчёту
-const barsAuto=o=>2*o.handles.reduce((a,h)=>a+(h.bar?h.n:0),0);   // полосок по ножам: с двух сторон каждого ножа с боковинами
-const barsOf=o=>o.bars??barsAuto(o);
 const wideOf=o=>o.k+2*o.t;   // нож с боковинами, общая ширина
-// строки ручек: одинаковые варианты складываются, порядок — как в панели; form 't' — с сужением (и если не задана), 's' — без; bar — с боковинами
-function normHandles(L){const out=[];L.forEach(h=>{if(!(h.type==='A'||h.type==='B')||!HANDLE_PROFILES[+h.prof]||!HANDLE_LENS.includes(+h.len))return;const n=cnt(h.n),form=h.form==='s'?'s':'t',bar=!!h.bar,q=out.find(x=>x.type===h.type&&x.prof===+h.prof&&x.len===+h.len&&x.form===form&&x.bar===bar);
-  if(q)q.n+=n;else out.push({type:h.type,prof:+h.prof,len:+h.len,form,bar,n});});return out;}
+// строки ручек: одинаковые варианты складываются, порядок — как в панели; form 't' — с сужением (и если не задана), 's' — без
+function normHandles(L){const out=[];L.forEach(h=>{if(!(h.type==='A'||h.type==='B')||!HANDLE_PROFILES[+h.prof]||!HANDLE_LENS.includes(+h.len))return;const n=cnt(h.n),form=h.form==='s'?'s':'t',q=out.find(x=>x.type===h.type&&x.prof===+h.prof&&x.len===+h.len&&x.form===form);
+  if(q)q.n+=n;else out.push({type:h.type,prof:+h.prof,len:+h.len,form,n});});return out;}
 // группы заказа по толщине: у каждой свой расчёт и свой DXF; толщины равны — одна группа 'all' на листе пластин
 function orderGroups(o){const g=(id,t,what)=>({id,t,title:`${what}, ${t} мм`});return o.t===o.k?[g('all',o.t,'Все детали')]:[g('plates',o.t,'Пластины'),g('knife',o.k,'Нож')];}
 // размеры листа группы id [длинная, короткая], мм
@@ -43,13 +41,13 @@ function sheetWH(o,id){const [sh,w,l]=id==='knife'?[o.kSheet,o.kSW,o.kSL]:[o.she
 // ключ задания для «Рассчитать»: всё, от чего раскладка и DXF были бы другими. Выбор миниатюры и вкладка в него не входят.
 // Лист ножа — только при разных толщинах, размеры распорки — только когда распорки есть
 function orderKey(o){return JSON.stringify([o.t,o.k,orderGroups(o).map(g=>sheetWH(o,g.id)),o.gap,o.margin,o.place,o.platesL,o.platesR,o.play,o.logo,o.side,o.ears,o.struts,o.struts>0?[o.strutL,strutWOf(o)]:0,
-  edgeOf(o),barsOf(o),o.handles.filter(h=>h.n>0).map(h=>[h.type,h.prof,h.len,h.form,h.bar,h.n])]);}
+  edgeOf(o),o.bars,o.handles.filter(h=>h.n>0).map(h=>[h.type,h.prof,h.len,h.form,h.n])]);}
 // детали группы id (без id — всего заказа): [{part, n, flip}] — flip: можно ли раскладке класть деталь зеркально. Пластины, уши, распорки и полоски — можно;
 // ручки — только поворот: зеркальная A стала бы B (лезвие не у той кромки)
 function orderParts(o,id){const out=[],add=(n,part,flip=true)=>{if(n>0)out.push({part:part(),n,flip});};
   add(o.platesL,()=>platePart('L',plateLogo(o,'L'),o.t));add(o.platesR,()=>platePart('R',plateLogo(o,'R'),o.t));
-  o.handles.forEach(h=>add(h.n,()=>handlePart(h.type,h.prof,h.len,h.form,{k:o.k,edge:o.edge,bar:h.bar}),false));
-  add(o.ears,()=>earPart(o.t,o.k,o.play));add(o.struts,()=>strutPart(o.strutL,strutWOf(o)));add(barsOf(o),barPart);
+  o.handles.forEach(h=>add(h.n,()=>handlePart(h.type,h.prof,h.len,h.form,{k:o.k,edge:o.edge}),false));
+  add(o.ears,()=>earPart(o.t,o.k,o.play));add(o.struts,()=>strutPart(o.strutL,strutWOf(o)));add(o.bars,barPart);
   return id==='plates'||id==='knife'?out.filter(x=>(x.part.kind==='handle')===(id==='knife')):out;}
 const partT=(o,part)=>part.kind==='handle'?o.k:o.t;   // толщина детали
 

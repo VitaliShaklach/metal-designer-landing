@@ -17,49 +17,55 @@ TABS.forEach((b,i)=>{b.addEventListener('click',()=>showTab(b.dataset.tab));
 
 /* ---------- панель заказа ---------- */
 const val=id=>$(id)?$(id).value:undefined;
-let BARS_OWN=false;   // число полосок вписали сами — держится, пока не нажали «по ножам» или не очистили поле
+let ANGLE=EDGE_ANGLE;   // выбранный угол заточки, градусы: держится при смене толщины ножа, миллиметры пересчитываются (edgeFor)
 function readOrder(){return normOrder({t:val('oT'),k:val('oK'),sheet:val('oSheet'),sw:val('oSW'),sl:val('oSL'),kSheet:val('oKSheet'),kSW:val('oKSW'),kSL:val('oKSL'),gap:val('oGap'),margin:val('oMargin'),place:val('oPlace'),
   platesL:val('oPlatesL'),platesR:val('oPlatesR'),play:val('oPlay'),logo:val('oLogo'),side:val('oSide'),
-  ears:val('oEars'),struts:val('oStruts'),strutL:val('oStrutL'),strutW:val('oStrutW'),edge:val('oEdge'),bars:BARS_OWN?val('oBars'):null,handles:readHandles()},ORDER);}
+  ears:val('oEars'),struts:val('oStruts'),strutL:val('oStrutL'),strutW:val('oStrutW'),edge:edgeFor(+val('oK'),ANGLE),bars:val('oBars'),handles:readHandles()},ORDER);}
 // поля — по заказу: пустое и отрицательное после ввода показывается тем, чем считается (0 или прошлое значение)
 function writeOrder(){const o=ORDER,set=(id,v)=>{const e=$(id);if(e&&e.value!==String(v))e.value=v;};
   set('oT',o.t);set('oK',o.k);set('oSheet',o.sheet);set('oSW',o.sw);set('oSL',o.sl);set('oKSheet',o.kSheet);set('oKSW',o.kSW);set('oKSL',o.kSL);set('oGap',o.gap);set('oMargin',o.margin);set('oPlace',o.place);set('oPlatesL',o.platesL);set('oPlatesR',o.platesR);
-  set('oLogo',o.logo);set('oSide',o.side);set('oEars',o.ears);set('oStruts',o.struts);set('oStrutL',o.strutL);set('oStrutW',o.strutW??'');set('oEdge',o.edge??'');set('oBars',barsOf(o));set('oPlay',o.play);}
+  set('oLogo',o.logo);set('oSide',o.side);set('oEars',o.ears);set('oStruts',o.struts);set('oStrutL',o.strutL);set('oStrutW',o.strutW??'');set('oBars',o.bars);set('oPlay',o.play);}
 // любое изменение заказа: результат «Рассчитать» сверяется с новым ключом (устарел — убирается, идущий расчёт бросается вместе с потоком), картинки и «Что купить» — сразу
 function onOrderChange(){ORDER=readOrder();CALC.check();if(!CALC.held())workersStop();orderViews();if(!$('tab-draw').hidden)drawViews();}
 // предупреждение: текст или пусто — тогда не видно
 const warn=(id,t)=>{$(id).textContent=t||'';$(id).hidden=!t;};
 // подсказки по числам заказа: расчётные значения в пустых полях, что из них вышло, предупреждения. Считать ни одно не мешает
-function orderNotes(o){const gap=gapOf(o.k,o.play),same=o.t===o.k,auto=barsAuto(o),n=h=>h.n>0;
+function orderNotes(o){const gap=gapOf(o.k,o.play),same=o.t===o.k,n=h=>h.n>0;
   $('ownSheet').hidden=o.sheet!=='own';$('ownKSheet').hidden=o.kSheet!=='own';['oKSheet','oKSW','oKSL'].forEach(id=>{$(id).disabled=same;});
-  $('oStrutW').placeholder=gap;$('oEdge').placeholder=edgeAuto(o.k);$('edgeNow').textContent=`угол ${Math.round(edgeAngle(o.k,edgeOf(o)))}°`;
-  document.querySelectorAll('#hrows .hWide').forEach(e=>{e.textContent=`нож станет ${wideOf(o)} мм`;});
-  if(!BARS_OWN&&document.activeElement!==$('oBars'))$('oBars').value=auto;$('barsAuto').hidden=o.bars===null;
+  $('oStrutW').placeholder=gap;$('barsNow').textContent=`2 на один нож, он станет ${wideOf(o)} мм`;
   warn('logoWarn',o.t>6&&o.logo!=='none'&&'Пластины толще 6 мм: прорези 2 мм могут оплавиться, спросите у лазерщика');
   warn('strutWarn',o.struts>0&&strutWOf(o)!==gap&&`Ширина распорки ${mmText(strutWOf(o))}, а щель ${mmText(gap)}: распорка ${strutWOf(o)>gap?'раздвинет пластины':'не достанет до пластин'}`);
   warn('handWarn',o.handles.some(h=>n(h)&&h.type==='A')&&'Ручка A: рукоять приходит к пластинам, берегите пальцы');
-  warn('barsWarn',o.bars!==null&&o.bars!==auto&&`По ножам нужно ${auto}: по 2 полоски на каждый нож с боковинами`);
+  warn('barsWarn',o.bars%2>0&&'На один нож идут две полоски, с двух сторон: одна останется лишней');
   const G=orderGroups(o);$('bDxfP').textContent=G[0].title;$('bDxfK').hidden=G.length<2;if(G[1])$('bDxfK').textContent=G[1].title;}
-// всё, что видно по заказу без кнопки: щель, пластины с лого, картинки сборки, ухо, «Заточка», «Что купить»
-function orderViews(){const o=ORDER,L=buyList(o);orderNotes(o);
+// блок «Заточка ножа»: итог с разрезом и варианты.
+// Кнопки вариантов рисуются заново только для другой толщины: иначе нажатая теряла бы фокус
+function edgeViews(o){const b=edgeOf(o),box=$('edgePicks');
+  $('edgeSum').innerHTML=edgeSumHtml(o);
+  if(box.dataset.k!==String(o.k)){box.dataset.k=o.k;box.innerHTML=edgePicksHtml(o.k);}
+  box.querySelectorAll('.epick').forEach(e=>e.setAttribute('aria-pressed',String(+e.dataset.mm===b)));}
+// нож с боковинами: с торца и в 3/4. В «Заказе» — при числе полосок больше 0, в «Заточке» — всегда: вкладка только показывает
+function barViews(o){const end=barEndSVG(o),v3=bar3dHtml(o);$('barFig').hidden=$('bar3dFig').hidden=!o.bars;
+  $('barBox').innerHTML=o.bars?end:'';$('bar3dBox').innerHTML=o.bars?v3:'';$('sharpEnd').innerHTML=end;$('sharp3d').innerHTML=v3;}
+// всё, что видно по заказу без кнопки: щель, пластины с лого, картинки сборки, ухо, нож с торца, «Заточка», «Что купить»
+function orderViews(){const o=ORDER,L=buyList(o);orderNotes(o);edgeViews(o);
   $('oSide').disabled=o.logo==='none';$('gapNow').textContent=`щель ${mmText(gapOf(o.k,o.play))} мм`;
   for(const s of ['L','R'])$('plate'+s).innerHTML=partSVG(platePart(s,plateLogo(o,s),o.t),{m:8,title:s==='L'?'Левая пластина, стена слева':'Правая пластина, стена справа'});
-  asmDraw();$('earSize').textContent=`${earPart(o.t,o.k,o.play).len} × ${EAR.W}`;earPaint($('earSvg'),o,tipHL());$('sharpBox').innerHTML=sharpHtml(o);tipsRefresh();
+  asmDraw();$('earSize').textContent=`${earPart(o.t,o.k,o.play).len} × ${EAR.W}`;earPaint($('earSvg'),o,tipHL());barViews(o);$('sharpBox').innerHTML=sharpHtml(o);tipsRefresh();
   $('buyBox').innerHTML=L.length?`<table class="buy"><thead><tr><th>Что</th><th>Размер</th><th>Штук</th></tr></thead><tbody>${L.map(r=>`<tr><td>${escH(r.name)}</td><td>${escH(r.size)}</td><td>${r.n}</td></tr>`).join('')}</tbody></table>`:'<p class="empty">Покупать нечего: в заказе нет деталей</p>';}
-$('oBars').addEventListener('input',()=>{BARS_OWN=$('oBars').value!=='';});
-$('barsAuto').addEventListener('click',()=>{BARS_OWN=false;onOrderChange();writeOrder();});
+$('edgePicks').addEventListener('click',e=>{const b=e.target.closest('.epick');if(!b)return;ANGLE=+b.dataset.angle;onOrderChange();});
 $('panel').addEventListener('input',onOrderChange);
 $('oPlace').addEventListener('change',()=>{onOrderChange();store(PLACE_KEY,ORDER.place);});   // «Размещение» — не в панели, а рядом с «Рассчитать»
 $('panel').addEventListener('change',()=>{onOrderChange();writeOrder();});
 
 /* ---------- ручки: картинки сборки, миниатюры A1–B5, строки заказа ---------- */
 // ручка на картинке сборки своего типа; при открытии — как ручка заказа по умолчанию
-const SEL={A:{prof:1,form:'s',len:60,bar:false},B:{prof:1,form:'s',len:60,bar:false}};
+const SEL={A:{prof:1,form:'s',len:60},B:{prof:1,form:'s',len:60}};
 // обе картинки — всегда вместе: рамка у них общая, по длинной ручке
 // ручек типа в заказе нет — его картинка снова 60 см: иначе удалённая длинная ручка держала бы масштаб обеих
-function asmDraw(){const o=ORDER;for(const t of ['A','B'])if(!o.handles.some(h=>h.type===t))Object.assign(SEL[t],{len:60,bar:false});
+function asmDraw(){const o=ORDER;for(const t of ['A','B'])if(!o.handles.some(h=>h.type===t))SEL[t].len=60;
   const boxLen=Math.max(SEL.A.len,SEL.B.len);
-  for(const t of ['A','B'])$('asm'+t).innerHTML=asmSVG(t,SEL[t].prof,{...SEL[t],boxLen,logo:o.logo,side:o.side,t:o.t,k:o.k,edge:o.edge,strutL:o.struts>0?o.strutL:0});
+  for(const t of ['A','B'])$('asm'+t).innerHTML=asmSVG(t,SEL[t].prof,{...SEL[t],boxLen,logo:o.logo,side:o.side,t:o.t,k:o.k,edge:o.edge,bars:o.bars,strutL:o.struts>0?o.strutL:0});
   document.querySelectorAll('#thumbs [data-thumb]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.thumb[1]===SEL[b.dataset.thumb[0]].prof)));}
 function showAsm(type,patch){Object.assign(SEL[type],patch);asmDraw();}
 $('thumbs').innerHTML=['A','B'].map(t=>`<div class="trow"><span class="tlab">${t}</span>${[1,2,3,4,5].map(p=>
@@ -71,17 +77,16 @@ function hrowHtml(h){return `<div class="hrow"><select class="hType" aria-label=
   +`<select class="hLen" aria-label="Длина, см">${opts(HANDLE_LENS,h.len,x=>x+' см')}</select>`
   +`<select class="hForm" aria-label="Сужение">${opts(['t','s'],h.form,x=>x==='s'?'без сужения':'с сужением')}</select>`
   +`<span class="hx">×</span><input class="inp hN" type="number" min="0" step="1" value="${h.n}" aria-label="Штук">`
-  +`<button type="button" class="hDel" aria-label="Удалить строку">✕</button>`
-  +`<label class="hBarL"><input class="hBar" type="checkbox"${h.bar?' checked':''}> с боковинами <span class="hWide"></span> <button type="button" class="qm" data-tip="bars" aria-label="Подсказка: боковины" aria-expanded="false" aria-controls="tip">?</button></label></div>`;}
+  +`<button type="button" class="hDel" aria-label="Удалить строку">✕</button></div>`;}
 // строки ручек как в панели (одинаковые складывает normOrder)
-const readHandles=()=>[...document.querySelectorAll('#hrows .hrow')].map(r=>({type:r.querySelector('.hType').value,prof:+r.querySelector('.hProf').value,len:+r.querySelector('.hLen').value,form:r.querySelector('.hForm').value,bar:r.querySelector('.hBar').checked,n:r.querySelector('.hN').value}));
-const rowAsm=r=>showAsm(r.querySelector('.hType').value,{prof:+r.querySelector('.hProf').value,form:r.querySelector('.hForm').value,len:+r.querySelector('.hLen').value,bar:r.querySelector('.hBar').checked});
+const readHandles=()=>[...document.querySelectorAll('#hrows .hrow')].map(r=>({type:r.querySelector('.hType').value,prof:+r.querySelector('.hProf').value,len:+r.querySelector('.hLen').value,form:r.querySelector('.hForm').value,n:r.querySelector('.hN').value}));
+const rowAsm=r=>showAsm(r.querySelector('.hType').value,{prof:+r.querySelector('.hProf').value,form:r.querySelector('.hForm').value,len:+r.querySelector('.hLen').value});
 $('hrows').innerHTML=ORDER.handles.map(hrowHtml).join('');
 // клик и фокус по строке, любая смена в ней — картинка своего типа показывает эту ручку
 $('hrows').addEventListener('focusin',e=>{const r=e.target.closest('.hrow');if(r)rowAsm(r);});
 $('hrows').addEventListener('click',e=>{const r=e.target.closest('.hrow');if(!r)return;if(e.target.closest('.hDel')){const type=r.querySelector('.hType').value;r.remove();onOrderChange();const same=[...document.querySelectorAll('#hrows .hrow')].filter(q=>q.querySelector('.hType').value===type).pop();if(same)rowAsm(same);return;}rowAsm(r);});
-$('hrows').addEventListener('change',e=>{const r=e.target.closest('.hrow');if(r&&e.target.matches('select,.hBar'))rowAsm(r);if(e.target.matches('.hN')){const n=cnt(e.target.value);if(e.target.value!==String(n))e.target.value=n;}});
-$('hAdd').addEventListener('click',()=>{$('hrows').insertAdjacentHTML('beforeend',hrowHtml({type:'B',prof:SEL.B.prof,len:60,form:SEL.B.form,bar:false,n:1}));onOrderChange();});
+$('hrows').addEventListener('change',e=>{const r=e.target.closest('.hrow');if(r&&e.target.matches('select'))rowAsm(r);if(e.target.matches('.hN')){const n=cnt(e.target.value);if(e.target.value!==String(n))e.target.value=n;}});
+$('hAdd').addEventListener('click',()=>{$('hrows').insertAdjacentHTML('beforeend',hrowHtml({type:'B',prof:SEL.B.prof,len:60,form:SEL.B.form,n:1}));onOrderChange();});
 
 /* ---------- «Лазер · DXF»: «Рассчитать» — общий makeCalc (editor/common/calc.js); у каждой группы заказа свой поток calc-worker.js ---------- */
 let RESULT=null;   // {res:{id: результат группы}, o} — показанный результат

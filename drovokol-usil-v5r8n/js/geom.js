@@ -56,7 +56,7 @@ const partCut=p=>perim(p.pts)+p.holes.reduce((s,h)=>s+Math.PI*h[2],0)+(p.cuts||[
 const HANDLE={W:40,BLADE:340,CAP:20,TANG_W:22,PIVOT_D:13,TANG_HOLE_D:6.5,TANG_HOLE_IN:25,BLADE_FROM:40,BLADE_TO:300};
 const HANDLE_PROFILES={1:{angle:160,stub:40},2:{angle:165,stub:30},3:{angle:170,stub:20},4:{angle:175,stub:10},5:{angle:178,stub:10}};
 const HANDLE_LENS=[60,70,80];
-const handleName=(type,prof,len,form='t',bar=false)=>`${type}${prof}-${len}${form==='s'?'п':''}${bar?'+б':''}`;   // «+б» — на нож приварят боковины
+const handleName=(type,prof,len,form='t')=>`${type}${prof}-${len}${form==='s'?'п':''}`;
 // хвостовик: длина ручки по оси (len см) минус полукруг за осью, участок с лезвием и переход
 const tangLen=(prof,len)=>len*10-HANDLE.CAP-HANDLE.BLADE-HANDLE_PROFILES[prof].stub;
 // ограничитель: клык 25 мм, наклонён к полену, — оно съезжает к руке и упирается. Точки от рукояти к оси; at — скругление угла
@@ -71,8 +71,8 @@ function stopPts(){return STOP.flatMap(({p,r},i)=>r?cornerArc(STOP[i-1].p,p,i+1<
 const EDGE_ANGLE=35;
 const edgeAuto=k=>Math.round(k/2/Math.tan(deg(EDGE_ANGLE/2)));
 const edgeAngle=(k,b)=>2*Math.atan(k/2/b)*180/Math.PI;
-// k — толщина ножа, edge — отступ линии заточки (null — по расчёту), bar — нож под боковины. Контур от них не меняется, только гравировка и имя
-function handlePart(type,prof,len,form='t',{k=10,edge=null,bar=false}={}){const H=HANDLE,pf=HANDLE_PROFILES[prof],s=type==='A'?1:-1,b=deg(180-pf.angle)*s,stub=pf.stub,tang=tangLen(prof,len),L2=stub+tang;
+// k — толщина ножа, edge — отступ линии заточки (null — по расчёту). Контур от них не меняется, только гравировка
+function handlePart(type,prof,len,form='t',{k=10,edge=null}={}){const H=HANDLE,pf=HANDLE_PROFILES[prof],s=type==='A'?1:-1,b=deg(180-pf.angle)*s,stub=pf.stub,tang=tangLen(prof,len),L2=stub+tang;
   const d2=[Math.cos(b),Math.sin(b)],n1=[0,1],n2=[-Math.sin(b),Math.cos(b)],add=(p,v,k)=>[p[0]+v[0]*k,p[1]+v[1]*k];
   const P1=[H.BLADE,0],P2=add(P1,d2,L2),Q=add(P1,d2,stub),h=H.W/2,ht=H.TANG_W/2,dot=n1[0]*n2[0]+n1[1]*n2[1];
   const side=[1,-1].map(sg=>{const m=[(n1[0]+n2[0])*sg*h/(1+dot),(n1[1]+n2[1])*sg*h/(1+dot)];
@@ -82,7 +82,7 @@ function handlePart(type,prof,len,form='t',{k=10,edge=null,bar=false}={}){const 
   const pts=dedupe([...right,...left.slice(1).reverse(),...stopPts(),left[0],...cap.slice(1,-1)]);
   // отверстия хвостовика Ø6.5: 25 от конца и посередине; без сужения — на тех же местах
   const holes=[[0,0,H.PIVOT_D],...[H.TANG_HOLE_IN,tang/2].map(k=>[...add(P2,d2,-k),H.TANG_HOLE_D])];
-  const eg=edge??edgeAuto(k),part={name:handleName(type,prof,len,form,bar),kind:'handle',type,prof,len,form,k,bar,edge:eg,pts,holes,cuts:[],flip:false,tangLen:tang,
+  const eg=edge??edgeAuto(k),part={name:handleName(type,prof,len,form),kind:'handle',type,prof,len,form,k,edge:eg,pts,holes,cuts:[],flip:false,tangLen:tang,
     bladeEdge:[[H.BLADE_FROM,h],[H.BLADE_TO,h]],edgeLine:[[H.BLADE_FROM,h-eg],[H.BLADE_TO,h-eg]],axis:[[-H.CAP,0],P1,P2]};
   part.engr=bladeMark(part);return part;}
 

@@ -1,7 +1,7 @@
 /* Дровокол усиленный: вид — как у Дровокола (drovokol-q7m4z/css/style.css); 390 px — всё столбцом */
 :root{
   --bg:#EDEFEC; --panel:#F8F9F7; --ink:#1B2124; --muted:#5B666B; --line:#C6CCCA; --soft:#E2E6E3;
-  --accent:#C0501C; --accent-soft:#F3DED2; --metal:#CFD6DD; --engr:#D11; --bad:#B3261E;
+  --accent:#C0501C; --accent-soft:#F3DED2; --metal:#CFD6DD; --engr:#D11; --bad:#B3261E; --good:#1C6A34; --mid:#8A5A00;
   --f-display:"Oswald","Arial Narrow",sans-serif;
   --f-body:"Golos Text",system-ui,-apple-system,"Segoe UI",sans-serif;
   --f-mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
@@ -10,13 +10,13 @@
   :root:not([data-theme="light"]){
     color-scheme:dark;
     --bg:#121517; --panel:#1A1F22; --ink:#E2E6E4; --muted:#8F9A9D; --line:#30393C; --soft:#222a2d;
-    --accent:#EE7A45; --accent-soft:#3A2519; --bad:#F2867D;
+    --accent:#EE7A45; --accent-soft:#3A2519; --bad:#F2867D; --good:#7FD095; --mid:#E8B45A;
   }
 }
 :root[data-theme="dark"]{
   color-scheme:dark;
   --bg:#121517; --panel:#1A1F22; --ink:#E2E6E4; --muted:#8F9A9D; --line:#30393C; --soft:#222a2d;
-  --accent:#EE7A45; --accent-soft:#3A2519; --bad:#F2867D;
+  --accent:#EE7A45; --accent-soft:#3A2519; --bad:#F2867D; --good:#7FD095; --mid:#E8B45A;
 }
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
@@ -79,24 +79,50 @@ h1{font-family:var(--f-display);font-weight:600;text-transform:uppercase;letter-
 .thumbbtn svg{display:block;width:100%;height:34px}
 .thumb .edgel{stroke-width:1.5}
 .thumbbtn span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* «Заточка»: нож с боковинами с торца и в 3/4; не помещаются рядом — друг под другом */
+.earrow{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-start;min-width:0}
 .earpic{max-width:662px}   /* сама картинка — 640 */
+.barpic{flex:1 1 260px;max-width:352px}
+.pics>.barpic,.pics>.bar3dpic{flex:none}   /* в «Заказе» стоят столбиком: размеры выше — для ряда */
+.barpic[hidden]{display:none}
+/* блок «Заточка ножа»: итог с разрезом и варианты */
+.edgeblock{display:flex;flex-direction:column;gap:8px;min-width:0;border:solid var(--line);border-width:1px 0;padding:10px 0}
+.edgesum{display:flex;gap:12px;align-items:center}
+.edgesum svg{flex:none;width:112px;height:auto;background:#fff;border:1px solid var(--line)}
+.edgesum p{margin:0;min-width:0}
+.epicks{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+.epick{display:flex;flex-direction:column;align-items:center;gap:1px;padding:3px 0 5px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:12px/1.25 var(--f-body);cursor:pointer;min-width:0;text-align:center}
+.epick:hover{border-color:var(--ink)}
+.epick[aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 0 0 0 2px var(--accent)}
+.epick:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.epick svg{display:block;width:calc(100% - 4px);height:58px;background:#fff;margin-bottom:3px}
+.epick b{white-space:nowrap}
+.grade{font-weight:600}
+.edgesum .grade{display:block}
+.epick .grade{font-size:11px;line-height:1.2;letter-spacing:-.2px}
+.barsin{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:center}
+.barsin small{font-size:12px}
+.grade.good{color:var(--good)}.grade.mid{color:var(--mid)}.grade.bad{color:var(--bad)}
 /* сборки и ухо — на белом и в тёмной теме: цвета размеров подобраны под белый лист */
-.asmbox,#earSvg{background:#fff}
+.asmbox,#earSvg,#barBox,.white,.b3grid{background:#fff}
+/* нож с боковинами в 3/4: целиком и крупно (bar3d.js) — во всю ширину */
+.bar3dpic{flex:1 1 560px}
+.bar3dpic[hidden]{display:none}
+.bar3dpic .note{margin-top:8px}
+.b3grid{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:14px;align-items:center;padding:8px}
+svg .f3{stroke:#3a2a24;stroke-width:1;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.sharph{margin:10px 0 0;font:600 22px/1.2 var(--f-display);text-transform:uppercase;letter-spacing:.02em}
 .hlist{display:flex;flex-direction:column;gap:6px}
 .hhead{font-size:13px;color:var(--muted)}
 .hhead small{font-size:12px;opacity:.8}
 .hrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding-bottom:8px;border-bottom:1px solid var(--line)}
+.hrow:last-child{border-bottom:0;padding-bottom:0}   /* «+ ручка» — сразу под строками, без линии */
 .hrow select,.hrow .inp{padding:6px 4px}
 .hrow .hType,.hrow .hProf{flex:0 0 56px}
 .hrow .hLen{flex:1 1 90px}
 .hrow .hForm{flex:1 1 150px}
 .hrow .hN{flex:0 0 64px}
 .hrow .hDel{flex:0 0 36px}
-.hrow .hBarL{flex:1 1 100%;flex-direction:row;align-items:center;gap:6px;min-height:28px;color:var(--ink)}
-.hrow .hBar{width:18px;height:18px;margin:0;flex:none}
-.hrow .hWide{color:var(--muted)}
-#barsAuto{align-self:end}
-#barsAuto[hidden]{display:none}
 .hx{flex:0 0 12px;color:var(--muted);text-align:center}
 .hDel,.addbtn{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;min-height:34px}
 .hDel:hover,.addbtn:hover{border-color:var(--ink)}
@@ -117,7 +143,7 @@ svg .ttl{font-family:var(--f-display);font-weight:700;fill:#1B2124}
 /* размеры и выноски (dimMark): цвет — у группы, у подписи белая обводка, чтобы линии её не перечёркивали */
 .dm line{stroke:currentColor;stroke-width:1.4;vector-effect:non-scaling-stroke}
 .dm text{fill:currentColor;font-family:var(--f-body);font-weight:700;paint-order:stroke;stroke:#fff;stroke-width:.25em;stroke-linejoin:round}
-.cin{color:#d11}.cout{color:#1a5fa8}.cknife{color:#a3260f}.cplate{color:#46617c}.cgasket{color:#6b5314}.cweld{color:#b04a08}
+.cin{color:#d11}.cout{color:#1a5fa8}.cknife{color:#a3260f}.cplate{color:#46617c}.cgasket{color:#6b5314}.cweld{color:#b04a08}.cstrip{color:#1c6a34}
 svg .knife{fill:#f0b09c;stroke:#7a1c10;stroke-width:1.2;vector-effect:non-scaling-stroke}
 svg .plate{fill:#8ea2b8;stroke:#111;stroke-width:1.2;vector-effect:non-scaling-stroke}
 svg .gasket{fill:#f3d98f;stroke:#6b5314;stroke-width:1;vector-effect:non-scaling-stroke}
@@ -256,6 +282,8 @@ svg.drw .edgel{stroke:#d11;stroke-width:2.8px}
 }
 @media (max-width:600px){
   .asms,.sharps{grid-template-columns:minmax(0,1fr)}
+  .earpic,.barpic,.bar3dpic{flex:1 1 100%;max-width:none}
+  .b3grid{grid-template-columns:minmax(0,1fr)}
   .sharpc svg{max-width:300px;align-self:center}
   .thumbbtn span{font-size:11px}
   body{padding-top:18px}

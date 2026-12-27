@@ -1,6 +1,6 @@
 /* ---------- подсказки «?» у параметров заказа (#258) ----------
    Таблица TIPS: ключ → {name, text, fig}. Кнопка в разметке: <button class="qm" data-tip="КЛЮЧ">?</button> внутри подписи поля.
-   Рисунки строятся теми же функциями деталей (earPart, platePart, handlePart, strutPart), что и раскладка; файлов-картинок нет. Ухо с размерами — ear.js, разрез ножа — sharp.js */
+   Рисунки строятся теми же функциями деталей (earPart, platePart, handlePart, strutPart), что и раскладка; файлов-картинок нет. Ухо с размерами — ear.js, разрезы ножа и боковин — sharp.js */
 // рисунок из деталей: items — [{pts, holes, cuts, cls, cutCls(i), dx, dy}], мм, Y вверх; o.sx — растяжение поперёк (для узких видов), o.pad — поля в долях шрифта [л, в, п, н]
 function tipSVG(items,o={}){const sx=o.sx||1,mv=(p,it)=>[p[0]*sx+(it.dx||0),p[1]+(it.dy||0)],S=items.map(it=>({...it,pts:it.pts.map(p=>mv(p,it)),cuts:(it.cuts||[]).map(c=>c.map(p=>mv(p,it))),holes:(it.holes||[]).map(q=>[...mv(q,it),q[2]])}));
   const [a,b,c,d]=bounds(S.flatMap(it=>it.pts)),fs=Math.max(c-a,d-b)/16,pd=(o.pad||[1,1,1,1]).map(k=>k*fs),x0=a-pd[0],x1=c+pd[2],y0=b-pd[3],y1=d+pd[1],X=x=>x-x0,Y=y=>y1-y;
@@ -12,22 +12,17 @@ const tLine=(X,Y,x1,y1,x2,y2,c)=>`<line x1="${f1(X(x1))}" y1="${f1(Y(y1))}" x2="
 const rectOf=(x0,y0,x1,y1,cls)=>({pts:rectPts(x0,y0,x1,y1),cls});
 const slotMid=e=>e.cuts.map(c=>{const [x0,,x1]=bounds(c);return (x0+x1)/2;});
 /* ---------- рисунки подсказок ---------- */
-// боковины «под колун» в четыре шага: полоска, потом разрезы ножа k лезвием вниз в одном масштабе; полоски — t, их передний край на линии заточки b.
-// Шов сзади — катет почти во всю полоску, спереди — SKEW[0] вниз по лезвию; угол снимают от SKEW[0] ниже линии до SKEW[1] выше неё на боку полоски
-const SKEW=[3,6];
-function barSteps(o){const k=o.k,t=o.t,b=edgeOf(o),h=k/2,L=HANDLE.BLADE_TO-HANDLE.BLADE_FROM,W=112,H=100,q=.9*t,fs=6.6,xs=h*(1-SKEW[0]/b),xe=xs+(h+t-xs)*SKEW[0]/(SKEW[0]+SKEW[1]),z=66/(b+BAR_W+10);
+// боковины «под колун» в четыре шага: полоска, потом разрезы ножа лезвием вниз в одном масштабе (barParts, sharp.js)
+function barSteps(o){const L=HANDLE.BLADE_TO-HANDLE.BLADE_FROM,W=112,H=100,fs=6.6,z=66/(edgeOf(o)+BAR_W+10),X=x=>44+x*z,Y=y=>H-8-y*z,p=barParts(o,X,Y),{b,h,t,q,xs}=p;
   const cell=(i,name,body)=>`<g transform="translate(${i%2*W} ${(i>>1)*H})"><text x="4" y="10" font-size="7.4" class="tt">${i+1}. ${name}</text>${body}</g>`;
-  const X=x=>44+x*z,Y=y=>H-8-y*z,poly=(P,c)=>`<polygon points="${svgPts(P,X,Y)}" class="${c}"/>`,both=(P,c)=>[1,-1].map(s=>poly(P.map(([x,y])=>[x*s,y]),c)).join('');
   const note=(x,y,s,c)=>`<text x="${f1(X(h+t)+5)}" y="${f1(Y(y)+2)}" font-size="${fs}" class="tn ${c}">${s}</text><line x1="${f1(X(x))}" y1="${f1(Y(y))}" x2="${f1(X(h+t)+4)}" y2="${f1(Y(y))}" class="tn ${c}"/>`;
-  const knife=poly([[0,0],[h,b],[h,b+BAR_W+10],[-h,b+BAR_W+10],[-h,b]],'knife'),back=both([[h,b+BAR_W],[h+q,b+BAR_W],[h,b+BAR_W+q]],'weld'),red=`<line x1="${f1(X(-h))}" y1="${f1(Y(b))}" x2="${f1(X(h))}" y2="${f1(Y(b))}" class="edgel"/>`,
-    whole=[[h,b],[h+t,b],[h+t,b+BAR_W],[h,b+BAR_W]],front=[[h,b],[h+t*.6,b],[xs,b-SKEW[0]]],ground=both([[h,b],[xe,b],[h+t,b+SKEW[1]],[h+t,b+BAR_W],[h,b+BAR_W]],'strip')+both([[h,b],[xe,b],[xs,b-SKEW[0]]],'weld');
   const sw=W-34,sy=H/2,strip=`<rect x="8" y="${sy-2}" width="${sw}" height="${f1(sw*BAR_W/L)}" class="strip"/><text x="${8+sw/2}" y="${sy-6}" font-size="${fs}" class="tn cout" text-anchor="middle">${L}</text><text x="${sw+11}" y="${sy+2.5}" font-size="${fs}" class="tn cout">${BAR_W}</text><text x="8" y="${sy+14}" font-size="${fs}" class="tn">лист ${t} мм, 2 шт</text>`;
   const grind=[1,-1].map(s=>{const d=[h+t-xs,SKEW[0]+SKEW[1]],e=.12;return `<line x1="${f1(X(s*(xs-d[0]*e)))}" y1="${f1(Y(b-SKEW[0]-d[1]*e))}" x2="${f1(X(s*(h+t+d[0]*e)))}" y2="${f1(Y(b+SKEW[1]+d[1]*e))}" class="edgel"/>`;}).join('');
   return `<svg class="tipsvg steps" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${2*W} ${2*H}" role="img" aria-label="Боковины: вырезать, приварить, снять угол, наточить">`
     +cell(0,'Вырезать',strip)
-    +cell(1,'Приварить',knife+both(whole,'strip')+back+both(front,'weld')+red+note(h+t*.3,b+BAR_W+q*.4,'сзади','cweld')+note(h+t*.2,b-1,'спереди','cweld'))
-    +cell(2,'Снять угол',knife+both(whole,'strip')+back+both(front,'weld')+both([[xe,b],[h+t,b],[h+t,b+SKEW[1]]],'off')+grind+note(h+t*.85,b+1.5,'снять','cgasket'))
-    +cell(3,'Наточить',knife+ground+back+red+dimMark(X,Y,[-h-t,b+BAR_W],[h+t,b+BAR_W],8/z*1.1+q,String(wideOf(o)),'cout',fs,{from:1})+note(h*.4,b*.5,mmText(b)+' мм','cknife'))+`</svg>`;}
+    +cell(1,'Приварить',p.knife+p.strips+p.back+p.front+p.red+note(h+t*.3,b+BAR_W+q*.4,'сзади','cweld')+note(h+t*.2,b-1,'спереди','cweld'))
+    +cell(2,'Снять угол',p.knife+p.strips+p.back+p.front+p.off+grind+note(h+t*.85,b+1.5,'снять','cgasket'))
+    +cell(3,'Наточить',p.knife+p.ground+p.back+p.red+dimMark(X,Y,[-h-t,b+BAR_W],[h+t,b+BAR_W],8/z*1.1+q,String(wideOf(o)),'cout',fs,{from:1})+note(h*.4,b*.5,mmText(b)+' мм','cknife'))+`</svg>`;}
 const TIP_FIG={
   metal:o=>{const e=earPart(o.t,o.k,o.play),c=slotMid(e)[0],r=EAR.W/2,t=o.t;
     return tipSVG([{...e},rectOf(c-t/2,r-TENON.h/2,c+t/2,r+TENON.h/2,'hl')],{pad:[1,3,1,1],title:'Шип пластины в пазу уха, толщина металла выделена',
@@ -96,8 +91,8 @@ const TIPS={
   strutL:{name:'Длина распорки',text:'От 50 до 405 мм. Целая доходит до самого верха пластины, короткая встаёт по середине того же места'},
   strutW:{name:'Ширина распорки',text:'Пусто — ровно по щели, так и надо. Уже — не достанет до пластин, шире — раздвинет их'},
   play:{name:'Ход ножа',text:'Зазор, с которым нож ходит между пластинами. Щель = нож + ход, прокладка с каждой стороны — половина хода. <b>Двигает пазы в ухе:</b> больше ход — пазы дальше друг от друга. Вместе с ними меняется ширина распорки'},
-  edge:{name:'Кромка заточки',text:'Сколько снимать от кромки. Пусто — под угол 35°. На ноже гравируется линия, досюда точить; на картинках она красная. Линия только с одной стороны: вторую лазер не видит, разметьте её сами'},
-  bars:{name:'Боковины «под колун»',text:'По полоске с каждой стороны ножа: полено раскалывает шире. Передний край — по линии заточки. Сзади 5 швов по 30 мм; спереди шов по всей длине, но кусками по 30 мм вразбивку, по очереди с двух сторон, чтобы нож не повело; торцы проварить полностью. Потом болгаркой снять угол: от лезвия на 3 мм ниже линии, через шов, до бока полоски на 6 мм выше'},
+  edge:{name:'Заточка ножа',text:'Сколько снимать от кромки и какой угол выйдет. Обычно 35°; острее или тупее — нажмите вариант. Другой нож — угол держится, миллиметры новые, с шагом 0,5. На ноже гравируется линия, досюда точить; на картинках она красная. Линия только с одной стороны: вторую лазер не видит, разметьте её сами. Оценка словом примерная, на деле не проверена'},
+  bars:{name:'Боковины «под колун»',text:'По полоске с каждой стороны ножа: полено раскалывает шире. Передний край — по линии заточки. Сзади 5 швов по 30 мм; спереди шов по всей длине, но кусками по 30 мм вразбивку, по очереди с двух сторон, чтобы нож не повело; торцы проварить полностью. Потом болгаркой снять угол: от лезвия на 3 мм ниже линии, через шов, до бока полоски на 6 мм выше, ребро скруглить'},
   handles:{name:'Ручки',text:'Тип: A — излом к лезвию, B — от лезвия. Профиль 1–5: угол излома, от 160° до 178°. Длина 60, 70 или 80 см: прибавка уходит в рукоять. С сужением — конец под трубу, без сужения — под накладки'},
   placement:{name:'Размещение',text:'С какого края занимать лист: узкой полосой вверх или низкой полосой вдоль. Правый и верхний край — если лист лежит к вам другой стороной'}};
 const tipFig=(k,o)=>TIP_FIG[k]?TIP_FIG[k](o):'';

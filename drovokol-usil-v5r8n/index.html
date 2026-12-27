@@ -6,8 +6,8 @@
 <meta name="robots" content="noindex,nofollow">
 <title>Дровокол усиленный · раскладка под лазер</title>
 <link rel="icon" href="../editor/mangal/img/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../fonts/fonts.css?v=2026-12-27c">
-<link rel="stylesheet" href="css/style.css?v=2026-12-27c">
+<link rel="stylesheet" href="../fonts/fonts.css?v=2026-12-27g">
+<link rel="stylesheet" href="css/style.css?v=2026-12-27g">
 </head>
 <body>
 <div class="wrap">
@@ -35,13 +35,20 @@
             <figure class="pic"><figcaption>Сборка с ручкой B — излом от лезвия</figcaption><div id="asmB" class="asmbox"></div></figure>
           </div>
           <div class="thumbs" id="thumbs" aria-label="Профили ручек"></div>
-          <figure class="pic earpic"><figcaption>Ухо к стене <span id="earSize"></span> · без гиба: 2 отв. Ø10 под анкер, 2 отв. Ø6 под саморез, 2 паза под шипы</figcaption><div id="earSvg"></div></figure>
+          <figure class="pic earpic" id="earFig"><figcaption>Ухо к стене <span id="earSize"></span> · без гиба: 2 отв. Ø10 под анкер, 2 отв. Ø6 под саморез, 2 паза под шипы</figcaption><div id="earSvg"></div></figure>
+          <figure class="pic bar3dpic" id="bar3dFig" hidden><figcaption>Нож с боковинами в 3/4: целиком и крупно в разрезе — как свести металл</figcaption><div id="bar3dBox"></div></figure>
           <p class="note">Красная линия — досюда точить, она гравируется на ноже вместе с «ЛЕЗВИЕ» и стрелкой. Зелёный пунктир — распорка между пластинами. Клык на ноже — ограничитель: полено съезжает к руке и упирается в него. Обе сборки в одном масштабе; длина 60 / 70 / 80 меняет только рукоять.</p>
+          <figure class="pic barpic" id="barFig" hidden><figcaption>Нож с боковинами, вид с торца</figcaption><div id="barBox"></div></figure>
         </div>
         <form class="panel" id="panel" autocomplete="off" onsubmit="return false">
           <div class="row2">
             <label for="oT"><span class="lt">Толщина пластин <button type="button" class="qm" data-tip="metal" aria-label="Подсказка: толщина пластин" aria-expanded="false" aria-controls="tip">?</button></span><select id="oT"><option value="3">3 мм</option><option value="4">4 мм</option><option value="5" selected>5 мм</option><option value="6">6 мм</option><option value="7">7 мм</option><option value="8">8 мм</option><option value="9">9 мм</option><option value="10">10 мм</option></select></label>
             <label for="oK"><span class="lt">Толщина ножа <button type="button" class="qm" data-tip="knife" aria-label="Подсказка: толщина ножа" aria-expanded="false" aria-controls="tip">?</button></span><select id="oK"><option value="3">3 мм</option><option value="4">4 мм</option><option value="5">5 мм</option><option value="6">6 мм</option><option value="7">7 мм</option><option value="8">8 мм</option><option value="9">9 мм</option><option value="10" selected>10 мм</option></select></label>
+          </div>
+          <div class="edgeblock" id="edgeBlock">
+            <div class="hhead">Заточка ножа <button type="button" class="qm" data-tip="edge" aria-label="Подсказка: заточка ножа" aria-expanded="false" aria-controls="tip">?</button></div>
+            <div class="edgesum" id="edgeSum"></div>
+            <div class="epicks" id="edgePicks" role="group" aria-label="Варианты заточки"></div>
           </div>
           <div class="row2">
             <label for="oSheet"><span class="lt">Лист для пластин <button type="button" class="qm" data-tip="sheet" aria-label="Подсказка: лист для пластин" aria-expanded="false" aria-controls="tip">?</button></span><select id="oSheet"><option value="1000x2000">1000 × 2000</option><option value="1250x2500" selected>1250 × 2500</option><option value="1500x3000">1500 × 3000</option><option value="1500x6000">1500 × 6000</option><option value="own">Свой размер</option></select></label>
@@ -84,20 +91,14 @@
             <label for="oPlay"><span class="lt">Ход ножа, мм <button type="button" class="qm" data-tip="play" aria-label="Подсказка: ход ножа" aria-expanded="false" aria-controls="tip">?</button></span><input class="inp" id="oPlay" type="number" min="1" max="6" step="0.5" value="3"></label>
             <p class="gapline"><b id="gapNow">щель 13 мм</b><small>ход обычно 2–3</small></p>
           </div>
-          <div class="row2 playrow">
-            <label for="oEdge"><span class="lt">Кромка заточки, мм <button type="button" class="qm" data-tip="edge" aria-label="Подсказка: кромка заточки" aria-expanded="false" aria-controls="tip">?</button></span><input class="inp" id="oEdge" type="number" min="4" max="24" step="0.5" placeholder="16"></label>
-            <p class="gapline"><b id="edgeNow">угол 35°</b><small>пусто — по расчёту</small></p>
-          </div>
           <div class="hlist">
-            <div class="hhead">Ручки <button type="button" class="qm" data-tip="handles" aria-label="Подсказка: ручки" aria-expanded="false" aria-controls="tip">?</button> <small>тип · профиль · длина · сужение · штук · боковины</small></div>
+            <div class="hhead">Ручки <button type="button" class="qm" data-tip="handles" aria-label="Подсказка: ручки" aria-expanded="false" aria-controls="tip">?</button> <small>тип · профиль · длина · сужение · штук</small></div>
             <div id="hrows"></div>
             <button type="button" id="hAdd" class="addbtn">+ ручка</button>
             <p class="warn" id="handWarn" hidden></p>
           </div>
-          <div class="row2 playrow">
-            <label for="oBars"><span class="lt">Полосок, шт <button type="button" class="qm" data-tip="bars" aria-label="Подсказка: полоски боковин" aria-expanded="false" aria-controls="tip">?</button></span><input class="inp" id="oBars" type="number" min="0" step="1" value="0"></label>
-            <button type="button" id="barsAuto" class="addbtn" hidden>по ножам</button>
-          </div>
+          <hr>
+          <label for="oBars"><span class="lt">Полоска для расширения ножа, шт <button type="button" class="qm" data-tip="bars" aria-label="Подсказка: полоска для расширения ножа" aria-expanded="false" aria-controls="tip">?</button></span><span class="barsin"><input class="inp" id="oBars" type="number" min="0" step="1" value="0"><small id="barsNow">2 на один нож, он станет 20 мм</small></span></label>
           <p class="warn" id="barsWarn" hidden></p>
           <p class="note">Комплект на стену: 2 пластины, 1 нож с ручкой, 3 уха, 1 распорка; боковины «под колун» — по желанию, по 2 полоски на нож. Пластины, уши, распорка и полоски режутся из одного листа, нож — из своего: два расчёта, два DXF. Толщины одинаковые — один общий.</p>
         </form>
@@ -137,6 +138,12 @@
       <p class="tabnote">Нож в разрезе, лезвие вниз, все в одном масштабе. Красное — угол и линия, где кончается заточка, синее — ширина кромки, мм. «Ваш нож» — по толщине и кромке из вкладки «Заказ».</p>
       <div class="sharps" id="sharpBox"></div>
       <p class="sharpnote">Точить с двух сторон. Линия на ноже только с одной, вторую разметьте сами.</p>
+      <h2 class="sharph">Нож с боковинами</h2>
+      <p class="tabnote">Если привариваете полоски для расширения ножа. Толщины и линия заточки — из вкладки «Заказ», ручка — первая в заказе.</p>
+      <div class="earrow" id="sharpBars">
+        <figure class="pic barpic"><figcaption>Вид с торца</figcaption><div class="white" id="sharpEnd"></div></figure>
+        <figure class="pic bar3dpic"><figcaption>В 3/4: целиком и крупно в разрезе — как свести металл</figcaption><div id="sharp3d"></div></figure>
+      </div>
     </div>
 
     <div class="tabpane" id="tab-joint" role="tabpanel" aria-labelledby="t-joint" hidden>
@@ -163,26 +170,27 @@
     </div>
   </section>
 </div>
-<script src="../editor/common/calc.js?v=2026-12-27c"></script>
-<script src="js/geom.js?v=2026-12-27c"></script>
-<script src="js/logo.js?v=2026-12-27c"></script>
-<script src="js/engrave.js?v=2026-12-27c"></script>
-<script src="js/nest.js?v=2026-12-27c"></script>
-<script src="js/columns.js?v=2026-12-27c"></script>
-<script src="js/strip.js?v=2026-12-27c"></script>
-<script src="js/turn.js?v=2026-12-27c"></script>
-<script src="js/rows.js?v=2026-12-27c"></script>
-<script src="js/search.js?v=2026-12-27c"></script>
-<script src="js/pack.js?v=2026-12-27c"></script>
-<script src="js/dxf.js?v=2026-12-27c"></script>
-<script src="js/order.js?v=2026-12-27c"></script>
-<script src="js/calc-run.js?v=2026-12-27c"></script>
-<script src="js/view.js?v=2026-12-27c"></script>
-<script src="js/ear.js?v=2026-12-27c"></script>
-<script src="js/sharp.js?v=2026-12-27c"></script>
-<script src="js/drawing.js?v=2026-12-27c"></script>
-<script src="js/joint.js?v=2026-12-27c"></script>
-<script src="js/tips.js?v=2026-12-27c"></script>
-<script src="js/ui.js?v=2026-12-27c"></script>
+<script src="../editor/common/calc.js?v=2026-12-27g"></script>
+<script src="js/geom.js?v=2026-12-27g"></script>
+<script src="js/logo.js?v=2026-12-27g"></script>
+<script src="js/engrave.js?v=2026-12-27g"></script>
+<script src="js/nest.js?v=2026-12-27g"></script>
+<script src="js/columns.js?v=2026-12-27g"></script>
+<script src="js/strip.js?v=2026-12-27g"></script>
+<script src="js/turn.js?v=2026-12-27g"></script>
+<script src="js/rows.js?v=2026-12-27g"></script>
+<script src="js/search.js?v=2026-12-27g"></script>
+<script src="js/pack.js?v=2026-12-27g"></script>
+<script src="js/dxf.js?v=2026-12-27g"></script>
+<script src="js/order.js?v=2026-12-27g"></script>
+<script src="js/calc-run.js?v=2026-12-27g"></script>
+<script src="js/view.js?v=2026-12-27g"></script>
+<script src="js/ear.js?v=2026-12-27g"></script>
+<script src="js/sharp.js?v=2026-12-27g"></script>
+<script src="js/drawing.js?v=2026-12-27g"></script>
+<script src="js/bar3d.js?v=2026-12-27g"></script>
+<script src="js/joint.js?v=2026-12-27g"></script>
+<script src="js/tips.js?v=2026-12-27g"></script>
+<script src="js/ui.js?v=2026-12-27g"></script>
 </body>
 </html>
