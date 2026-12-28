@@ -4,7 +4,7 @@
    место занято, если хоть в одной точке её оси до металла меньше половины ширины с зазором. Что сетка не отсеяла, проверяется по контурам (groupOK) */
 const HOLE_CELL=2.5;     // шаг мест и сетки расстояний, мм
 const HOLE_EDGE=100;     // кромка длиннее — направление, вдоль которого ложится мелочь, мм
-const PRESS_ROUNDS=12,PRESS_LOOPS=40;   // проходов сдвига подряд; кругов «сдвинуть, переложить, сузить»
+const PRESS_ROUNDS=40,PRESS_LOOPS=40;   // проходов сдвига подряд; кругов «сдвинуть, переложить, сузить»
 const isSmall=i=>i.kind==='ear'||i.kind==='strut';
 // направления мелочи: 0, 90° и прямые кромки лежащих крупных деталей, целые градусы 0…180
 function holeAngles(L,byId){const S=new Set([0,90]);L.forEach(it=>{if(!isSmall(byId.get(it.id)))it.pts.forEach((a,i)=>{const b=it.pts[(i+1)%it.pts.length],x=b[0]-a[0],y=b[1]-a[1];if(Math.hypot(x,y)>HOLE_EDGE)S.add(Math.round(Math.atan2(y,x)*180/Math.PI+360)%180);});});return [...S];}

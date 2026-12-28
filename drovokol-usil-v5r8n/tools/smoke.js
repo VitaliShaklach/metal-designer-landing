@@ -1,9 +1,9 @@
-// проверка ядра усиленного дровокола в Node: node drovokol-usil-v5r8n/tools/smoke.js [geom|order|nest|lay|pics] [k/n], без аргумента — всё; k/n — своя доля долгих проверок раскладки, чтобы гнать часть в несколько процессов
+// проверка ядра усиленного дровокола в Node: node drovokol-usil-v5r8n/tools/smoke.js [geom|order|nest|lay|hand|pics] [k/n], без аргумента — всё; k/n — своя доля долгих проверок раскладки, чтобы гнать часть в несколько процессов
 // Файлы js/ склеиваются и исполняются в области одной функции (как у Дровокола: в vm раскладка в ~17 раз медленнее). run(s) — прямой eval в этой области.
 // Сами алгоритмы раскладки (столбцы, полоса, серия, перебор) проверяет smoke Дровокола: файлы здесь те же байт в байт, это сверяет часть geom
 const fs=require('fs'),path=require('path'),P=__dirname+'/../js/';
-const FILES=['geom','logo','engrave','nest','columns','strip','turn','rows','search','pack','corner','press','lay','dxf','order','calc-run','view','ear','sharp','drawing','bar3d','play','bar-play','strut-play','stage','bar-scene','joint','tips','blocks'];
-const PARTS=['geom','order','nest','lay','pics'],WANT=process.argv[2],[SHARD,SHARDS]=(process.argv[3]||'1/1').split('/').map(Number);
+const FILES=['geom','logo','engrave','nest','columns','strip','turn','rows','search','pack','corner','press','pattern','lay','dxf','order','calc-run','view','ear','sharp','drawing','bar3d','play','bar-play','strut-play','stage','bar-scene','joint','tips','blocks'];
+const PARTS=['geom','order','nest','lay','hand','pics'],WANT=process.argv[2],[SHARD,SHARDS]=(process.argv[3]||'1/1').split('/').map(Number);
 if(WANT&&!PARTS.includes(WANT)){console.error('нет такой части: '+WANT+', есть '+PARTS.join(', '));process.exit(2);}
 const part=(name,fn)=>{if(!WANT||WANT===name){console.log('— '+name);fn();}};
 const run=new Function(FILES.map(f=>fs.readFileSync(P+f+'.js','utf8')).join('\n;\n')+'\n;return s=>eval(s);')();
@@ -141,6 +141,8 @@ const edges=job((t,d,id)=>{const [a,b,e,f]=rules(t,d,id);ok(Math.abs(a-b)<=10&&M
 // обрезок размером с «Занято» принимает тот же заказ; второй расчёт кладёт так же
 const takes=job((t,d,id,place='left')=>{const q=ORD(d,place),r=run(`runOrder(${q},'${id}')`),[a,b]=r.stats.box,own=id==='knife'?`kSheet:'own',kSW:${a},kSL:${b}`:`sheet:'own',sw:${a},sl:${b}`,z=run(`runOrder(${ORD([d,own].filter(Boolean).join(),place)},'${id}')`),pos=x=>JSON.stringify(x.sheets.map(s=>s.items.map(i=>i.tr)));
   ok(z.sheets.length===1&&!z.too.length&&pos(run(`runOrder(${q},'${id}')`))===pos(r),`${t}, ${place}: обрезок ${a} × ${b} принимает, второй расчёт тот же`);});
+// числа из таблиц спеки: [заказ, правка заказа, листов, полоса, высота или 0]
+const norm=(id,T)=>T.forEach(job(([t,d,n,w,h])=>{const r=run(`runOrder(${ORD(d)},'${id}')`),[a,b]=r.stats.box;ok(r.sheets.length===n&&!r.too.length&&a<=w&&(!h||b<=h),`${t}: ${a} × ${b}, листов ${r.sheets.length} — должно ${n} / ${w}${h?' × '+h:''}`);}));
 
 /* ---------- свой угол, прижим, выбор ---------- */
 part('lay',()=>{
@@ -150,6 +152,15 @@ part('lay',()=>{
   ok(pick(C(205,1000,true),C(198,1230,true),C(189,1230,false))===1,'выбор: 10 мм считаются от самой узкой из всех, а не от соседней');}
 edges('комплект, пластины','','plates');edges('комплект, нож','','knife');edges('смешанный, пластины',MIX,'plates');edges('смешанный, ножи',MIX,'knife');
 rules('обрезок 300 × 2000 стоймя',"sheet:'own',sw:300,sl:2000,platesL:2,platesR:2,ears:6",'plates');rules('обрезок 300 × 2000, ножи',"kSheet:'own',kSW:300,kSL:2000,"+HS(KH('B',2)),'knife');
+});
+
+/* ---------- ручки узором ---------- */
+part('hand',()=>{
+{const B=(n,len)=>HS(KH('B',n,len)),AB=HS(KH('A',4),KH('B',4)),R=(d,place)=>run(`runOrder(${ORD(d,place)},'knife')`),tilts=r=>new Set(r.sheets[0].items.map(a=>Math.round((Math.atan2(a.tr.s,a.tr.c)*180/Math.PI+360)%180*10))).size;
+  norm('knife',[['4 ручки 80',B(4),1,267,1149],['5 ручек 80',B(5),1,331,1164],['8 ручек 80',B(8),1,447,1160],['15 ручек 80',B(15),1,787,1164],['15 ручек 70',B(15,70),1,687,0],['15 ручек 60',B(15,60),1,588,0],['50 ручек 80',B(50),1,2348,1160],['100 ручек 80',B(100),2,2257,1160],['4 A + 4 B',AB,1,475,0],['15 ручек 80, зазор 10','gap:10,'+B(15),1,857,0]]);
+  const low=R(B(15),'bottom').stats.box[1];ok(low<=450,`15 ручек 80 вдоль низа: ${low} ≤ 450`);ok(tilts(R(B(15)))===1&&tilts(R(B(15,70)))===1,'15 ручек: наклон у всех один');
+  edges('15 ручек',B(15),'knife');edges('50 ручек',B(50),'knife');edges('4 A + 4 B',AB,'knife');takes('15 ручек',B(15),'knife');takes('4 A + 4 B',AB,'knife','right');
+  const small="kSheet:'own',kSW:500,kSL:650,"+HS(KH('B',1),KH('B',2,60)),r=R(small);rules('ручка 80 не влезает на 500 × 650',small,'knife');ok(r.too.join()==='B1-80п'&&r.stats.byKind['B1-60п']===2,'не влезла только ручка 80, две по 60 лежат');}
 });
 
 /* ---------- картинки, чертежи, подсказки ---------- */
