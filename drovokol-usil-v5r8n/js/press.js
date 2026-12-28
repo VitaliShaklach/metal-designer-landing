@@ -30,15 +30,16 @@ function holePoses(o,angs){const b=bbOf(o.pts),W=b[2]-b[0],H=b[3]-b[1],r=Math.mi
     // концы оси первыми: они чаще заняты
     I.sort((p,z)=>Math.hypot(z[0]-q.bb[2]/2,z[1]-q.bb[3]/2)-Math.hypot(p[0]-q.bb[2]/2,p[1]-q.bb[3]/2));
     return {g,r,I,G:[{Q:q.pts,w:q.bb[2],h:q.bb[3],dx:0,dy:0}],w:q.bb[2],h:q.bb[3],c:Math.cos(deg(g)),s:Math.sin(deg(g))};});}
-/* самое низкое место (потом самое левое) для положений A среди лежащих S: правый край не дальше xe, низ ниже ye, верх не выше top → {a, p} или null.
+/* самое низкое место (потом самое левое) для положений A среди лежащих S: правый край не дальше xe (число или функция от низа места, с высотой не растёт),
+   низ ниже ye, верх не выше top → {a, p} или null.
    Места — через HOLE_CELL от отступа и вплотную к правому и верхнему пределу. ptr — Map положение → строка, с которой продолжать:
    лист только заполняется, ниже свободного уже не появится */
-function holeSpot(F,S,A,xe,ye,top,gap,margin,ptr){const C=HOLE_CELL,{d,nx}=F,e=1e-6;let best=null;
-  for(const a of A){const X=xe-a.w,Y=top-a.h;if(X<margin-e||Y<margin-e)continue;const need=a.r+gap,nc=Math.floor((X-margin+e)/C)+1;
+function holeSpot(F,S,A,xe,ye,top,gap,margin,ptr){const C=HOLE_CELL,{d,nx}=F,e=1e-6,lim=typeof xe==='function'?xe:()=>xe;let best=null;
+  for(const a of A){const Y=top-a.h;if(lim(margin)-a.w<margin-e||Y<margin-e)continue;const need=a.r+gap;
     // точки оси от угла габарита: ближайший узел и порог в нём (расстояние между точками меняется не больше, чем на сдвиг)
     const O=(x0,y0)=>a.I.map(([u,v])=>{const p=(x0+u)/C,q=(y0+v)/C,i=Math.round(p),j=Math.round(q);return [j*nx+i,Math.min(F.R,need)-Math.hypot(p-i,q-j)*C-1e-3];});
-    const free=(x,y,T,k)=>{for(const [o,t] of T)if(d[o+k]<t)return null;for(const z of [0,.8,-.8]){const v=x+z;if(v>=margin-e&&v<=X+e&&groupOK(a.G,[v,y],gap,S))return [v,y];}return null;};
-    const row=(y,T,k0)=>{for(let i=0;i<nc;i++){const q=free(margin+i*C,y,T,k0+i);if(q)return q;}return free(X,y,O(X,y),0);};
+    const free=(x,y,T,k,X)=>{for(const [o,t] of T)if(d[o+k]<t)return null;for(const z of [0,.8,-.8]){const v=x+z;if(v>=margin-e&&v<=X+e&&groupOK(a.G,[v,y],gap,S))return [v,y];}return null;};
+    const row=(y,T,k0)=>{const X=lim(y)-a.w,nc=Math.floor((X-margin+e)/C)+1;if(X<margin-e)return null;for(let i=0;i<nc;i++){const q=free(margin+i*C,y,T,k0+i,X);if(q)return q;}return free(X,y,O(X,y),0,X);};
     const T=O(margin,margin);let j=ptr&&ptr.get(a)||0,hit=null;
     for(;;j++){const y=margin+j*C;if(y>Y+e||y>=ye||best&&y>best.p[1]+e)break;hit=row(y,T,j*nx);if(hit)break;}
     if(ptr)ptr.set(a,j);
@@ -63,20 +64,20 @@ function* holesGen(L,small,w,h,gap,margin,byId){const S=[...L],F=holeField(S,w,h
 
 /* прижим: 1) снизу вверх каждая деталь вниз и влево до касания; 2) мелочь, которой есть место левее неё или ниже неё и не правее, — туда;
    3) мелочь, которая задаёт правый край полосы, — внутрь, если влезает вся. Что-то сдвинулось — сначала. Детали и их число прежние */
-function* pressGen(L,w,h,gap,margin,byId){let S=[...L];const small=S.filter(i=>isSmall(byId.get(i.id))),few=small.length<=60,top=h-margin,angs=holeAngles(L,byId),poses=new Map(),R=holeReach(small.map(i=>byId.get(i.id)),gap);
+function* pressGen(L,w,h,gap,margin,byId){let S=[...L];const small=S.filter(i=>isSmall(byId.get(i.id))),top=h-margin,angs=holeAngles(L,byId),poses=new Map(),R=holeReach(small.map(i=>byId.get(i.id)),gap);
   const posesOf=o=>{if(!poses.has(o.no))poses.set(o.no,holePoses(o,angs));return poses.get(o.no);},name=i=>byId.get(i.id).no;
-  const push=function*(){for(let k=0;k<PRESS_ROUNDS;k++){let d=0;S.sort((a,b)=>a.bb[1]-b.bb[1]||a.bb[0]-b.bb[0]);
-      for(let i=0;i<S.length;i++){if(i%20===0)yield;const it=S[i],[x,y,x1,y1]=it.bb,G=[{Q:it.pts.map(p=>[p[0]-x,p[1]-y]),w:x1-x,h:y1-y,dx:0,dy:0}],O=S.filter(o=>o!==it);let p=slideFar(G,[x,y],1,margin,gap,O);p=slideFar(G,p,0,margin,gap,O);
-        const m=x-p[0]+y-p[1];if(m>1e-4){S[i]=moveItem(it,p[0]-x,p[1]-y);d+=m;}}
-      if(d<.05)break;}};
+  const push=function*(){let was=null;for(let k=0;k<PRESS_ROUNDS;k++){let d=0;const now=[];   // was, now — что сдвинулось в прошлом и в этом проходе: остальное пробовать незачем
+      S.sort((a,b)=>a.bb[1]-b.bb[1]||a.bb[0]-b.bb[0]);
+      for(let i=0;i<S.length;i++){if(i%20===0)yield;const it=S[i],[x,y,x1,y1]=it.bb,near=o=>o.bb[0]<x1+gap&&o.bb[1]<y1+gap;if(was&&!was.some(near)&&!now.some(near))continue;const G=[{Q:it.pts.map(p=>[p[0]-x,p[1]-y]),w:x1-x,h:y1-y,dx:0,dy:0}],O=S.filter(o=>o!==it);let p=slideFar(G,[x,y],1,margin,gap,O);p=slideFar(G,p,0,margin,gap,O);
+        const m=x-p[0]+y-p[1];if(m>.01){S[i]=moveItem(it,p[0]-x,p[1]-y);d+=m;now.push(S[i]);}}
+      if(d<.2)break;was=now;}};
   // переложить it в место q; F — сетка
   const move=(F,it,q)=>{const O=S.filter(o=>o!==it),n=holePlace(byId.get(it.id),q,O,margin,gap);S=[...O,n];holeClear(F,it,S);};
   const inside=function*(){let moved=0;if(!small.length)return 0;const F=holeField(S,w,h,R),names=[...new Set(small.map(name))],most=4*small.length+20;
-    // место для it левее неё на любой высоте или ниже неё и не правее
-    const better=it=>{const A=posesOf(byId.get(it.id));return holeSpot(F,S,A,it.bb[2],it.bb[1]-4.9,top,gap,margin)||holeSpot(F,S,A,it.bb[0],Infinity,top,gap,margin);};
-    for(const n of names)while(moved<most){yield;const A=S.filter(i=>isSmall(byId.get(i.id))&&name(i)===n),hi=A.reduce((p,q)=>q.bb[1]>p.bb[1]?q:p),rt=A.reduce((p,q)=>q.bb[0]>p.bb[0]?q:p);let hit=null;
-        for(const it of few?[hi,rt,...A]:[hi,rt]){const q=better(it);if(q){hit=[it,q];break;}}
-        if(!hit)break;move(F,...hit);moved++;}
+    // место, куда просится хоть одна деталь вида: левее неё на любой высоте или ниже неё и не правее. Одним проходом: предел ширины на высоте y — самый большой из пределов
+    for(const n of names)while(moved<most){yield;const A=S.filter(i=>isSmall(byId.get(i.id))&&name(i)===n).sort((a,b)=>b.bb[1]-a.bb[1]),left=Math.max(...A.map(i=>i.bb[0])),E=[];let m=left;for(const i of A){m=Math.max(m,i.bb[2]);E.push([i.bb[1]-4.9,m]);}
+        const lim=y=>{let v=left;for(const [u,x] of E){if(u<=y)break;v=x;}return v;},q=holeSpot(F,S,posesOf(byId.get(A[0].id)),lim,Infinity,top,gap,margin);if(!q)break;
+        const xr=q.p[0]+q.a.w-1e-5,it=A.find(i=>i.bb[1]-4.9>q.p[1]&&i.bb[2]>=xr)||A.reduce((a,b)=>b.bb[0]>a.bb[0]?b:a);move(F,it,q);moved++;}
     return moved;};
   // мелочь с правого края — внутрь: сразу до края остального, до половины, на 1 мм; порядок — сверху вниз, снизу вверх и как лежит в раскладке
   const narrow=function*(){const X=rightOf(S),E=S.filter(i=>i.bb[2]>X-1);if(!E.every(i=>isSmall(byId.get(i.id))))return false;const K=S.filter(i=>!E.includes(i)),k=rightOf(K);

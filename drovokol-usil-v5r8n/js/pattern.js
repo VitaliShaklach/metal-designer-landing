@@ -20,10 +20,10 @@ function patPairs(P,gap){const key=gap+'|'+P.map(p=>p.map(v=>v.toFixed(2)).join(
   for(const b of [90,-90])for(let t=-PAT.tilt;t<=PAT.tilt;t+=PAT.turn){const c=Math.cos(deg(b+t)),s=Math.sin(deg(b+t)),q=orientAt(P,false,c,s),A={b,t,c,s,pts:q.pts,w:q.bb[2],h:q.bb[3],...patProfile([q.pts],q.bb[3],gap)};A.self=patDist(A,A,0);S.push(A);}
   for(const A of S)for(const B of S){if(A.t!==B.t)continue;for(let k=-Math.floor(A.h/PAT.st);k<=Math.floor(A.h/PAT.st);k++){const x=patDist(A,B,k);if(x<-A.w)continue;const D=Math.max(A.self,B.self,x+patDist(B,A,-k)),dy=k*PAT.st;if(D>0&&D<1e8)R.push({A,B,x,dy,D,h:Math.max(A.h,dy+B.h)-Math.min(0,dy)});}}
   const r={S,R};PATS.set(key,r);return r;}
-// длина n ручек узором q
-const patLen=(q,n)=>{const k=n>>1,lo=n>1?Math.min(0,q.x):0;return n===1?q.A.w:(n%2?Math.max(k*q.D+q.A.w,(k-1)*q.D+q.x+q.B.w):(k-1)*q.D+Math.max(q.A.w,q.x+q.B.w))-lo;};
+// длина n ручек узором q; {x, D} — сдвиги: по профилям (сам q) или точные (patExact)
+const patLen=(q,n,{x,D}=q)=>{const k=n>>1,lo=n>1?Math.min(0,x):0;return n===1?q.A.w:(n%2?Math.max(k*D+q.A.w,(k-1)*D+x+q.B.w):(k-1)*D+Math.max(q.A.w,x+q.B.w))-lo;};
 /* длина по профилям чуть расходится с точной: у самого предела h (в 1,5 мм) узор сначала доводится до точного. Так обрезок «в обрез» принимает то, что на него ложится */
-function patFits(q,n,h,gap){const l=patLen(q,n);if(l>h+1.5)return false;if(l<=h-1.5)return true;if(n>1)patExact(q,gap);return patLen(q,n)<=h+1e-6;}
+function patFits(q,n,h,gap){const l=patLen(q,n);if(l>h+1.5)return false;if(l<=h-1.5)return true;return patLen(q,n,n>1?patExact(q,gap):q)<=h+1e-6;}
 // самые узкие из C [{len, h}]: от узкого к широкому, каждый следующий ниже прежних, до PAT.more мм от самого узкого
 function patFront(C){const m=Math.min(...C.map(c=>c.len)),F=[];let hm=Infinity;for(const c of C.filter(c=>c.len<=m+PAT.more).sort((a,b)=>a.len-b.len||a.h-b.h))if(c.h<hm-1){F.push(c);hm=c.h;}return F;}
 /* узоры для n ручек с контуром P на листе высотой h: [{len, h, lie, parts}] от узкого к широкому. parts — куски слева направо:
@@ -36,19 +36,19 @@ function patternBlocks(P,n,h,gap,margin){const H=h-2*margin,{S,R}=patPairs(P,gap
     for(const q of R){for(let f=1;f<=n&&f*(q.h+gap)-gap<=H;f++)add(patLen(q,Math.ceil(n/f)),f*(q.h+gap)-gap,()=>({q,n,floors:f}));
       if(q.h<=m+PAT.more&&patFits(q,n,H,gap))add(q.h,patLen(q,n),()=>({q,n,lie:true}));}
     if(!C.length)return [];const F=patFront(C);
-    F.forEach(c=>{const p=c.parts[0];patExact(p.q,gap);if(p.lie)c.h=patLen(p.q,n);else c.len=patLen(p.q,Math.ceil(n/p.floors));});return patFront(F);};
+    F.forEach(c=>{const p=c.parts[0],z=patExact(p.q,gap);if(p.lie)c.h=patLen(p.q,n,z);else c.len=patLen(p.q,Math.ceil(n/p.floors),z);});return patFront(F);};
   let C=plain(n);
   // полные стопки лёжа, остаток — чем у́же
   let cap=0;for(const q of R)while(patFits(q,cap+1,H,gap))cap++;
   if(cap>1&&n>cap){let q0=null;for(const q of R)if((!q0||q.h<q0.h)&&patFits(q,cap,H,gap))q0=q;
-    for(let k=1;k*cap<=n&&k<=8;k++){const r=n-k*cap,full=Array.from({length:k},()=>({q:q0,n:cap,lie:true})),w=k*(q0.h+gap),top=patLen(q0,cap);
+    for(let k=1;k*cap<=n&&k<=8;k++){const r=n-k*cap,full=Array.from({length:k},()=>({q:q0,n:cap,lie:true})),w=k*(q0.h+gap),top=patLen(q0,cap,patExact(q0,gap));
       if(!r)C.push({len:w-gap,h:top,lie:true,parts:full});else plain(r).slice(0,4).forEach(b=>C.push({len:w+b.len,h:Math.max(top,b.h),lie:true,parts:[...full,...b.parts]}));}}
   C=C.length?patFront(C):[];memo.set(key,C);return C;}
 // сдвинуть контур Q вправо от x мелкими шагами, пока не станет не ближе gap ко всем контурам L; dy — его высота
 function patClear(Q,x,dy,L,gap){const [,,w,h]=bbOf(Q),N=L.map(P=>({pts:P,bb:bbOf(P)}));for(let i=0;i<4000&&N.some(o=>tooClose(Q,w,h,x,dy,o,gap));i++)x+=.05;return x;}
-// точные сдвиги узора: x второй ручки и шаг пары D — по отдельности, иначе они растут вместе
-function patExact(q,gap){if(q.ex)return q;const A=q.A.pts,B=q.B.pts,sh=(P,x,y)=>P.map(p=>[p[0]+x,p[1]+y]),x=patClear(B,q.x-1.5,q.dy,[A],gap);
-  const D=Math.max(patClear(A,q.D-1.5,0,[A,sh(B,x,q.dy)],gap),patClear(B,x+q.D-1.5,q.dy,[sh(B,x,q.dy)],gap)-x);q.x=x+1e-3;q.D=D+2e-3;q.ex=true;return q;}
+// точные сдвиги узора {x, D}: x второй ручки и шаг пары D — по отдельности, иначе они растут вместе. Сам q не меняется: ответ не зависит от того, что считали раньше
+function patExact(q,gap){if(q.ex)return q.ex;const A=q.A.pts,B=q.B.pts,sh=(P,x,y)=>P.map(p=>[p[0]+x,p[1]+y]),x=patClear(B,q.x-1.5,q.dy,[A],gap);
+  const D=Math.max(patClear(A,q.D-1.5,0,[A,sh(B,x,q.dy)],gap),patClear(B,x+q.D-1.5,q.dy,[sh(B,x,q.dy)],gap)-x);return q.ex={x:x+1e-3,D:D+2e-3};}
 // один кусок узора: детали items от (0, 0); пары раздвинуты на wide
 function patPart({q,n,floors=1,lie},items,gap,wide){const {x,D}=n>1?patExact(q,gap):{x:0,D:0},per=lie?n:Math.ceil(n/floors),L=items.map((o,i)=>{const k=i%per,f=Math.floor(i/per),T=k%2?q.B:q.A;
     return layItem(o,orientAt(o.pts,false,T.c,T.s,(k>>1)*(D+wide)+(k%2?x:0),(k%2?q.dy:0)+f*(q.h+gap)));});

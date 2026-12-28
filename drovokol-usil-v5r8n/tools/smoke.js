@@ -1,9 +1,9 @@
-// проверка ядра усиленного дровокола в Node: node drovokol-usil-v5r8n/tools/smoke.js [geom|order|nest|lay|hand|pics] [k/n], без аргумента — всё; k/n — своя доля долгих проверок раскладки, чтобы гнать часть в несколько процессов
+// проверка ядра усиленного дровокола в Node: node drovokol-usil-v5r8n/tools/smoke.js [geom|order|nest|lay|hand|fill|pics] [k/n], без аргумента — всё; k/n — своя доля долгих проверок раскладки, чтобы гнать часть в несколько процессов
 // Файлы js/ склеиваются и исполняются в области одной функции (как у Дровокола: в vm раскладка в ~17 раз медленнее). run(s) — прямой eval в этой области.
 // Сами алгоритмы раскладки (столбцы, полоса, серия, перебор) проверяет smoke Дровокола: файлы здесь те же байт в байт, это сверяет часть geom
 const fs=require('fs'),path=require('path'),P=__dirname+'/../js/';
-const FILES=['geom','logo','engrave','nest','columns','strip','turn','rows','search','pack','corner','press','pattern','lay','dxf','order','calc-run','view','ear','sharp','drawing','bar3d','play','bar-play','strut-play','stage','bar-scene','joint','tips','blocks'];
-const PARTS=['geom','order','nest','lay','hand','pics'],WANT=process.argv[2],[SHARD,SHARDS]=(process.argv[3]||'1/1').split('/').map(Number);
+const FILES=['geom','logo','engrave','nest','columns','strip','turn','rows','search','pack','corner','press','pattern','fill','lay','dxf','order','calc-run','view','ear','sharp','drawing','bar3d','play','bar-play','strut-play','stage','bar-scene','joint','tips','blocks'];
+const PARTS=['geom','order','nest','lay','hand','fill','pics'],WANT=process.argv[2],[SHARD,SHARDS]=(process.argv[3]||'1/1').split('/').map(Number);
 if(WANT&&!PARTS.includes(WANT)){console.error('нет такой части: '+WANT+', есть '+PARTS.join(', '));process.exit(2);}
 const part=(name,fn)=>{if(!WANT||WANT===name){console.log('— '+name);fn();}};
 const run=new Function(FILES.map(f=>fs.readFileSync(P+f+'.js','utf8')).join('\n;\n')+'\n;return s=>eval(s);')();
@@ -161,6 +161,17 @@ part('hand',()=>{
   const low=R(B(15),'bottom').stats.box[1];ok(low<=450,`15 ручек 80 вдоль низа: ${low} ≤ 450`);ok(tilts(R(B(15)))===1&&tilts(R(B(15,70)))===1,'15 ручек: наклон у всех один');
   edges('15 ручек',B(15),'knife');edges('50 ручек',B(50),'knife');edges('4 A + 4 B',AB,'knife');takes('15 ручек',B(15),'knife');takes('4 A + 4 B',AB,'knife','right');
   const small="kSheet:'own',kSW:500,kSL:650,"+HS(KH('B',1),KH('B',2,60)),r=R(small);rules('ручка 80 не влезает на 500 × 650',small,'knife');ok(r.too.join()==='B1-80п'&&r.stats.byKind['B1-60п']===2,'не влезла только ручка 80, две по 60 лежат');}
+});
+
+/* ---------- мелочь во все дырки и рядами ---------- */
+part('fill',()=>{
+{const PS=(n,e=3*n,s=n)=>`platesL:${n},platesR:${n},ears:${e},struts:${s}`,ONE=(n,h,e,s)=>'t:10,k:10,'+PS(n,e,s)+','+HS(KH('B',h)),M62=ONE(1,15,45,0),w=d=>run(`runOrder(${ORD(d)},'plates')`).stats.box[0];
+  norm('plates',[['20 пластин и 15 ушей',PS(10,15,0),1,672,0],['5 комплектов',PS(5),1,433,0],['10 комплектов',PS(10),1,820,0],['15 комплектов',PS(15),1,1202,0]]);
+  norm('all',[['62 детали',M62,1,945,0],['2 комплекта на одном листе',ONE(2,2),1,315,0],['4 комплекта на одном листе',ONE(4,4),1,545,0]]);
+  ok(w(PS(10,15,0))===w(PS(10,0,0)),'20 пластин и 15 ушей занимают столько же, сколько 20 пластин');
+  ok(run(`runOrder(${ORD(PS(10))},'plates')`).sheets[0].items.every(a=>Math.abs(a.tr.c*a.tr.s)<1e-9),'10 комплектов: всё стоит или лежит, без наклона');
+  edges('10 комплектов',PS(10),'plates');edges('62 детали',M62,'all');takes('10 комплектов',PS(10),'plates');takes('62 детали',M62,'all','bottom');takes('4 комплекта',ONE(4,4),'all');
+  rules('зазор 6, отступ 0','gap:6,margin:0,'+PS(5),'plates');rules('зазор 20','gap:20,'+PS(3),'plates',['left']);rules('только мелочь','platesL:0,platesR:0,ears:20,struts:4,bars:6','plates');}
 });
 
 /* ---------- картинки, чертежи, подсказки ---------- */
