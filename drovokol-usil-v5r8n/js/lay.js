@@ -38,7 +38,7 @@ function* layNew(items,w,h,gap,margin,any=false){const byId=new Map(items.map(i=
     const B=[],F=full?S.slice(0,1):layThin(S);
     for(const s of F)for(let d=0;d<=(A.length&&!full&&M.length?LAY.wide:0);d++){yield;const L=d?s.wider(d):s.L;if(rightOf(L)>w-margin+1e-6)break;const q=yield* plateColsGen(L,P,w,h,gap,margin);B.push(pack(q.L,[...s.rest,...q.rest]));
       const t=A.length&&!full?topPlate(L,P,w,h,gap,margin):null;if(t){const z=yield* plateColsGen(t.L,t.rest,w,h,gap,margin);B.push(pack(z.L,[...s.rest,...z.rest]));}}
-    if(!A.length&&P.length&&!any&&itemsArea(P)<=W*H){const L=yield* layBase(P,w,h,gap,margin);if(L)B.push(pack(L,[]));}
+    if(!A.length&&P.length&&!any&&!B[0].rest.length){const L=yield* layBase(P,w,h,gap,margin);if(L)B.push(pack(L,[]));}
     B.sort((a,b)=>a.rest.length-b.rest.length||a.strip-b.strip);
     const done=B.filter(b=>!b.rest.length),put=(L,rest)=>out.push({L,rest});
     if(!M.length)B.slice(0,done.length||1).forEach(b=>put(b.L,b.rest));
@@ -63,7 +63,7 @@ function* layBoth(items,w,h,gap,margin,any=false){const R=yield* layNew(items,w,
 // из узоров S от узкого к широкому — самый узкий и дальше только заметно ниже: на 8 мм
 function layThin(S){const out=[];let t=Infinity;for(const s of S){const v=layH(s.L);if(v<=t-8){out.push(s);t=v;}}return out;}
 // пластины нынешним расчётом без перебора — вторая основа; лист лёг не так или не один — null
-// (металла больше, чем листа, — и не зовём: на сотнях пластин он считает секунды)
+// (зовём, только если столбцы пар легли на один лист: иначе он уходит в медленный перебор и на обрезке 300 × 560 считает 10 с)
 function* layBase(plates,w,h,gap,margin){const low=h>w,g=packGen(plates,Math.max(w,h),Math.min(w,h),gap,margin,low?'low':'up',{work:0,ms:5000});let v;while(!(v=g.next()).done)yield;const N=v.value;
   if(N.sheets.length!==1||N.too.length||N.W!==Math.max(w,h))return null;return N.sheets[0].items.map(i=>low?cornerIn(turnItem(i,2,N.W,N.H),'top',N.W,N.H):i);}
 // сначала «не поместилось», потом листы: меньше — лучше
@@ -82,14 +82,16 @@ function* layGen(items,W,H,gap,margin,place,lim=LIMIT){const t0=Date.now(),{dir,
     for(const r of P){const S=[];for(const L of r.sheets)S.push(yield* press(L,w,h));const box=usedBox(S[S.length-1],margin),c={sheets:S,too:r.too,W:a,H:b,w,h,box,raw:r.box,even:even(S),fresh:true};note(S.length,box[0]);out.push(c);}
     return out;};
   C.push(...(yield* fresh(W,H)));
-  // повёрнутый лист — только если на нём ложится больше деталей или листов меньше: полосы вдоль разных сторон листа не сравнить
-  if(W!==H&&!C.some(c=>c.sheets.length===1&&!c.too.length)){const m=Math.min(...C.map(many));C.push(...(yield* fresh(H,W)).filter(c=>many(c)<m));}
+  // не легло на один лист — может быть, на повёрнутом листов меньше
+  const both=W!==H&&!C.some(c=>c.sheets.length===1&&!c.too.length);if(both)C.push(...(yield* fresh(H,W)));
   // нынешний расчёт — в тех же координатах, что раньше, и с тем же пределом; его раскладка прижимается к своему углу.
-  // ms — страховка для медленного компьютера: после него ещё проверка «Занято», она не дольше того, что уже потрачено
-  const N=yield* all(packGen(items,W,H,gap,margin,dir,{...lim,ms:lim.ms-2*(Date.now()-t0)})),now={sheets:N.sheets.length,too:N.too.length,box:N.box};
+  // Дальше ещё проверка «Занято», поэтому потраченное вычитаем дважды, но не меньше половины времени — его
+  const N=yield* all(packGen(items,W,H,gap,margin,dir,{...lim,ms:Math.max(lim.ms/2,lim.ms-2*(Date.now()-t0))})),now={sheets:N.sheets.length,too:N.too.length,box:N.box};
   // «Занято» нынешнего — его собственное, уже проверенное; переложенная выше мелочь его поднимает
   if(N.sheets.length){const S=[],[w,h]=cornerSheet(place,N.W,N.H),b=flat(N.box);for(const s of N.sheets)S.push(yield* press(s.items.map(i=>cornerIn(half?turnItem(i,2,N.W,N.H):i,place,N.W,N.H)),w,h));
-    const own=usedBox(S[S.length-1],margin);C.push({sheets:S,too:N.too,W:N.W,H:N.H,box:[Math.max(b[0],own[0]),Math.max(b[1],own[1])],even:even(S)});}
+    const own=usedBox(S[S.length-1],margin),c={sheets:S,too:N.too,W:N.W,H:N.H,box:[Math.max(b[0],own[0]),Math.max(b[1],own[1])],even:even(S)};
+    // лежит лист или стоит стоймя — как у нынешнего: полосы вдоль разных сторон листа не сравнить. Другое положение — только если деталей легло больше или листов меньше
+    if(N.W!==W&&!both)C.push(...(yield* fresh(N.W,N.H)));C.push(c);const m=Math.min(...C.filter(c=>c.W===N.W).map(many));C.splice(0,C.length,...C.filter(c=>c.W===N.W||many(c)<m));}
   if(!C.length)return {...N,now};
   // обрезок a × b (рамка края) принимает заказ новым способом, как бы его ни положил sheetWH
   const takes=function*(a,b){for(const [w,h] of [[a,b],[b,a]]){const R=yield* all(layBoth(mine,w,h,gap,margin,true));if(R.some(r=>r.sheets.length===1&&!r.too.length))return true;}return false;};

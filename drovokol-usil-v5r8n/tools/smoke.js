@@ -171,6 +171,10 @@ part('fill',()=>{
   ok(w(PS(10,15,0))===w(PS(10,0,0)),'20 пластин и 15 ушей занимают столько же, сколько 20 пластин');
   ok(run(`runOrder(${ORD(PS(10))},'plates')`).sheets[0].items.every(a=>Math.abs(a.tr.c*a.tr.s)<1e-9),'10 комплектов: всё стоит или лежит, без наклона');
   edges('10 комплектов',PS(10),'plates');edges('62 детали',M62,'all');takes('10 комплектов',PS(10),'plates');takes('62 детали',M62,'all','bottom');takes('4 комплекта',ONE(4,4),'all');
+  // нынешний расчёт сам по себе, с тем же пределом: лист кладётся так же (спека, раздел 6), полоса шире максимум на 10 мм
+  const old=(d,id,p)=>run(`(()=>{const o=${ORD(d,p)},[W,H]=sheetWH(o,'${id}'),g=packGen(orderItems(o,'${id}'),W,H,o.gap,o.margin,PLACE_OF['${p}'].dir);let v;while(!(v=g.next()).done);return v.value;})()`);
+  for(const [t,d,id,...P] of [['300 × 560, 1 комплект',"sheet:'own',sw:300,sl:560,"+PS(1),'plates','left'],['300 × 2000, 2 комплекта',"sheet:'own',sw:300,sl:2000,"+PS(2),'plates','bottom','top'],['300 × 2000, 2 B-80 и 2 A-60',"kSheet:'own',kSW:300,kSL:2000,"+HS(KH('B',2),KH('A',2,60)),'knife','bottom'],['400 × 700, 3 A-60',"kSheet:'own',kSW:400,kSL:700,"+HS(KH('A',3,60)),'knife','bottom']])
+    for(const p of P)job(()=>{const r=run(`runOrder(${ORD(d,p)},'${id}')`),q=old(d,id,p),k=p==='left'?0:1;ok(r.sheets.length<q.sheets.length||r.W===q.W&&r.stats.box[k]<=q.box[k]+10,`обрезок ${t}, ${p}: лист ${r.W} × ${r.H}, полоса ${r.stats.box[k]} — у нынешнего ${q.W} × ${q.H}, ${q.box[k]}`);})();
   rules('зазор 6, отступ 0','gap:6,margin:0,'+PS(5),'plates');rules('зазор 20','gap:20,'+PS(3),'plates',['left']);rules('только мелочь','platesL:0,platesR:0,ears:20,struts:4,bars:6','plates');}
 });
 
