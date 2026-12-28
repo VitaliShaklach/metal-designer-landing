@@ -1,0 +1,44 @@
+# Сайт на GitHub Pages: всё из master, кроме закрытых страниц овчарки (#308). Локально и в репозитории они остаются.
+# Открыть страницу снова — убрать её из CLOSED (и её кнопку из шага с меню).
+name: Сайт
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  site:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Собрать сайт без закрытых страниц
+        env:
+          CLOSED: workshop-m3k8w eskizy-t8w2k prototip-r6x3d golova-p5v9n
+        run: |
+          set -euo pipefail
+          mkdir _site
+          git archive HEAD | tar -x -C _site
+          rm -rf _site/.github
+          for d in $CLOSED; do
+            test -d "_site/$d" || { echo "Нет папки $d — проверьте список CLOSED"; exit 1; }
+            rm -rf "_site/$d"
+          done
+          # кнопки «Мастерская» и «Эскизы» в меню редактора вели бы на 404
+          for d in workshop-m3k8w eskizy-t8w2k; do
+            grep -q "href=\"../$d/\"" _site/editor/index.html || { echo "В меню редактора нет кнопки на $d"; exit 1; }
+            sed -i "\|href=\"../$d/\"|d" _site/editor/index.html
+          done
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+      - id: deploy
+        uses: actions/deploy-pages@v5
