@@ -22,21 +22,22 @@ function cutStats(parts){const S={};for(const k of ['outline','holes','slots','t
   const rows=Object.values(S).filter(r=>r.n);rows.forEach(r=>{if(['text','logo','engrave'].includes(r.key))r.each=r.mm/r.n;});
   return {rows,total:rows.reduce((a,r)=>a+r.mm,0)};}
 // раскладка группы id заказа o по шагам: yield {sheets, strip} — листов и полоса последнего листа с отступом, мм, у лучшей найденной раскладки (пока её нет — 0 и null); в конце — результат
-// {sheets:[{items:[{id, name, pts, holes, cuts, engr, lab, along, tr}], used, len}], too:[name], W, H, stats:{sheets, fill, cutLen, pierces, mass, byKind, box, cuts}, empty}; W < H — лист стоит стоймя;
+// {sheets:[{items:[{id, name, pts, holes, cuts, engr, lab, along, tr}], used, len}], too:[name], W, H, stats:{sheets, fill, cutLen, pierces, mass, byKind, box, cuts}, empty, now}; W < H — лист стоит стоймя;
+// now {sheets, too, box} — сколько вышло у нынешнего расчёта (packGen) до прижима: листов, не поместилось, «Занято»;
 // box — «Занято»: [по X, по Y] последнего листа вместе с отступом, целые мм (листов нет — null)
 // детали заказа для раскладки: [{id, no, pts, flip, shape, kind, side, part}] — id по порядку, part — деталь целиком (для подписи, DXF и цифр)
 function orderItems(o,id){const items=[];orderParts(o,id).forEach(({part,n,flip})=>{for(let i=0;i<n;i++)items.push({id:items.length,no:part.name,pts:part.pts,flip,shape:part.name,kind:part.kind,side:part.side,part});});return items;}
 function* runOrderGen(o,id,lim=LIMIT){const [W0,H0]=sheetWH(o,id),items=orderItems(o,id),labs=new Map(),byId=items.map(({part})=>{if(!labs.has(part))labs.set(part,{along:labelAlong(part),lab:labelPt(part)});return {part,...labs.get(part)};});
   const empty=!items.length;
-  const {dir,half}=PLACE_OF[o.place],N=empty?{sheets:[],too:[],W:W0,H:H0,box:null}:yield* packGen(items,W0,H0,o.gap,o.margin,dir,lim),{W,H}=N;
-  const sheets=N.sheets.map(s=>({used:s.used,len:s.len,items:s.items.map(i=>half?turnItem(i,2,W,H):i).map(it=>{const {part,lab,along:g}=byId[it.id],T=q=>trPt(it.tr,q),p=g&&T(g.at),q=g&&T([g.at[0]+g.dir[0],g.at[1]+g.dir[1]]);
+  const N=empty?{sheets:[],too:[],W:W0,H:H0,box:null,now:{sheets:0,too:0,box:null}}:yield* layGen(items,W0,H0,o.gap,o.margin,o.place,lim),{W,H}=N;
+  const sheets=N.sheets.map(s=>({used:s.used,len:s.len,items:s.items.map(it=>{const {part,lab,along:g}=byId[it.id],T=q=>trPt(it.tr,q),p=g&&T(g.at),q=g&&T([g.at[0]+g.dir[0],g.at[1]+g.dir[1]]);
     return {id:it.id,name:part.name,pts:it.pts,holes:part.holes.map(h=>[...T(h),h[2]]),cuts:(part.cuts||[]).map(c=>c.map(T)),engr:(part.engr||[]).map(z=>[...T([z[0],z[1]]),...T([z[2],z[3]])]),lab:T(lab),along:g&&{at:p,dir:[q[0]-p[0],q[1]-p[1]],w:g.w,len:g.len},tr:it.tr};})}));
   const placed=sheets.flatMap(s=>s.items.map(it=>byId[it.id].part)),byKind={};
   placed.forEach(p=>{byKind[p.name]=(byKind[p.name]||0)+1;});
   const stats={sheets:sheets.length,fill:sheets.length?sheets.reduce((a,s)=>a+s.used,0)/sheets.length:0,
     cutLen:placed.reduce((a,p)=>a+partCut(p),0),pierces:placed.reduce((a,p)=>a+1+p.holes.length+(p.cuts||[]).length,0),
     mass:placed.reduce((a,p)=>a+partArea(p)*partT(o,p),0)*1e-9*STEEL,byKind,box:N.box,cuts:cutStats(placed)};
-  return {sheets,too:N.too.map(t=>byId[t.id].part.name),W,H,stats,empty};}
+  return {sheets,too:N.too.map(t=>byId[t.id].part.name),W,H,stats,empty,now:N.now};}
 function runOrder(o,id){const g=runOrderGen(o,id);let v;do{v=g.next();}while(!v.done);return v.value;}
 // итог по всем группам: листов, масса, кг, метры реза с гравировкой, мм, врезок
 const groupTotals=L=>L.reduce((a,{stats:s})=>({sheets:a.sheets+s.sheets,mass:a.mass+s.mass,cut:a.cut+s.cuts.total,pierces:a.pierces+s.pierces}),{sheets:0,mass:0,cut:0,pierces:0});

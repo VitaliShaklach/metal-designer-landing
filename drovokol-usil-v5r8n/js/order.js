@@ -11,7 +11,7 @@ const ORDER_DEFAULT={t:5,k:10,sheet:'1250x2500',sw:1250,sl:2500,kSheet:'1250x250
   ears:3,struts:1,strutL:STRUT.len,strutW:null,edge:null,bars:0,handles:[{type:'B',prof:1,len:60,form:'s',n:1}]};
 const STRUT_W=[3,30],EDGE=[4,24];   // границы своей ширины распорки и своей кромки заточки, мм
 // размещение на листе: вверх по левому | по правому краю, вдоль нижнего | верхнего края.
-// dir — какую полосу считать ('up' — вдоль левого края, 'low' — вдоль нижнего), half — повернуть готовый лист на 180°, tail — край в имени файла DXF
+// dir — какую полосу считать ('up' — вдоль левого края, 'low' — вдоль нижнего), half — нынешний расчёт (packGen) считает левый и нижний край, для правого и верхнего его лист поворачивается на 180°, потом всё прижимается к своему углу (lay.js), tail — край в имени файла DXF
 const PLACE_OF={left:{dir:'up',half:false,tail:''},right:{dir:'up',half:true,tail:'-sprava'},bottom:{dir:'low',half:false,tail:'-snizu'},top:{dir:'low',half:true,tail:'-sverhu'}};
 const PLACES=Object.keys(PLACE_OF);
 const MIN_SHEET=100;   // сторона своего листа — не меньше, мм

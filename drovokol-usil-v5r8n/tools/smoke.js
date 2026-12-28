@@ -1,9 +1,9 @@
-// проверка ядра усиленного дровокола в Node: node drovokol-usil-v5r8n/tools/smoke.js [geom|order|nest|pics], без аргумента — всё
+// проверка ядра усиленного дровокола в Node: node drovokol-usil-v5r8n/tools/smoke.js [geom|order|nest|lay|pics] [k/n], без аргумента — всё; k/n — своя доля долгих проверок раскладки, чтобы гнать часть в несколько процессов
 // Файлы js/ склеиваются и исполняются в области одной функции (как у Дровокола: в vm раскладка в ~17 раз медленнее). run(s) — прямой eval в этой области.
 // Сами алгоритмы раскладки (столбцы, полоса, серия, перебор) проверяет smoke Дровокола: файлы здесь те же байт в байт, это сверяет часть geom
 const fs=require('fs'),path=require('path'),P=__dirname+'/../js/';
-const FILES=['geom','logo','engrave','nest','columns','strip','turn','rows','search','pack','dxf','order','calc-run','view','ear','sharp','drawing','bar3d','play','bar-play','strut-play','stage','bar-scene','joint','tips','blocks'];
-const PARTS=['geom','order','nest','pics'],WANT=process.argv[2];
+const FILES=['geom','logo','engrave','nest','columns','strip','turn','rows','search','pack','corner','press','lay','dxf','order','calc-run','view','ear','sharp','drawing','bar3d','play','bar-play','strut-play','stage','bar-scene','joint','tips','blocks'];
+const PARTS=['geom','order','nest','lay','pics'],WANT=process.argv[2],[SHARD,SHARDS]=(process.argv[3]||'1/1').split('/').map(Number);
 if(WANT&&!PARTS.includes(WANT)){console.error('нет такой части: '+WANT+', есть '+PARTS.join(', '));process.exit(2);}
 const part=(name,fn)=>{if(!WANT||WANT===name){console.log('— '+name);fn();}};
 const run=new Function(FILES.map(f=>fs.readFileSync(P+f+'.js','utf8')).join('\n;\n')+'\n;return s=>eval(s);')();
@@ -111,8 +111,51 @@ run("OB=normOrder({...ORDER_DEFAULT,platesL:4,platesR:4,ears:12,struts:4,handles
 for(const place of ['left','right','bottom','top'])for(const id of ['plates','knife']){const r=run(`runOrder({...OB,place:'${place}'},'${id}')`);ok(!r.too.length&&layoutOK(r,run('OB'),id),`раскладка ${id}, ${place}: зазор и край соблюдены`);}
 });
 
+/* ---------- раскладка вниз, вверх и только потом вширь (#307): общие помощники ---------- */
+// долгая проверка: идёт, если она в своей доле; вложенная — вместе с внешней
+let jobNo=0,jobIn=false;const job=f=>(...a)=>{if(jobIn)return f(...a);if(jobNo++%SHARDS!==SHARD-1)return;jobIn=true;try{return f(...a);}finally{jobIn=false;}};
+const PL=['left','right','bottom','top'],KH=(type,n,len=80,form='s',prof=1)=>({type,prof,len,form,n}),HS=(...L)=>'handles:'+JSON.stringify(L),ORD=(d,place='left')=>`normOrder({...ORDER_DEFAULT,${d?d+',':''}place:'${place}'})`;
+const MIX='platesL:4,platesR:4,ears:12,struts:4,bars:6,'+HS(...[['A',1,60],['B',1,60],['A',3,80],['B',5,70]].flatMap(([type,prof,len])=>['t','s'].map(form=>KH(type,2,len,form,prof))));
+const GOK=run('groupOK'),box0=P=>{const b=bbox(P);return {Q:P.map(p=>[p[0]-b[0],p[1]-b[1]]),w:b[2]-b[0],h:b[3]-b[1],dx:0,dy:0};},put=(g,x,y)=>({pts:g.Q.map(p=>[p[0]+x,p[1]+y]),bb:[x,y,x+g.w,y+g.h]});
+// листы результата в рамке края: начало — нижний левый угол, полоса вверх
+const frame=(r,place)=>{const {W,H}=r,to={left:p=>p,right:([x,y])=>[W-x,y],bottom:([x,y])=>[y,x],top:([x,y])=>[H-y,x]}[place];return r.sheets.map(s=>s.items.map(a=>{const pts=a.pts.map(to);return {id:a.id,name:a.name,pts,bb:bbox(pts)};}));};
+// направления прямых кромок ручек, градусы 0…180: вдоль них ложится мелочь между ручками
+const dirs=L=>[...new Set([0,90,...L.flatMap(({pts})=>pts.flatMap((a,i)=>{const b=pts[(i+1)%pts.length],x=b[0]-a[0],y=b[1]-a[1];return Math.hypot(x,y)>100?[Math.round(Math.atan2(y,x)*180/Math.PI+360)%180]:[];}))])];
+// самое низкое место для контура под углами D: не правее xe, низ ниже ye, верх не выше top; шаг 10 × 5 мм
+const spot=(P,D,K,xe,ye,top,o)=>{const G=D.map(t=>{const c=Math.cos(t*Math.PI/180),s=Math.sin(t*Math.PI/180);return box0(P.map(([x,y])=>[c*x-s*y,s*x+c*y]));});for(let y=o.margin;y<ye;y+=5)for(const g of G)if(y+g.h<=top)for(let x=o.margin;x+g.w<=xe;x+=10)if(GOK([g],[x,y],o.gap,K))return put(g,x,y);return null;};
+// что лежит не до упора на листе высотой h: P — контуры мелочи по id, last — последний лист
+const tidy=(L,o,h,P,last)=>{const bad=[],m=o.margin,top=h-m,R=Math.max(...L.map(a=>a.bb[2])),small=a=>a.id in P,D=dirs(L.filter(a=>!small(a)));
+  for(const a of L){const g=box0(a.pts),K=L.filter(k=>k!==a);if([[a.bb[0]-5,a.bb[1]],[a.bb[0],a.bb[1]-5]].some(([x,y])=>x>=m&&y>=m&&GOK([g],[x,y],o.gap,K)))bad.push(a.name+' сдвигается');}
+  for(const n of new Set(L.filter(small).map(a=>a.name))){const A=L.filter(k=>k.name===n),hi=A.reduce((p,q)=>q.bb[1]>p.bb[1]?q:p),rt=A.reduce((p,q)=>q.bb[0]>p.bb[0]?q:p);
+    if(spot(P[hi.id],D,L,hi.bb[2],hi.bb[1]-5,top,o))bad.push('дырка под '+n);if(spot(P[rt.id],D,L,rt.bb[0],top,top,o))bad.push('левее '+n+' пусто');}
+  const E=L.filter(a=>a.bb[2]>R-1),K=L.filter(a=>!E.includes(a));if(last&&E.every(small)&&E.every(a=>{const q=spot(P[a.id],D,K,R-1,top,top,o);if(q)K.push(q);return q;}))bad.push('край полосы влезает внутрь');
+  return bad;};
+// все правила раскладки разом: t — подпись, d — заказ, id — группа; итог — размер полосы у каждого края
+const rules=job((t,d,id,places=PL)=>places.map(place=>{const q=ORD(d,place),o=run(q),r=run(`runOrder(${q},'${id}')`),I=run(`orderItems(${q},'${id}')`),P=Object.fromEntries(I.filter(i=>i.kind==='ear'||i.kind==='strut').map(i=>[i.id,i.pts])),up=place==='left'||place==='right',k=up?0:1,F=frame(r,place),n=r.now,bad=[];
+  if(!layoutOK(r,o,id))bad.push('зазор или край');if(r.sheets.reduce((a,s)=>a+s.items.length,0)+r.too.length!==I.length)bad.push('потеряна деталь');
+  if(!r.sheets.every(s=>s.items.every(a=>(I[a.id].kind!=='handle'||!a.tr.f)&&I[a.id].pts.every((p,i)=>{const z=c.trPt(a.tr,p);return near(z[0],a.pts[i][0])&&near(z[1],a.pts[i][1]);}))))bad.push('ручка перевёрнута или tr не от этого места');
+  F.forEach((L,i)=>{if([0,1].some(a=>!near(Math.min(...L.map(q=>q.bb[a])),o.margin,.06)))bad.push('не в своём углу');bad.push(...tidy(L,o,up?r.H:r.W,P,i===F.length-1));});
+  if(n.too===r.too.length&&(r.sheets.length>n.sheets||r.sheets.length===n.sheets&&r.stats.box[k]>n.box[k]+10))bad.push('хуже нынешнего');
+  ok(!bad.length,`${t}, ${place}: полоса ${r.stats.box[k]}, листов ${r.sheets.length}`+(bad.length?' — '+[...new Set(bad)].join('; '):''));return r.stats.box[k];}));
+const edges=job((t,d,id)=>{const [a,b,e,f]=rules(t,d,id);ok(Math.abs(a-b)<=10&&Math.abs(e-f)<=10,`${t}: справа как слева, сверху как снизу (${[a,b,e,f].join(', ')})`);});
+// обрезок размером с «Занято» принимает тот же заказ; второй расчёт кладёт так же
+const takes=job((t,d,id,place='left')=>{const q=ORD(d,place),r=run(`runOrder(${q},'${id}')`),[a,b]=r.stats.box,own=id==='knife'?`kSheet:'own',kSW:${a},kSL:${b}`:`sheet:'own',sw:${a},sl:${b}`,z=run(`runOrder(${ORD([d,own].filter(Boolean).join(),place)},'${id}')`),pos=x=>JSON.stringify(x.sheets.map(s=>s.items.map(i=>i.tr)));
+  ok(z.sheets.length===1&&!z.too.length&&pos(run(`runOrder(${q},'${id}')`))===pos(r),`${t}, ${place}: обрезок ${a} × ${b} принимает, второй расчёт тот же`);});
+
+/* ---------- свой угол, прижим, выбор ---------- */
+part('lay',()=>{
+{const C=(w,h,even,sheets=1,too=0)=>({box:[w,h],even,sheets:Array(sheets),too:Array(too)}),pick=(...L)=>L.indexOf(run('layPick')(L));
+  ok(pick(C(200,1230,true),C(189,1230,false))===1&&pick(C(189,1230,false),C(198,1230,true))===1,'выбор: косая у́же на 11 мм побеждает, на 9 мм — проигрывает ровной');
+  ok(pick(C(438,1228,true),C(443,1156,true))===1&&pick(C(300,1230,true,2),C(2400,1230,false))===1,'выбор: из ровных — меньше ширина × высота; меньше листов — всегда');
+  ok(pick(C(205,1000,true),C(198,1230,true),C(189,1230,false))===1,'выбор: 10 мм считаются от самой узкой из всех, а не от соседней');}
+edges('комплект, пластины','','plates');edges('комплект, нож','','knife');edges('смешанный, пластины',MIX,'plates');edges('смешанный, ножи',MIX,'knife');
+rules('обрезок 300 × 2000 стоймя',"sheet:'own',sw:300,sl:2000,platesL:2,platesR:2,ears:6",'plates');rules('обрезок 300 × 2000, ножи',"kSheet:'own',kSW:300,kSL:2000,"+HS(KH('B',2)),'knife');
+});
+
 /* ---------- картинки, чертежи, подсказки ---------- */
 part('pics',()=>{
+{const S=run('placeSheets(ORDER_DEFAULT)'),b=(A,k)=>bbox(A.find(q=>q.cls===k).pts),is=(i,...side)=>side.every(k=>near(b(S[i],'sheetbox')[k],b(S[i],'hl')[k]));
+  ok(is(0,0,1)&&is(1,2,1)&&is(2,0,1)&&is(3,0,3)&&S.every(A=>A.filter(q=>q.cls==='metal').every(q=>c.areaS(q.pts)>0)),'подсказка «Размещение»: полоса в своём углу, ручка не перевёрнута');}
 const tx=h=>[...String(h).matchAll(/<text[^>]*>([^<]*)</g)].map(m=>m[1]),cntT=(h,s)=>tx(h).filter(q=>q===s).length;
 // на виде есть все подписи L (числа — точь-в-точь, слова — внутри подписи) и нет NaN
 const has=(e,L,t)=>{let h='';try{h=run(e);}catch(x){ok(false,t+': '+x.message);return;}const miss=L.filter(v=>!tx(h).some(s=>s===v||(/[а-яё]{4}/.test(v)&&s.includes(v))));ok(!miss.length&&!/NaN|undefined/.test(h),t+(miss.length?' — нет: '+miss.join(', '):''));};

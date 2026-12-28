@@ -32,6 +32,16 @@ const STRUT_FIG={
   side:o=>{const q=strutAt(o.strutL,o.t),y=(q.y0+q.y1)/2;
     return tipSVG([platePart('R','none',o.t),rectOf(plateX(q.r1),q.y0,plateX(q.r0),q.y1,'hl')],{pad:[7,1,1,1],title:'Пластина сбоку, распорка вдоль шейки выделена',
       extra:(X,Y,fs)=>tLine(X,Y,-fs,q.y0,-fs,q.y1,'dl')+tLine(X,Y,-fs,q.y0,plateX(q.r1),q.y0,'dl')+tLine(X,Y,-fs,q.y1,plateX(q.r1),q.y1,'dl')+tTxt(X,Y,-fs*1.4,y,mmText(o.strutL)+' мм','end')});}};
+/* листы подсказки «Размещение» в порядке PLACES: [[{pts, cls}…] × 4], cls: sheetbox — лист, hl — занятая полоса, metal — ручка, три уха и две пластины.
+   Каждый край начинается в своём углу: правый — снизу справа, верхний — сверху слева. Правый и верхний — отражение левого и нижнего, поэтому туда кладутся
+   заранее отражённые контуры: на листе все детали лежат обычной стороной вверх. Ручка A, отражённая — B: излом у обеих в одну сторону листа */
+const PLACE_SHEET=[760,1250];
+function placeSheets(o){const [W,H]=PLACE_SHEET,m=10,g=5,pw=PLATE.W+o.t-1;
+  const sheet=(low,mir)=>{const C=p=>mir?p.pts.map(([x,y])=>[-x,y]):p.pts,at=(P,x,y,c=1,s=0,cls='metal')=>({pts:orientAt(P,false,c,s,x,y).pts,cls}),{len}=earPart(o.t,o.k,o.play),ear=C(earPart(o.t,o.k,o.play)),h=at(C(handlePart(mir?'B':'A',1,60,'s')),m,m,0,mir?-1:1),
+      [,,hx,hy]=bbOf(h.pts),[px,py]=low?[hx+g,m]:[m,hy+g],[sw,sh]=low?[px+2*pw+g+m,hy+m]:[2*m+2*pw+g,py+PLATE.H+m];
+    return [at(rectPts(0,0,W,H),0,0,1,0,'sheetbox'),at(rectPts(0,0,sw,sh),0,0,1,0,'hl'),h,...[0,1,2].map(i=>at(ear,m,m+i*(len+g),0,1)),...['L','R'].map((s,i)=>at(C(platePart(s,'none',o.t)),px+i*(pw+g),py))];};
+  const flip=(A,f)=>A.map(q=>({...q,pts:q.pts.map(f)}));
+  return [sheet(false,false),flip(sheet(false,true),([x,y])=>[W-x,y]),sheet(true,false),flip(sheet(true,true),([x,y])=>[x,H-y])];}
 const TIP_FIG={
   metal:o=>{const e=earPart(o.t,o.k,o.play),c=slotMid(e)[0],r=EAR.W/2,t=o.t;
     return tipSVG([{...e},rectOf(c-t/2,r-TENON.h/2,c+t/2,r+TENON.h/2,'hl')],{pad:[1,3,1,1],title:'Шип пластины в пазу уха, толщина металла выделена',
@@ -63,11 +73,9 @@ const TIP_FIG={
     return tipSVG([{...A},{...B,dy}],{pad:[3,1,1,1],title:`Ручки A и B, профиль ${p}, излом выделен`,
       extra:(X,Y,fs)=>[[A,0],[B,dy]].map(([q,k])=>tLine(X,Y,q.bladeEdge[0][0],q.bladeEdge[0][1]+k,q.bladeEdge[1][0],q.bladeEdge[1][1]+k,'blade')+`<circle cx="${f1(X(q.axis[1][0]))}" cy="${f1(Y(q.axis[1][1]+k))}" r="${f1(fs*.55)}" class="hl"/>`+tTxt(X,Y,q.axis[1][0],q.axis[1][1]+k+(q.type==='A'?1:-1)*(fs*2.4),ang)).join('')
         +tTxt(X,Y,-fs*1.2,(ay0+ay1)/2,'A','end')+tTxt(X,Y,-fs*1.2,(by0+by1)/2+dy,'B','end')});},
-  // четыре листа рядом, по краям из списка: занятая полоса выделена, в ней ручка, уши и две пластины; правый и верхний — левый и нижний, повёрнутые на 180°
-  placement:o=>{const W=760,H=1250,m=10,g=5,step=W+160,at=(P,x,y,c=1,s=0,cls='metal')=>({...orientAt(P,false,c,s,x,y),cls}),h=at(handlePart('A',1,60,'s').pts,m,m,0,1),{pts:ear,len}=earPart(o.t,o.k,o.play),L=platePart('L','none',o.t).pts,R=platePart('R','none',o.t).pts,pw=PLATE.W+o.t-1,up=h.bb[3]+g,rt=h.bb[2]+g;
-    const one=(sw,sh,px,py)=>[at(rectPts(0,0,W,H),0,0,1,0,'sheetbox'),at(rectPts(0,0,sw,sh),0,0,1,0,'hl'),h,...[0,1,2].map(i=>at(ear,m,m+i*(len+g),0,1)),at(L,px,py),at(R,px+pw+g,py)],half=A=>A.map(i=>turnItem(i,2,W,H));
-    const left=one(2*m+2*pw+g,up+PLATE.H+m,m,up),low=one(rt+2*pw+g+m,h.bb[3]+m,rt,m);
-    return tipSVG([left,half(left),low,half(low)].flatMap((A,i)=>A.map(q=>({...q,dx:i*step}))),{pad:[.3,.3,.3,1.5],title:'Четыре листа: полоса вверх по левому краю, вверх по правому, вдоль нижнего и вдоль верхнего',
+  // четыре листа рядом, по краям из списка (placeSheets): занятая полоса выделена
+  placement:o=>{const W=PLACE_SHEET[0],step=W+160;
+    return tipSVG(placeSheets(o).flatMap((A,i)=>A.map(q=>({...q,dx:i*step}))),{pad:[.3,.3,.3,1.5],title:'Четыре листа: полоса вверх по левому краю, вверх по правому, вдоль нижнего и вдоль верхнего',
       extra:(X,Y,fs)=>['слева','справа','снизу','сверху'].map((s,i)=>tTxt(X,Y,i*step+W/2,-fs*1.1,s)).join('')});}};
 const TIPS={
   metal:{name:'Толщина пластин',text:'Из этого листа режутся пластины, уши, распорка и полоски боковин. От толщины зависят длина шипов и ширина пазов в ухе'},
