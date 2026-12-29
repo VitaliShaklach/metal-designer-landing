@@ -1,5 +1,5 @@
-# Сайт на GitHub Pages: всё из master, кроме закрытых страниц овчарки (#308). Локально и в репозитории они остаются.
-# Открыть страницу снова — убрать её из CLOSED (и её кнопку из шага с меню).
+# Сайт на GitHub Pages: публикуется только то, что в списке OPEN (#308, #309). Остальное живёт в репозитории и локально.
+# Открыть страницу снова — дописать её папку в OPEN (и в SHARED то, что она берёт из других папок).
 name: Сайт
 on:
   push:
@@ -20,23 +20,26 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
-      - name: Собрать сайт без закрытых страниц
+      - name: Собрать сайт из открытых страниц
         env:
-          CLOSED: workshop-m3k8w eskizy-t8w2k prototip-r6x3d golova-p5v9n
+          OPEN: editor/mangal drovokol-q7m4z drovokol-usil-v5r8n
+          SHARED: editor/common editor/editor.css fonts vendor
         run: |
           set -euo pipefail
           mkdir _site
-          git archive HEAD | tar -x -C _site
-          rm -rf _site/.github
-          for d in $CLOSED; do
-            test -d "_site/$d" || { echo "Нет папки $d — проверьте список CLOSED"; exit 1; }
-            rm -rf "_site/$d"
-          done
-          # кнопки «Мастерская» и «Эскизы» в меню редактора вели бы на 404
-          for d in workshop-m3k8w eskizy-t8w2k; do
-            grep -q "href=\"../$d/\"" _site/editor/index.html || { echo "В меню редактора нет кнопки на $d"; exit 1; }
-            sed -i "\|href=\"../$d/\"|d" _site/editor/index.html
-          done
+          # нет папки из списка — git archive падает, на сайте остаётся прежняя версия
+          git archive HEAD $OPEN $SHARED | tar -x -C _site
+          page=_site/editor/mangal/index.html
+          old=vitalishaklach.github.io/metal-designer/mangal/
+          grep -q 'class="edbar-back"' $page || { echo "У мангала нет ссылки «Все изделия»"; exit 1; }
+          grep -q "$old" $page || { echo "У мангала нет адреса для мессенджеров"; exit 1; }
+          test -f _site/editor/mangal/img/og.png || { echo "Нет картинки мангала для мессенджеров"; exit 1; }
+          # «Все изделия» вела бы на закрытую главную; картинка для мессенджеров была на старом сайте
+          sed -i -e '/class="edbar-back"/d' -e "s|$old|vitalishaklach.github.io/metal-designer-landing/editor/mangal/|g" $page
+          # корень и editor/ открывают мангал
+          go() { printf '<!doctype html>\n<html lang="ru">\n<meta charset="utf-8">\n<meta name="robots" content="noindex">\n<title>Metal Designer</title>\n<meta http-equiv="refresh" content="0; url=%s">\n<p><a href="%s">Мангал и печь под казан</a></p>\n</html>\n' "$1" "$1"; }
+          go editor/mangal/ > _site/index.html
+          go mangal/ > _site/editor/index.html
       - uses: actions/upload-pages-artifact@v5
         with:
           path: _site
