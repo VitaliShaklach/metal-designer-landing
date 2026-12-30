@@ -1622,7 +1622,7 @@ test('хвост «ползунками», «Ширина у корня»: ши�
 });
 
 test('хвост «ползунками» растёт из крупа: просвета у корня нет, как ни двигай ползунки', () => {
-  const sets = [{}, ...Object.entries(Tail.LIMITS).flatMap(([k, [a, b]]) => [{[k]: a}, {[k]: b}])];
+  const sets = [{}, ...Object.entries(Tail.LIMITS).flatMap(([k, [a, b]]) => [{[k]: a}, {[k]: b}]), ...TRIO()];
   for (const v of ['0', '12', '26', '27', '28', '29', 'prev']) for (const [telo, l] of [[0], [-80], [80], ...(['27', '28'].includes(v) ? [[0, 'step'], [0, 'show']] : [])]) {
     const Q = sewn(vid(v), 'live'), B = bent(Q, {[axis('Туловище').id]: telo}), body = {V: l ? Bonya.legs(B, NOGI[l], v) : B, F: Q.F};
     for (const q of sets) {
@@ -1637,6 +1637,66 @@ test('хвост «ползунками» растёт из крупа: прос
   }
 });
 
+// хвост поперёк: [толщина, ширина] в месте u видимой части — 0 у крупа, 1 на конце. Режем треугольники плоскостью поперёк оси
+const PUFF = ['p1', 'p2', 'p3'], PUFF_WAS = [-237222, 144748, 177168];
+const across = (q, u) => {
+  const sh = Tail.shape(TAIL, q), T = Tail.mesh(TAIL, sh), {cu} = Tail.curve(sh.ax, TAIL.sm), len = a => a.reduce((s, p, i) => i ? s + Math.hypot(p[0] - a[i - 1][0], p[1] - a[i - 1][1]) : 0, 0);
+  const root = TAIL.s0 * len(TAIL.ax) / len(sh.ax), i = Math.round(199 * (root + u * (1 - root))), [a, b] = [cu[Math.max(0, i - 8)], cu[Math.min(199, i + 8)]], n = Math.hypot(b[0] - a[0], b[1] - a[1]), dz = (b[0] - a[0]) / n, dy = (b[1] - a[1]) / n;
+  const side = p => (p[2] - cu[i][0]) * dz + (p[1] - cu[i][1]) * dy, up = p => (p[1] - cu[i][1]) * dz - (p[2] - cu[i][0]) * dy, H = [], W = [];
+  for (let f = 0; f < T.length; f += 9) for (let k = 0; k < 3; k++) {
+    const p = T.slice(f + 3 * k, f + 3 * k + 3), q = T.slice(f + 3 * ((k + 1) % 3), f + 3 * ((k + 1) % 3) + 3), s = side(p), t = side(q);
+    if (s * t > 0 || s === t) continue;
+    const c = [0, 1, 2].map(j => p[j] + (q[j] - p[j]) * s / (s - t));
+    if (Math.hypot(c[2] - cu[i][0], c[1] - cu[i][1]) < 130) { H.push(up(c)); W.push(c[0]); }      // дальше — другой конец изогнутого хвоста
+  }
+  return [H, W].map(a => Math.max(...a) - Math.min(...a));
+};
+const TRIO = () => [0, 1, 2, 3, 4, 5, 6, 7].map(b => Object.fromEntries(PUFF.map((id, j) => [id, Tail.LIMITS[id][b >> j & 1]])));      // три «Пышности» на краях: восемь сочетаний
+
+test('хвост «ползунками», «Пышность»: 100 % — хвост как был, начало у крупа и самый кончик не меняются никогда', () => {
+  const sum = q => { let h = 0; for (const x of Tail.mesh(TAIL, Tail.shape(TAIL, q))) h = (h * 31 + Math.round(x * 100)) % 1000003; return h; };
+  expect([sum({...P0}), sum({...P0, L: 93, top: -1}), sum({})]).toEqual(PUFF_WAS);      // снято до «Пышности»
+  const end = q => { const sh = Tail.shape(TAIL, q), T = Tail.mesh(TAIL, sh), P = []; for (let i = 0; i < T.length; i += 3) if (Math.hypot(T[i + 1] - sh.tip[1], T[i + 2] - sh.tip[0]) < 14) P.push([...T.slice(i, i + 3)].join()); return [...new Set(P)].sort(); };
+  expect(end(P0).length).toBeGreaterThan(2);
+  for (const q of TRIO()) {
+    expect(end({...P0, ...q}), JSON.stringify(q)).toEqual(end(P0));
+    for (const u of [.04, .08, .12]) across({...P0, ...q}, u).forEach((x, c) => expect(x / across(P0, u)[c], `${JSON.stringify(q)}: у крупа, ${u}`).toBeLessThan(1.05));      // начало не вылезает из крупа
+  }
+});
+
+test('хвост «ползунками», «Пышность»: каждый ползунок утолщает свою треть сразу в толщину и в ширину', () => {
+  const MID = [.32, .55, .8];                                // середины зон
+  PUFF.forEach((id, k) => {
+    const [lo, hi, start] = Tail.LIMITS[id];
+    expect(start, id).toBe(100);
+    expect(lo, id).toBe(100);                                // только утолщает
+    for (const x of [130, hi]) {
+      const grow = MID.map(u => { const a = across(P0, u), b = across({...P0, [id]: x}, u); return b.map((v, i) => v / a[i] - 1); }), own = grow[k];
+      for (const c of [0, 1]) {
+        expect(Math.sign(x - 100) * own[c], `${id} ${x}: своя треть, ${c ? 'ширина' : 'толщина'}`).toBeGreaterThan(Math.abs(x - 100) / 100 * .35);      // на гранях, между точками цепочек, меньше, чем по формуле (0,5–0,8)
+        grow.forEach((g, j) => { if (j !== k) expect(Math.abs(g[c]), `${id} ${x}: треть ${j + 1} меньше своей`).toBeLessThan(Math.abs(own[c]) * .6); });
+      }
+    }
+  });
+  const a = across(P0, .8), b = across({...P0, p3: 200, w: 59}, .8);      // умножается на прежние ползунки: «Ширина» вдвое меньше — и пышный низ вдвое уже
+  expect(b[1] / across({...P0, p3: 200}, .8)[1]).toBeCloseTo(.5, 1);
+  expect(b[0]).toBeGreaterThan(a[0] * 1.5);
+});
+
+test('хвост «ползунками», «Пышность»: при любых трёх числах нет ступенек и перетяжек', () => {
+  const U = Array.from({length: 41}, (_, i) => .05 + i * .0225), flat = U.map(u => across(P0, u)), [A, B, C] = PUFF.map(id => [100, 120, 150, Tail.LIMITS[id][1]]);
+  for (const x of A) for (const y of B) for (const z of C) {
+    const S = U.map(u => across({...P0, p1: x, p2: y, p3: z}, u));
+    for (const c of [0, 1]) {
+      const what = `${x} ${y} ${z}, ${c ? 'ширина' : 'толщина'}`, G = S.map((s, i) => s[c] / flat[i][c]), step = Math.max(...G.slice(1).map((g, i) => Math.abs(g - G[i])));
+      expect(step, what + ': ступенька').toBeLessThan(.25);
+      // перетяжка — место, где хвост прибавил меньше, чем по обе стороны от него; тоньше прежнего он не бывает нигде
+      expect(Math.min(...G.map((g, i) => g / Math.min(Math.max(...G.slice(0, i + 1)), Math.max(...G.slice(i))))), what + ': перетяжка').toBeGreaterThan(.9);
+      expect(Math.min(...G), what + ': тоньше прежнего').toBeGreaterThan(.98);
+    }
+  }
+});
+
 // рёбра фигуры, собранной из треугольников: у замкнутой каждое — у двух граней
 const holes = P => {
   const E = new Map(), at = i => P.slice(i, i + 3).map(x => x.toFixed(3)).join();
@@ -1646,7 +1706,7 @@ const holes = P => {
 const soup = (V, F) => F.flatMap(i => V.slice(3 * i, 3 * i + 3));
 
 test('хвост «ползунками» у 30, 31 и 32 пришит к крупу: вместе с телом дыр нет, как ни двигай ползунки', () => {
-  const P1 = {...P0, L: 93, top: -1}, sets = [{}, ...Object.entries(Tail.LIMITS).flatMap(([k, [a, b]]) => [{[k]: a}, {[k]: b}])];
+  const P1 = {...P0, L: 93, top: -1}, sets = [{}, ...Object.entries(Tail.LIMITS).flatMap(([k, [a, b]]) => [{[k]: a}, {[k]: b}]), ...TRIO()];
   for (const v of SEWN) for (const l of ['', ...BLEGS.slice(1)]) {
     const Q = sewn(vid(v), 'live'), V = l ? Bonya.legs(Q.V.slice(), NOGI[l], v) : Q.V, {F, sides, end} = Bonya.cut(Q), up = i => [V[3 * i], V[3 * i + 1] + 50, V[3 * i + 2]];
     for (const q of sets) {
@@ -1675,9 +1735,9 @@ const knob = (page, name) => row(page, name).locator('input'), says = (page, nam
 const bbox = (page, tail = false) => page.evaluate(t => { const g = (t ? dog.tail : dog).children[0].geometry; g.computeBoundingBox(); return g.boundingBox; }, tail);
 const LEGS_K = [['Длина ног', '0'], ['Высота лап', '0'], ['Передние лапы тоньше', '0'], ['Передняя нога вверху шире', '0'], ['Локоть', '0'], ['Бедро шире', '0']];
 const SABRE_K = [['Длина', '90'], ['Толщина', '80'], ['Ширина', '90'], ['Загиб кончика', '-5'], ['Шире у корня', '150'], ['Корень выше', '20']];
-const LIVE_K = [['Длина', '97'], ['Отвес сверху', '-8'], ['Назад внизу', '19'], ['Загиб кончика', '0'], ['Толщина у корня', '87'], ['Ширина у корня', '119'], ['Толщина на кончике', '52'], ['Ширина', '118']];
+const LIVE_K = [['Длина', '97'], ['Отвес сверху', '-8'], ['Назад внизу', '19'], ['Загиб кончика', '0'], ['Толщина у корня', '87'], ['Ширина у корня', '119'], ['Толщина на кончике', '52'], ['Ширина', '118'], ['Пышность начала', '100'], ['Пышность середины', '100'], ['Пышность низа', '100']];
 const SEWN_K = [['Длина', '93'], ['Отвес сверху', '-1'], ...LIVE_K.slice(2)];      // у 30–32 пришитый хвост начинает чуть короче и отвеснее
-const P0 = Object.fromEntries(LIVE_K.map(([, x], k) => [['L', 'top', 'bot', 'up', 'r', 'wr', 't', 'w'][k], +x]));      // они же — как их зовёт tail.js
+const P0 = Object.fromEntries(LIVE_K.map(([, x], k) => [['L', 'top', 'bot', 'up', 'r', 'wr', 't', 'w', ...PUFF][k], +x]));      // они же — как их зовёт tail.js
 const BODY_K = [['Туловище', '0'], ['Прогиб спины', '0'], ['Уши короче', '0'], ['Грудь меньше', '0'], ['Шея тоньше', '0'], ['Живот подтянуть', '0']];
 const HEAD_K = [['Морда уже', '0'], ['Горбинка убрать', '0'], ['Морда короче', '0'], ['Крутость морды', '0'], ['Губы раздельно', '0']];
 
@@ -1794,6 +1854,13 @@ test('ползунки: «Сбросить ползунки» возвращае
   await knob(page, 'Ширина').fill('60');
   await back('Хвост').click();
   expect(await knobs(page, 'Хвост')).toEqual(LIVE_K);
+  const was = await bbox(page, true);
+  for (const n of ['Пышность начала', 'Пышность середины', 'Пышность низа']) await knob(page, n).fill('150');
+  await expect(says(page, 'Пышность низа')).toHaveText('150 %');
+  expect((await bbox(page, true)).max.x).toBeGreaterThan(was.max.x * 1.2);
+  await back('Хвост').click();
+  expect(await knobs(page, 'Хвост')).toEqual(LIVE_K);
+  expect(await bbox(page, true)).toEqual(was);
   await opt(page, 'tail', 'sabre');
   await shown(page, B27);
   await expect(knob(page, 'Толщина')).toHaveValue('100');
