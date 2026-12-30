@@ -21,6 +21,7 @@ let want = null;                                            // что нажал
 let v = 'free', lines = false, df = false, match = 0;         // v — выбранный режим: free или снимок, на который ложится модель (side, head, b16…); match — доля совпадения с контуром на снимке
 let collar = (q => q ? q[1] || 'brown' : '')(/[?&]collar(?:=(\w+))?/.exec(location.search));      // раздел «С ошейником»: вариант WORN в ошейнике (collar.js), в ссылке — ?collar (коричневый) или ?collar=gips. Нажали номер в «Вариантах Бони» — без него
 const WORN = '32', worn = () => !!collar && !!st && own(st.model) && st.opt.muzzle === WORN;
+const asked = () => collar && !location.hash ? '#bonya-asis-live-' + WORN : location.hash;      // ссылка с ошейником, но без номера — тот вариант, на котором он есть
 const addr = id => history.replaceState(null, '', location.pathname + (worn() ? '?collar' + (collar === 'gips' ? '=gips' : '') : '') + '#' + id);
 let dir = 'side', part = 'all', left = null;                 // откуда смотрим и на что: all | head | eye; left — собака слева в «Сравнить»
 
@@ -53,8 +54,8 @@ const TAILK = [['L', 'Длина', '%', 97], ['top', 'Отвес сверху', 
   ['p1', 'Пышность начала', '%', 100], ['p2', 'Пышность середины', '%', 100], ['p3', 'Пышность низа', '%', 100]]
   .map(([id, name, unit, start]) => ({id, name, unit, start, min: Tail.LIMITS[id][0], max: Tail.LIMITS[id][1], step: 1}));
 const TP = Object.fromEntries(TAILK.map(a => [a.id, a.start]));
-// у вариантов 30–32 хвост свой: пришит к крупу (у остальных приставлен), и ползунки начинают с других значений. Что человек сдвинул сам, при смене варианта не трогаем
-const SEWN = ['30', '31', '32'], START = Object.fromEntries(SEWN.map(v => [v, {L: 93, top: -1}])), START0 = {...TP};
+// у вариантов 30–33 хвост свой: пришит к крупу (у остальных приставлен), и ползунки начинают с других значений. Что человек сдвинул сам, при смене варианта не трогаем
+const SEWN = ['30', '31', '32', '33'], START = Object.fromEntries(SEWN.map(v => [v, {L: 93, top: -1}])), START0 = {...TP};
 const starts = v => { for (const a of TAILK) { const x = (START[v] || {})[a.id] ?? START0[a.id]; if (TP[a.id] === a.start) TP[a.id] = x; a.start = x; } };
 const drop = q => { if (q) { s.remove(q); q.traverse(o => { if (o.geometry) o.geometry.dispose(); }); } };
 // собака на сцене по сетке M вместо прежней: зовём и при новом выборе, и при каждом движении ползунка
@@ -62,7 +63,7 @@ const put = M => {
   const shaped = shape(M), live = TB && st.opt.tail === 'live', sewn = live && own(st.model) && SEWN.includes(st.opt.muzzle) && Bonya.cut(M), c = worn() && Collar.mesh(shaped, sewn ? sewn.F : M.F);      // ошейник — часть фигуры: шея под ним вырезана
   drop(dog); dog = figure(c ? solid(c.body) : geo(shaped, sewn ? sewn.F : M.F, M.T)); dog.M = M;
   if (live) {
-    const d = Morph.shift(), at = i => [shaped[3 * i], shaped[3 * i + 1] - d.y, shaped[3 * i + 2] - d.z];
+    const d = Morph.shift(M), at = i => [shaped[3 * i], shaped[3 * i + 1] - d.y, shaped[3 * i + 2] - d.z];
     dog.add(dog.tail = figure(solid(Tail.mesh(TB, Tail.shape(TB, TP), sewn && {sides: sewn.sides.map(a => a.map(at)), end: at(sewn.end)})))); dog.tail.position.set(0, d.y, d.z);
   }
   if (c) { const P = [...c.band, ...c.metal], q = figure(solid(P, c.band.length / 3)); q.children[0].material = collar === 'gips' ? [skin, skin] : [strap, steel]; dog.add(q); }
@@ -87,7 +88,7 @@ const show = async (next, note = '') => {
     return;
   }
   if (want !== w) return;
-  if (st && part !== 'all') { const d = HEAD(next.model).sub(HEAD(st.model)); cam.position.add(d); oc.target.add(d); }      // крупный план — за головой новой модели
+  if (st && part !== 'all') { const d = HEAD(next).sub(HEAD(st)); cam.position.add(d); oc.target.add(d); }      // крупный план — за головой новой модели
   st = next; want = null; if (vid(st).full) num = st.opt.muzzle;
   starts(own(st.model) ? st.opt.muzzle : '');
   put(own(st.model) ? Bonya.sew(M, HV[M.telo][st.opt.tail]) : M);
@@ -105,10 +106,10 @@ const ahead = async from => {
 };
 
 // ---------- панель
-const aim = () => want ? want.st : st || Pick.parse(LIST, location.hash);      // что выбрано с учётом ещё не загруженного
+const aim = () => want ? want.st : st || Pick.parse(LIST, asked());      // что выбрано с учётом ещё не загруженного
 const choose = (key, value, on = key === 'muzzle' ? '' : collar) => { collar = on; const c = Pick.choose(LIST, aim(), key, value); show(c.st, c.note); };
 const vid = q => LIST.options.find(g => g.id === 'muzzle').items.find(i => i.id === q.opt.muzzle);      // вид морды; у номеров «Бони» есть full — «вариант 12»
-let num = '32';                                              // последний показанный номер: его возвращает «Морда Бони»
+let num = '33';                                              // последний показанный номер: его возвращает «Морда Бони»
 const button = (text, data, onclick) => { const b = el('button', {type: 'button', textContent: text, onclick}); Object.assign(b.dataset, data); return b; };
 // подпись ползунка: «+1,5 см», «−3 см», «0» — у тех, что ходят от нуля в обе стороны; у остальных — само значение: «90 %», «−5°»
 const say = ({unit, min, start}, x) => {
@@ -194,7 +195,7 @@ const free = () => {
   light(cam.position.clone().sub(oc.target)); r.setClearColor(0xdce0dd, 1);
   if (!left) { r.render(s, cam); return; }
   // камера на обе половины одна; головы у моделей на разной высоте — вблизи сдвигаем левую собаку, чтобы и её голова была посередине
-  left.position.set(0, 0, 0); if (part !== 'all') left.position.copy(HEAD(st.model)).sub(HEAD(left.model));
+  left.position.set(0, 0, 0); if (part !== 'all') left.position.copy(HEAD(st)).sub(HEAD(left.st));
   r.setScissorTest(true);
   for (const [q, x] of [[left, 0], [dog, W0]]) { left.visible = q === left; dog.visible = q === dog; r.setViewport(x, 0, W0, H0); r.setScissor(x, 0, W0, H0); r.render(s, cam); }
   r.setScissorTest(false); r.setViewport(0, 0, 2 * W0, H0);
@@ -207,7 +208,7 @@ const tag = () => {                                          // подпись �
 };
 $('cmp').onclick = () => {
   if (left) { drop(left); left = null; dog.visible = true; }
-  else if (dog) { v = 'free'; left = Object.assign(dog, {say: tag(), model: st.model}); dog = null; put(left.M); }      // снимок, который ждал свою модель, больше не ждём: он закрыл бы сравнение
+  else if (dog) { v = 'free'; left = Object.assign(dog, {say: tag(), st}); dog = null; put(left.M); }      // снимок, который ждал свою модель, больше не ждём: он закрыл бы сравнение
   draw();
 };
 
@@ -281,10 +282,10 @@ const diff = async (n, id) => {
 const DIRS = {
   side: [[-1, 0, 0], [0, 480, -100], 2900], left: [[1, 0, 0], [0, 480, -100], 2900], tq: [[-1, .22, .85], [0, 470, 0], 2700], front: [[0, .06, 1], [0, 500, 0], 2700],
   back: [[-.8, .2, -.9], [0, 470, 0], 2700], top: [[-.01, 1, 0], [0, 480, -100], 2900, [-.3, .75, .8]]};
-const HEAD = m => new THREE.Vector3(...(own(m) ? [0, 838, 555] : [0, 887, 545]));      // середина головы: у «Бони» она ниже
+const HEAD = q => new THREE.Vector3(...(own(q.model) ? [0, 838 + (vid(q).up || 0), 555] : [0, 887, 545]));      // середина головы: у «Бони» она ниже; up — на сколько мм голова этого варианта выше остальных
 const view = (d, p) => {
   dir = d; part = p;
-  const [way, mid, dist, near = way] = DIRS[d], n = new THREE.Vector3(...(p === 'all' ? way : near)).normalize(), c = p === 'all' ? new THREE.Vector3(...mid) : HEAD((st || aim()).model);
+  const [way, mid, dist, near = way] = DIRS[d], n = new THREE.Vector3(...(p === 'all' ? way : near)).normalize(), c = p === 'all' ? new THREE.Vector3(...mid) : HEAD(st || aim());
   if (p === 'eye') c.add(new THREE.Vector3(n.x > 0 ? 34 : -34, -17, 15));      // глаз — с той стороны, откуда смотрим
   oc.target.copy(c); cam.position.copy(n).multiplyScalar({all: dist, head: 760, eye: 250}[p] * (far = back())).add(c); oc.update(); draw();
 };
@@ -330,5 +331,5 @@ addEventListener('hashchange', () => { if (LIST && !((want || st) && location.ha
 (async () => {
   [LIST, CAMS, HV, NOGI, TB] = await Promise.all([...['list', 'cams', 'hvosty', 'nogi'].map(f => get(f + '.json')), get('tail.json').catch(() => null)]);      // без tail.json пропадает только хвост «ползунками»
   build(); gallery(); view(dir, part);
-  await show(Pick.parse(LIST, location.hash));
+  await show(Pick.parse(LIST, asked()));
 })().catch(() => { lost.mesh = 'Страница не загрузилась, обновите её.'; tell(); });

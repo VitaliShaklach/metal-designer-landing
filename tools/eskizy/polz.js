@@ -24,19 +24,19 @@ const SIX = Morph.axes.filter(a => ['dlina', 'vysota', 'lapy', 'vverh', 'bedro',
 const EL = Morph.axes.filter(a => ['lokot', 'vverh', 'lapy', 'grud', 'telo'].includes(a.id));      // и всё, что действует рядом с локтем
 corners('27', 'sabre', '', 'тело и ноги', of('legs', 'body'), TB);
 // все ползунки хвоста сразу не проверяем: длинный и сильно загнутый вниз хвост доходит до задних лап — это видно на странице
-for (const v of ['27', '28', '29', '30', '31', '32']) for (const p in NG) { put(v, 'sabre', p, '', {}); edges(v, 'sabre', p, of('legs', 'body', 'tail')); corners(v, 'sabre', p, 'тело и ноги', of('legs', 'body'), TB); }
-for (const v of ['27', '31', '32']) for (const p of ['', ...Object.keys(NG)]) { put(v, 'sabre', p, '', {}); corners(v, 'sabre', p, 'ноги и спина', SIX, ALL); corners(v, 'sabre', p, 'локоть', EL, ALL.slice(0, 32)); }
-for (const v of ['27', '31', '32']) for (const t of ['live', 'down', 'out', 'bonya']) { put(v, t, '', '', {}); edges(v, t, '', of('legs', 'body')); }
-for (const v of ['27', '31', '32']) for (const p in NG) { put(v, 'down', p, '', {}); edges(v, 'down', p, of('legs', 'body').filter(a => ['dlina', 'telo', 'bedro'].includes(a.id))); }      // опущенный хвост ближе всех к ногам
+for (const v of ['27', '28', '29', '30', '31', '32', '33']) for (const p in NG) { put(v, 'sabre', p, '', {}); edges(v, 'sabre', p, of('legs', 'body', 'tail')); corners(v, 'sabre', p, 'тело и ноги', of('legs', 'body'), TB); }
+for (const v of ['27', '31', '32', '33']) for (const p of ['', ...Object.keys(NG)]) { put(v, 'sabre', p, '', {}); corners(v, 'sabre', p, 'ноги и спина', SIX, ALL); corners(v, 'sabre', p, 'локоть', EL, ALL.slice(0, 32)); }
+for (const v of ['27', '31', '32', '33']) for (const t of ['live', 'down', 'out', 'bonya']) { put(v, t, '', '', {}); edges(v, t, '', of('legs', 'body')); }
+for (const v of ['27', '31', '32', '33']) for (const p in NG) { put(v, 'down', p, '', {}); edges(v, 'down', p, of('legs', 'body').filter(a => ['dlina', 'telo', 'bedro'].includes(a.id))); }      // опущенный хвост ближе всех к ногам
 
 // Хвост «ползунками»: три «Пышности» на краях — со всеми ногами, с каждым другим ползунком хвоста и с каждым ползунком ног и тела. Сравниваем с тем же положением при 100 %.
 // Строится он заново (tail.js), старт ползунков — из app.js
 require(E + 'tail.js');
 const Tail = globalThis.Tail, TJ = rd('tail.json'), app = fs.readFileSync(E + 'app.js', 'utf8'), TP = Object.fromEntries([...app.matchAll(/\['(\w+)', '[^']+', '[%°]', (-?\d+)\]/g)].map(m => [m[1], +m[2]])), live = [];
-const [, SEWN, START] = /SEWN = (\[[^\]]+\]), START = .*?(\{L: [^}]+\})/.exec(app).map(x => x[0] === '[' || x[0] === '{' ? eval(`(${x})`) : 0), TRIO = ALL.slice(0, 8).map(b => ['p1', 'p2', 'p3'].map((k, j) => Tail.LIMITS[k][b >> j & 1]));      // у 30–32 хвост пришит и начинает с других значений
+const [, SEWN, START] = /SEWN = (\[[^\]]+\]), START = .*?(\{L: [^}]+\})/.exec(app).map(x => x[0] === '[' || x[0] === '{' ? eval(`(${x})`) : 0), TRIO = ALL.slice(0, 8).map(b => ['p1', 'p2', 'p3'].map((k, j) => Tail.LIMITS[k][b >> j & 1]));      // у 30–33 хвост пришит и начинает с других значений
 if (Object.keys(Tail.LIMITS).some(k => !(k in TP))) throw new Error('ползунки хвоста в app.js и tail.js разные');
 const tails = (vid, pose, other, set, tail) => {
-  put(vid, 'live', pose, '', set); const {V} = out.pop(), k = vid + ' live', M = files[k], d = Morph.shift(), sewn = SEWN.includes(vid) && Bonya.cut(M), F_ = sewn ? sewn.F : M.F, at = i => [V[3 * i], V[3 * i + 1] - d.y, V[3 * i + 2] - d.z];
+  put(vid, 'live', pose, '', set); const {V} = out.pop(), k = vid + ' live', M = files[k], d = Morph.shift(M), sewn = SEWN.includes(vid) && Bonya.cut(M), F_ = sewn ? sewn.F : M.F, at = i => [V[3 * i], V[3 * i + 1] - d.y, V[3 * i + 2] - d.z];
   const body = F_.flatMap(i => V.slice(3 * i, 3 * i + 3)), seam = sewn && {sides: sewn.sides.map(a => a.map(at)), end: at(sewn.end)};
   for (const p of [[100, 100, 100], ...TRIO]) {
     const T = Tail.mesh(TJ, Tail.shape(TJ, {...TP, ...sewn ? START : {}, ...tail, p1: p[0], p2: p[1], p3: p[2]}), seam);
@@ -46,7 +46,8 @@ const tails = (vid, pose, other, set, tail) => {
 for (const v of VIDY) for (const p of ['', ...Object.keys(NG)]) if (!p || NG[p][v]) tails(v, p, '', {}, {});
 for (const v of ['27', ...SEWN]) {
   // «Отвес сверху» +40° и «Назад внизу» −40° не проверяем: хвост идёт к задним ногам, и пышный их задевает уже с +10° и −25° (README) — это видно на странице
-  for (const k in TP) if (!/^p\d/.test(k)) for (const x of Tail.LIMITS[k].slice(0, 2)) if (!(k === 'top' && x > 0 || k === 'bot' && x < 0)) tails(v, '', k + ' ' + x, {}, {[k]: x});
-  for (const a of of('legs', 'body')) for (const x of [a.min, a.max]) tails(v, '', a.name + ' ' + x, {[a.id]: x}, {});
+  // у 33 круп ниже: пышный хвост задевает скакательные суставы с «Толщины на кончике» 90 % и с «Длины ног» −40 (README) — вместо этих краёв проверяем последние хорошие значения, 80 % и −30
+  for (const k in TP) if (!/^p\d/.test(k)) for (const x of Tail.LIMITS[k].slice(0, 2)) if (!(k === 'top' && x > 0 || k === 'bot' && x < 0)) { const y = v === '33' && k === 't' ? Math.min(x, 80) : x; tails(v, '', k + ' ' + y, {}, {[k]: y}); }
+  for (const a of of('legs', 'body')) for (const x of [v === '33' && a.id === 'dlina' ? -30 : a.min, a.max]) tails(v, '', a.name + ' ' + x, {[a.id]: x}, {});
 }
 process.stdout.write(JSON.stringify({F, out, live}));

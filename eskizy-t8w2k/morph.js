@@ -71,12 +71,15 @@ const Morph = (() => {
   const START = Object.fromEntries(axes.map(a => [a.id, a.start])), val = {...START};
   const reset = part => axes.forEach(a => { if (a.part === part) val[a.id] = a.start; });
 
-  // что знаем о сетке: край верхней губы (точки не дальше 3 мм от MOUTH, с обеих сторон), ось каждой лапы — середина этой лапы на высоте точки,
+  // у 33 стан другой: спина, голова и лапы стоят не там, где у 32, а формулы выше подобраны по нему. Поэтому место точки берём у 32 (ot — на сколько она от него ушла,
+  // у пришитого хвоста — hvost), а сдвиг прибавляем к самой 33. У остальных видов место точки — их собственное
+  const plain = M => M.ot ? M.V.map((x, i) => x - (i < M.ot.length ? M.ot[i] : [0, ...M.hvost][i % 3])) : M.V;
+  // что знаем о сетке: V — точки, по которым считаем (plain), край верхней губы (точки не дальше 3 мм от MOUTH, с обеих сторон), ось каждой лапы — середина этой лапы на высоте точки,
   // top — верх спины по оси [z, y], low — низ своей лапы, near — далеко ли до края хвоста
   const known = new WeakMap();
   const about = M => {
     if (known.has(M)) return known.get(M);
-    const V = M.V, n = V.length / 3, [t0, tn] = M.tail, tail = i => i >= t0 && i < t0 + tn, y = i => V[3 * i + 1] + UP, guba = new Set(), os = new Float64Array(2 * n).fill(NaN), L = [], leg = i => (V[3 * i] > 0) + 2 * (V[3 * i + 2] > 0);
+    const V = plain(M), n = V.length / 3, [t0, tn] = M.tail, tail = i => i >= t0 && i < t0 + tn, y = i => V[3 * i + 1] + UP, guba = new Set(), os = new Float64Array(2 * n).fill(NaN), L = [], leg = i => (V[3 * i] > 0) + 2 * (V[3 * i + 2] > 0);
     for (const q of MOUTH) for (const s of [1, -1]) {
       let b = -1, bd = 9;
       for (let i = 0; i < n; i++) { const d = (V[3 * i] - s * q[0]) ** 2 + (y(i) - q[1]) ** 2 + (V[3 * i + 2] - q[2]) ** 2; if (d < bd) { bd = d; b = i; } }
@@ -96,7 +99,7 @@ const Morph = (() => {
     for (let i = 0; i < n; i++) if (paw(i)) low[i] = min[leg(i)];
     top.sort((a, b) => a[0] - b[0]);
     const near = i => tail(i) ? 0 : Math.min(...M.hv.map(j => Math.hypot(...[0, 1, 2].map(c => V[3 * i + c] - V[3 * j + c]))));
-    const X = {guba, os, tail, top, low, near, pol: M.pol || 0}; known.set(M, X); return X;
+    const X = {V, guba, os, tail, top, low, near, pol: M.pol || 0}; known.set(M, X); return X;
   };
   const lip = M => about(M).guba.size > 0;                   // есть ли у вида край губы, на который действуют «Губы раздельно»
 
@@ -137,20 +140,20 @@ const Morph = (() => {
   const apply = (M, {head, sabre: sab, raw}) => {
     const V = M.V, W = V.slice(), go = axes.filter(a => a.go && (head || a.part !== 'head')).map(a => [a, by(a, M)]).filter(q => q[1]), p = [0, 0, 0], v = [0, 0, 0];
     if (go.length) {
-      const X = about(M);
+      const X = about(M), P = X.V;
       for (let i = 0; i < V.length / 3; i++) {
-        p[0] = v[0] = V[3 * i]; p[1] = v[1] = V[3 * i + 1] + UP; p[2] = v[2] = V[3 * i + 2];
+        p[0] = v[0] = P[3 * i]; p[1] = v[1] = P[3 * i + 1] + UP; p[2] = v[2] = P[3 * i + 2];
         for (const [a, k] of go) a.go(p, v, k, i, X);
-        W[3 * i] = v[0]; W[3 * i + 1] = v[1] - UP; W[3 * i + 2] = v[2];
+        W[3 * i] = v[0] + (V[3 * i] - P[3 * i]); W[3 * i + 1] = v[1] - UP + (V[3 * i + 1] - P[3 * i + 1]); W[3 * i + 2] = v[2] + (V[3 * i + 2] - P[3 * i + 2]);
       }
     }
     if (sab && axes.some(a => a.part === 'tail' && val[a.id] !== a.start)) {      // хвост уже вылеплен с начальными значениями: добавляем только разницу
-      const at = (q, t) => M.telo === '25' ? sabre(q, t) : down(sabre(q, t));
+      const at = (q, t) => M.telo === '26' || M.telo === '27' ? down(sabre(q, t)) : sabre(q, t);
       for (let j = 0; j < M.tail[1]; j++) { const q = raw.slice(3 * j, 3 * j + 3), a = at(q, START), b = at(q, val); for (let c = 0; c < 3; c++) W[3 * (M.tail[0] + j) + c] += b[c] - a[c]; }
     }
     return W;
   };
-  const shift = () => ({y: -UP, z: val.telo ? -val.telo : 0});      // куда поставить приставной хвост «ползунками»: он построен на прежнем теле и едет за крупом
+  const shift = ({hvost: [y, z] = [0, 0]} = {}) => ({y: y - UP, z: z - val.telo});      // куда поставить приставной хвост «ползунками»: он построен на прежнем теле и едет за крупом; у 33 круп ниже и дальше — hvost
   return {axes, val, reset, lip, apply, shift};
 })();
 if (typeof module !== 'undefined') module.exports = Morph;
