@@ -21,7 +21,10 @@ def one(job):
 def tail(o):
     U,i=np.unique(np.array(o['P']).reshape(-1,3).round(2),axis=0,return_inverse=True);F=i.reshape(-1,3);return [U[F[b]].mean(0).round().astype(int).tolist() for _,b in sorted(cross(U,F,np.arange(o['body'],len(F))))]
 if __name__=='__main__':
-    J=json.loads(subprocess.run(['node',os.path.join(HERE,'polz.js')],capture_output=True,check=True).stdout);F={k:np.array(f).reshape(-1,3) for k,f in J['F'].items()};B={(o['k'],o['pose'],o['what']):o['V'] for o in J['out']};base=lambda o:B[o['k'],o['pose'],o['from']]
+    J={'out':[],'live':[]}
+    for l in subprocess.run(['node',os.path.join(HERE,'polz.js')],stdout=subprocess.PIPE,check=True).stdout.splitlines():
+        for k,o in json.loads(l).items(): J.setdefault(k,o) if k=='F' else J[k].append(o)
+    F={k:np.array(f).reshape(-1,3) for k,f in J['F'].items()};B={(o['k'],o['pose'],o['what']):o['V'] for o in J['out']};base=lambda o:B[o['k'],o['pose'],o['from']]
     fit=lambda o:not sys.argv[1:] or sys.argv[1] in ' '.join((o['k'],o['pose'],o['what']));O=[o for o in J['out'] if o['what'] and fit(o)];L=[o for o in J['live'] if fit(o) or o['what']==o['from']];bad=0
     with ProcessPoolExecutor(6) as ex: R=list(ex.map(one,((i,o['V'],base(o),F[o['k']]) for i,o in enumerate(O)),chunksize=8));X=list(ex.map(tail,L,chunksize=8))
     was={(o['k'],o['pose'],o['what']):len(x) for o,x in zip(L,X)}

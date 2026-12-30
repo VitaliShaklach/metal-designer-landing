@@ -54,8 +54,8 @@ const TAILK = [['L', 'Длина', '%', 97], ['top', 'Отвес сверху', 
   ['p1', 'Пышность начала', '%', 100], ['p2', 'Пышность середины', '%', 100], ['p3', 'Пышность низа', '%', 100]]
   .map(([id, name, unit, start]) => ({id, name, unit, start, min: Tail.LIMITS[id][0], max: Tail.LIMITS[id][1], step: 1}));
 const TP = Object.fromEntries(TAILK.map(a => [a.id, a.start]));
-// у вариантов 30–34 хвост свой: пришит к крупу (у остальных приставлен), и ползунки начинают с других значений. Что человек сдвинул сам, при смене варианта не трогаем
-const SEWN = ['30', '31', '32', '33', '34'], START = Object.fromEntries(SEWN.map(v => [v, {L: 93, top: -1}])), START0 = {...TP};
+// у вариантов 30–35 хвост свой: пришит к крупу (у остальных приставлен), и ползунки начинают с других значений. Что человек сдвинул сам, при смене варианта не трогаем
+const SEWN = ['30', '31', '32', '33', '34', '35'], START = Object.fromEntries(SEWN.map(v => [v, {L: 93, top: -1}])), START0 = {...TP};
 const starts = v => { for (const a of TAILK) { const x = (START[v] || {})[a.id] ?? START0[a.id]; if (TP[a.id] === a.start) TP[a.id] = x; a.start = x; } };
 const drop = q => { if (q) { s.remove(q); q.traverse(o => { if (o.geometry) o.geometry.dispose(); }); } };
 // собака на сцене по сетке M вместо прежней: зовём и при новом выборе, и при каждом движении ползунка
@@ -109,7 +109,7 @@ const ahead = async from => {
 const aim = () => want ? want.st : st || Pick.parse(LIST, asked());      // что выбрано с учётом ещё не загруженного
 const choose = (key, value, on = key === 'muzzle' ? '' : collar) => { collar = on; const c = Pick.choose(LIST, aim(), key, value); show(c.st, c.note); };
 const vid = q => LIST.options.find(g => g.id === 'muzzle').items.find(i => i.id === q.opt.muzzle);      // вид морды; у номеров «Бони» есть full — «вариант 12»
-let num = '34';                                              // последний показанный номер: его возвращает «Морда Бони»
+let num = '35';                                              // последний показанный номер: его возвращает «Морда Бони»
 const button = (text, data, onclick) => { const b = el('button', {type: 'button', textContent: text, onclick}); Object.assign(b.dataset, data); return b; };
 // подпись ползунка: «+1,5 см», «−3 см», «0» — у тех, что ходят от нуля в обе стороны; у остальных — само значение: «90 %», «−5°»
 const say = ({unit, min, start}, x) => {

@@ -1,5 +1,5 @@
 // ползунки «Бони» на краях: считает точки, проверяет их polz.py. Формулы — сами файлы страницы (morph.js, bonya.js).
-// node tools/eskizy/polz.js → JSON: F — грани сетки «вид хвост», out — положения {k: сетка, pose: ноги, what: ползунки, from: с каким положением сравнивать, V};
+// node tools/eskizy/polz.js → по одному JSON на строку, {F}, {out}, {live}: F — грани сетки «вид хвост», out — положения {k: сетка, pose: ноги, what: ползунки, from: с каким положением сравнивать, V};
 // live — хвост «ползунками» вместе с телом {k, pose, what, from, P: точки по граням, body: сколько первых граней — тело}
 const fs = require('fs'), path = require('path'), E = path.join(__dirname, '../../eskizy-t8w2k/'), rd = f => JSON.parse(fs.readFileSync(E + f, 'utf8'));
 const Morph = require(E + 'morph.js'), Bonya = require(E + 'bonya.js'), HV = rd('hvosty.json'), NG = rd('nogi.json');
@@ -24,16 +24,16 @@ const SIX = Morph.axes.filter(a => ['dlina', 'vysota', 'lapy', 'vverh', 'bedro',
 const EL = Morph.axes.filter(a => ['lokot', 'vverh', 'lapy', 'grud', 'telo'].includes(a.id));      // и всё, что действует рядом с локтем
 corners('27', 'sabre', '', 'тело и ноги', of('legs', 'body'), TB);
 // все ползунки хвоста сразу не проверяем: длинный и сильно загнутый вниз хвост доходит до задних лап — это видно на странице
-for (const v of ['27', '28', '29', '30', '31', '32', '33', '34']) for (const p in NG) { put(v, 'sabre', p, '', {}); edges(v, 'sabre', p, of('legs', 'body', 'tail')); corners(v, 'sabre', p, 'тело и ноги', of('legs', 'body'), TB); }
-for (const v of ['27', '31', '32', '33', '34']) for (const p of ['', ...Object.keys(NG)]) { put(v, 'sabre', p, '', {}); corners(v, 'sabre', p, 'ноги и спина', SIX, ALL); corners(v, 'sabre', p, 'локоть', EL, ALL.slice(0, 32)); }
-for (const v of ['27', '31', '32', '33', '34']) for (const t of ['live', 'down', 'out', 'bonya']) { put(v, t, '', '', {}); edges(v, t, '', of('legs', 'body')); }
-for (const v of ['27', '31', '32', '33', '34']) for (const p in NG) { put(v, 'down', p, '', {}); edges(v, 'down', p, of('legs', 'body').filter(a => ['dlina', 'telo', 'bedro'].includes(a.id))); }      // опущенный хвост ближе всех к ногам
+for (const v of ['27', '28', '29', '30', '31', '32', '33', '34', '35']) for (const p in NG) { put(v, 'sabre', p, '', {}); edges(v, 'sabre', p, of('legs', 'body', 'tail')); corners(v, 'sabre', p, 'тело и ноги', of('legs', 'body'), TB); }
+for (const v of ['27', '31', '32', '33', '34', '35']) for (const p of ['', ...Object.keys(NG)]) { put(v, 'sabre', p, '', {}); corners(v, 'sabre', p, 'ноги и спина', SIX, ALL); corners(v, 'sabre', p, 'локоть', EL, ALL.slice(0, 32)); }
+for (const v of ['27', '31', '32', '33', '34', '35']) for (const t of ['live', 'down', 'out', 'bonya']) { put(v, t, '', '', {}); edges(v, t, '', of('legs', 'body')); }
+for (const v of ['27', '31', '32', '33', '34', '35']) for (const p in NG) { put(v, 'down', p, '', {}); edges(v, 'down', p, of('legs', 'body').filter(a => ['dlina', 'telo', 'bedro'].includes(a.id))); }      // опущенный хвост ближе всех к ногам
 
 // Хвост «ползунками»: три «Пышности» на краях — со всеми ногами, с каждым другим ползунком хвоста и с каждым ползунком ног и тела. Сравниваем с тем же положением при 100 %.
 // Строится он заново (tail.js), старт ползунков — из app.js
 require(E + 'tail.js');
 const Tail = globalThis.Tail, TJ = rd('tail.json'), app = fs.readFileSync(E + 'app.js', 'utf8'), TP = Object.fromEntries([...app.matchAll(/\['(\w+)', '[^']+', '[%°]', (-?\d+)\]/g)].map(m => [m[1], +m[2]])), live = [];
-const [, SEWN, START] = /SEWN = (\[[^\]]+\]), START = .*?(\{L: [^}]+\})/.exec(app).map(x => x[0] === '[' || x[0] === '{' ? eval(`(${x})`) : 0), TRIO = ALL.slice(0, 8).map(b => ['p1', 'p2', 'p3'].map((k, j) => Tail.LIMITS[k][b >> j & 1]));      // у 30–34 хвост пришит и начинает с других значений
+const [, SEWN, START] = /SEWN = (\[[^\]]+\]), START = .*?(\{L: [^}]+\})/.exec(app).map(x => x[0] === '[' || x[0] === '{' ? eval(`(${x})`) : 0), TRIO = ALL.slice(0, 8).map(b => ['p1', 'p2', 'p3'].map((k, j) => Tail.LIMITS[k][b >> j & 1]));      // у 30–35 хвост пришит и начинает с других значений
 if (Object.keys(Tail.LIMITS).some(k => !(k in TP))) throw new Error('ползунки хвоста в app.js и tail.js разные');
 const tails = (vid, pose, other, set, tail) => {
   put(vid, 'live', pose, '', set); const {V} = out.pop(), k = vid + ' live', M = files[k], d = Morph.shift(M), sewn = SEWN.includes(vid) && Bonya.cut(M), F_ = sewn ? sewn.F : M.F, at = i => [V[3 * i], V[3 * i + 1] - d.y, V[3 * i + 2] - d.z];
@@ -43,12 +43,15 @@ const tails = (vid, pose, other, set, tail) => {
     live.push({k, pose, what: (other + ' пышность ' + p.join('/')).trim(), from: (other + ' пышность 100/100/100').trim(), body: F_.length / 3, P: body.concat([...T].map((x, i) => +(x + [0, d.y, d.z][i % 3]).toFixed(3)))});
   }
 };
-const STAN = ['33', '34'];                                    // тело 33: круп ниже, хвост ближе к ногам
+const STAN = ['33', '34', '35'];                              // тело 33: круп ниже, хвост ближе к ногам
 for (const v of VIDY) for (const p of ['', ...Object.keys(NG)]) if (!p || NG[p][v]) tails(v, p, '', {}, {});
 for (const v of ['27', ...SEWN]) {
   // «Отвес сверху» +40° и «Назад внизу» −40° не проверяем: хвост идёт к задним ногам, и пышный их задевает уже с +10° и −25° (README) — это видно на странице
-  // у 33 и 34 круп ниже: пышный хвост задевает скакательные суставы с «Толщины на кончике» 90 % и с «Длины ног» −40 (README) — вместо этих краёв проверяем последние хорошие значения, 80 % и −30
+  // у 33–35 круп ниже: пышный хвост задевает скакательные суставы с «Толщины на кончике» 90 % и с «Длины ног» −40 (README) — вместо этих краёв проверяем последние хорошие значения, 80 % и −30
   for (const k in TP) if (!/^p\d/.test(k)) for (const x of Tail.LIMITS[k].slice(0, 2)) if (!(k === 'top' && x > 0 || k === 'bot' && x < 0)) { const y = STAN.includes(v) && k === 't' ? Math.min(x, 80) : x; tails(v, '', k + ' ' + y, {}, {[k]: y}); }
   for (const a of of('legs', 'body')) for (const x of [STAN.includes(v) && a.id === 'dlina' ? -30 : a.min, a.max]) tails(v, '', a.name + ' ' + x, {[a.id]: x}, {});
 }
-process.stdout.write(JSON.stringify({F, out, live}));
+// по записи на строку: одной строкой всё сразу уже не помещается (предел Node — 512 МБ)
+process.stdout.write(JSON.stringify({F}) + '\n');
+for (const o of out) process.stdout.write(JSON.stringify({out: o}) + '\n');
+for (const o of live) process.stdout.write(JSON.stringify({live: o}) + '\n');
