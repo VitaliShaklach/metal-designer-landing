@@ -1,8 +1,9 @@
 # ползунки «Бони» на краях: нет ли новых пересечений и вывернутых граней. python tools/eskizy/polz.py [что искать в названии] (~5 мин); код выхода 1 — нашлись.
 # Дыр не бывает: ползунки только двигают точки. «Новые» — которых нет у той же сетки без ползунков (у углов с «Локтем» — с ним одним: он проверен отдельно). «Корень выше» поворачивает две грани у корня хвоста — так и надо, это не складка.
+# «Глаз» переставляет точки внутри глазницы, грани там от глаза к глазу смотрят по-разному: у него самого считаем только пересечения, а углы морды сравниваем с тем же глазом.
 # Хвост «ползунками» с «Пышностью» на краях строится заново, номера граней у него каждый раз свои: у него сравниваем число пересечений — с самим собой и с телом — с тем же положением при 100 %.
 # Игла тоньше 0,3 мм и до ползунка, и после — тоже не складка: куда она повёрнута, глазом не видно
-import json,os,subprocess,sys,numpy as np
+import json,os,re,subprocess,sys,numpy as np
 from concurrent.futures import ProcessPoolExecutor
 HERE=os.path.dirname(os.path.abspath(__file__));sys.path.insert(0,HERE)
 from chk import seg_tri
@@ -31,8 +32,9 @@ if __name__=='__main__':
     for o,x in zip(L,X):
         n=was[o['k'],o['pose'],o['from']]
         if len(x)>n: bad+=1;print('НЕ ТАК:',o['k'],o['pose'],'|',o['what'],'| новых пересечений',len(x)-n,x[:4])
+    free=lambda w:99 if re.fullmatch(r'Глаз \d',w) else 2 if w.startswith('Корень выше') else 0      # сколько граней этому ползунку можно повернуть
     for (i,new,turn,_),o in zip(R,O):
-        if new or len(turn)>(2 if o['what'].startswith('Корень выше') else 0):
+        if new or len(turn)>free(o['what']):
             U=np.array(o['V']).reshape(-1,3);G=F[o['k']];at=lambda f:U[G[f]].mean(0).round().astype(int).tolist();bad+=1
             print('НЕ ТАК:',o['k'],o['pose'],'|',o['what'],'| новых пересечений',len(new),[at(a) for a,_ in sorted(new)][:4],'| вывернуто',len(turn),[at(a) for a in turn[:3]])
     print('положений',len(O)+sum(o['what']!=o['from'] for o in L),'| с замечаниями',bad);sys.exit(1 if bad else 0)

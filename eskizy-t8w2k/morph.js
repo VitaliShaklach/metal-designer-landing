@@ -1,5 +1,5 @@
 // Ползунки «Бони»: форма меняется прямо в браузере, сдвигом точек по формулам. 0 — ровно как вылеплено, в обе стороны от него — меньше и больше;
-// у хвоста «саблей» и у «Локтя» начальные значения — те, с которыми они вылеплены. Сетка — в стойке, хвост уже пришит; другие ноги прибавляются после (bonya.js).
+// у хвоста «саблей», «Локтя» и «Глаза» начальные значения — те, с которыми они вылеплены. Сетка — в стойке, хвост уже пришит; другие ноги прибавляются после (bonya.js).
 // Формулы — в координатах x, y + 50, z: тело «Бони» опущено на 50 мм, а подобраны они на прежней высоте.
 const Morph = (() => {
   const UP = 50;
@@ -60,6 +60,9 @@ const Morph = (() => {
       if (X.guba.has(i)) { const d = [-p[0], 790 - p[1], 640 - p[2]], n = Math.hypot(...d); for (let c = 0; c < 3; c++) v[c] += d[c] / n * k / 2; return; }
       if (p[1] > 764 || p[2] < 566 || p[2] > 672) return;
       const w = k / 2 * ss(2, 7, lin(p[2], XC) - Math.abs(p[0])) * ss(566, 584, p[2]) * (1 - ss(640, 668, p[2])); v[1] -= w; v[0] -= Math.sign(p[0]) * w * .4; }},
+    // какой глаз: внутри глазницы четыре точки, у каждого глаза они стоят по-своему. Места — в файле сетки (glaza), own — каким глаз вылеплен; у вида без glaza (need) ползунка нет
+    {id: 'glaz', part: 'head', name: 'Глаз', min: 0, max: 4, step: 1, names: ['яма', 'как у коня', 'с веком', 'выпуклый', 'тёмный'], own: 'glaz', start: null, need: 'glaza', go: (p, v, k, i, X) => {
+      const j = X.eye.at.get(i); if (j !== undefined) for (let c = 0; c < 3; c++) v[c] += X.eye.d[X.eye.own + k][3 * j + c]; }},
     // хвост «саблей»: формула одна на все шесть — sabre
     {id: 'tlen', part: 'tail', name: 'Длина', min: 60, max: 140, step: 5, unit: '%', start: 90},
     {id: 'tthick', part: 'tail', name: 'Толщина', min: 50, max: 150, step: 5, unit: '%', start: 80},
@@ -71,11 +74,11 @@ const Morph = (() => {
   const START = Object.fromEntries(axes.map(a => [a.id, a.start])), val = {...START};
   const reset = part => axes.forEach(a => { if (a.part === part) val[a.id] = a.start; });
 
-  // у 33–35 стан другой: спина, голова и лапы стоят не там, где у 32, а формулы выше подобраны по нему. Поэтому место точки берём у 32 (ot — на сколько она от него ушла,
+  // у 33–36 стан другой: спина, голова и лапы стоят не там, где у 32, а формулы выше подобраны по нему. Поэтому место точки берём у 32 (ot — на сколько она от него ушла,
   // у пришитого хвоста — hvost), а сдвиг прибавляем к самой сетке. У остальных видов место точки — их собственное
   const plain = M => M.ot ? M.V.map((x, i) => x - (i < M.ot.length ? M.ot[i] : [0, ...M.hvost][i % 3])) : M.V;
   // что знаем о сетке: V — точки, по которым считаем (plain), край верхней губы (точки не дальше 3 мм от MOUTH, с обеих сторон), ось каждой лапы — середина этой лапы на высоте точки,
-  // top — верх спины по оси [z, y], low — низ своей лапы, near — далеко ли до края хвоста
+  // top — верх спины по оси [z, y], low — низ своей лапы, near — далеко ли до края хвоста, eye — где стоят точки глаз
   const known = new WeakMap();
   const about = M => {
     if (known.has(M)) return known.get(M);
@@ -99,9 +102,11 @@ const Morph = (() => {
     for (let i = 0; i < n; i++) if (paw(i)) low[i] = min[leg(i)];
     top.sort((a, b) => a[0] - b[0]);
     const near = i => tail(i) ? 0 : Math.min(...M.hv.map(j => Math.hypot(...[0, 1, 2].map(c => V[3 * i + c] - V[3 * j + c]))));
-    const X = {V, guba, os, tail, top, low, near, pol: M.pol || 0}; known.set(M, X); return X;
+    const eye = M.glaza && {own: M.glaz, d: M.glaza.d, at: new Map(M.glaza.i.map((i, j) => [i, j]))};
+    const X = {V, guba, os, tail, top, low, near, eye, pol: M.pol || 0}; known.set(M, X); return X;
   };
   const lip = M => about(M).guba.size > 0;                   // есть ли у вида край губы, на который действуют «Губы раздельно»
+  const dark = M => M.T || (M.glaza && val.glaz === 4 ? M.glaza.T : []);      // номера тёмных граней: у 20 они есть всегда, у 36 — глазные яблоки, когда выбран глаз «тёмный»
 
   // хвост «саблей»: точку раскладываем на «где по оси» и «насколько в сторону от неё»; ось тянем (длина) и гнём (загиб к кончику нарастает), поперёк — масштаб:
   // толщина в плоскости сбоку, ширина — по x. У корня толщина и ширина как были: хвост не отрывается. Длина, а у толщины и ширины только прибавка
@@ -138,7 +143,7 @@ const Morph = (() => {
 
   // точки сетки M с ползунками. head — вид с номером, на него действуют ползунки морды; sabre — хвост «саблей», raw — его точки до ползунков
   const apply = (M, {head, sabre: sab, raw}) => {
-    const V = M.V, W = V.slice(), go = axes.filter(a => a.go && (head || a.part !== 'head')).map(a => [a, by(a, M)]).filter(q => q[1]), p = [0, 0, 0], v = [0, 0, 0];
+    const V = M.V, W = V.slice(), go = axes.filter(a => a.go && (head || a.part !== 'head') && (!a.need || M[a.need])).map(a => [a, by(a, M)]).filter(q => q[1]), p = [0, 0, 0], v = [0, 0, 0];
     if (go.length) {
       const X = about(M), P = X.V;
       for (let i = 0; i < V.length / 3; i++) {
@@ -153,7 +158,7 @@ const Morph = (() => {
     }
     return W;
   };
-  const shift = ({hvost: [y, z] = [0, 0]} = {}) => ({y: y - UP, z: z - val.telo});      // куда поставить приставной хвост «ползунками»: он построен на прежнем теле и едет за крупом; у 33–35 круп ниже и дальше — hvost
-  return {axes, val, reset, lip, apply, shift};
+  const shift = ({hvost: [y, z] = [0, 0]} = {}) => ({y: y - UP, z: z - val.telo});      // куда поставить приставной хвост «ползунками»: он построен на прежнем теле и едет за крупом; у 33–36 круп ниже и дальше — hvost
+  return {axes, val, reset, lip, dark, apply, shift};
 })();
 if (typeof module !== 'undefined') module.exports = Morph;

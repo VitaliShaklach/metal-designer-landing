@@ -54,14 +54,14 @@ const TAILK = [['L', 'Длина', '%', 97], ['top', 'Отвес сверху', 
   ['p1', 'Пышность начала', '%', 100], ['p2', 'Пышность середины', '%', 100], ['p3', 'Пышность низа', '%', 100]]
   .map(([id, name, unit, start]) => ({id, name, unit, start, min: Tail.LIMITS[id][0], max: Tail.LIMITS[id][1], step: 1}));
 const TP = Object.fromEntries(TAILK.map(a => [a.id, a.start]));
-// у вариантов 30–35 хвост свой: пришит к крупу (у остальных приставлен), и ползунки начинают с других значений. Что человек сдвинул сам, при смене варианта не трогаем
-const SEWN = ['30', '31', '32', '33', '34', '35'], START = Object.fromEntries(SEWN.map(v => [v, {L: 93, top: -1}])), START0 = {...TP};
+// у вариантов 30–36 хвост свой: пришит к крупу (у остальных приставлен), и ползунки начинают с других значений. Что человек сдвинул сам, при смене варианта не трогаем
+const SEWN = ['30', '31', '32', '33', '34', '35', '36'], START = Object.fromEntries(SEWN.map(v => [v, {L: 93, top: -1}])), START0 = {...TP};
 const starts = v => { for (const a of TAILK) { const x = (START[v] || {})[a.id] ?? START0[a.id]; if (TP[a.id] === a.start) TP[a.id] = x; a.start = x; } };
 const drop = q => { if (q) { s.remove(q); q.traverse(o => { if (o.geometry) o.geometry.dispose(); }); } };
 // собака на сцене по сетке M вместо прежней: зовём и при новом выборе, и при каждом движении ползунка
 const put = M => {
   const shaped = shape(M), live = TB && st.opt.tail === 'live', sewn = live && own(st.model) && SEWN.includes(st.opt.muzzle) && Bonya.cut(M), c = worn() && Collar.mesh(shaped, sewn ? sewn.F : M.F);      // ошейник — часть фигуры: шея под ним вырезана
-  drop(dog); dog = figure(c ? solid(c.body) : geo(shaped, sewn ? sewn.F : M.F, M.T)); dog.M = M;
+  drop(dog); dog = figure(c ? solid(c.body) : geo(shaped, sewn ? sewn.F : M.F, Morph.dark(M))); dog.M = M;
   if (live) {
     const d = Morph.shift(M), at = i => [shaped[3 * i], shaped[3 * i + 1] - d.y, shaped[3 * i + 2] - d.z];
     dog.add(dog.tail = figure(solid(Tail.mesh(TB, Tail.shape(TB, TP), sewn && {sides: sewn.sides.map(a => a.map(at)), end: at(sewn.end)})))); dog.tail.position.set(0, d.y, d.z);
@@ -109,25 +109,29 @@ const ahead = async from => {
 const aim = () => want ? want.st : st || Pick.parse(LIST, asked());      // что выбрано с учётом ещё не загруженного
 const choose = (key, value, on = key === 'muzzle' ? '' : collar) => { collar = on; const c = Pick.choose(LIST, aim(), key, value); show(c.st, c.note); };
 const vid = q => LIST.options.find(g => g.id === 'muzzle').items.find(i => i.id === q.opt.muzzle);      // вид морды; у номеров «Бони» есть full — «вариант 12»
-let num = '35';                                              // последний показанный номер: его возвращает «Морда Бони»
+let num = '36';                                              // последний показанный номер: его возвращает «Морда Бони»
 const button = (text, data, onclick) => { const b = el('button', {type: 'button', textContent: text, onclick}); Object.assign(b.dataset, data); return b; };
-// подпись ползунка: «+1,5 см», «−3 см», «0» — у тех, что ходят от нуля в обе стороны; у остальных — само значение: «90 %», «−5°»
-const say = ({unit, min, start}, x) => {
+// подпись ползунка: «+1,5 см», «−3 см», «0» — у тех, что ходят от нуля в обе стороны; у остальных — само значение: «90 %», «−5°»; у «Глаза» — слово
+const say = ({unit, min, start, names}, x) => {
+  if (names) return names[x];
   const both = !start && min < 0, n = unit === 'см' ? x / 10 : x;
   return both && !n ? '0' : (n < 0 ? '−' : both ? '+' : '') + String(Math.abs(n)).replace('.', ',') + (unit === '°' ? '' : ' ') + unit;
 };
-// ползунки раздела; val — где лежат их значения. «Сбросить ползунки» возвращает только их
+// ползунки раздела; val — где лежат их значения. «Сбросить ползунки» возвращает только их. Ползунок с need виден лишь у тех видов, у которых в файле сетки есть это поле: «Глаз» — только у 36
 const sliders = (id, list, val, reset) => {
   const redo = () => { sync(); if (dog) { put(dog.M); draw(); } };
-  const base = a => a.own ? dog && dog.M[a.own] || 0 : a.start, at = a => val[a.id] ?? base(a);      // с чего ползунок начинает: у «Локтя» — как вылеплено у этого вида. null — его не трогали
+  const base = a => a.own ? dog && dog.M[a.own] || 0 : a.start, at = a => val[a.id] ?? base(a), none = a => !!a.need && !(dog && dog.M[a.need]);      // с чего ползунок начинает: у «Локтя» и «Глаза» — как вылеплено у этого вида. null — его не трогали
   const rows = list.map(a => {
     const i = el('input', {type: 'range', min: a.min, max: a.max, step: a.step}), o = el('output');
-    i.dataset.k = a.id; i.oninput = () => { val[a.id] = a.own && +i.value === base(a) ? null : +i.value; redo(); }; return {a, i, o};
+    i.dataset.k = a.id; i.oninput = () => { val[a.id] = a.own && +i.value === base(a) ? null : +i.value; redo(); }; return {a, i, o, l: el('label', {className: 'knob' + (a.names ? ' word' : '')}, el('span', {textContent: a.name}), i, o)};
   });
   const back = button('Сбросить ползунки', {}, () => { reset(); if (back.matches(':focus-visible')) rows[0].i.focus(); redo(); });      // кнопка сейчас станет серой: с клавиатуры — на первый ползунок
-  const sync = () => { for (const {a, i, o} of rows) { i.value = at(a); o.textContent = say(a, at(a)); } back.disabled = list.every(a => at(a) === base(a)); };
+  const sync = () => {
+    for (const {a, i, o, l} of rows) { i.value = at(a); o.textContent = say(a, at(a)); if (a.names) i.setAttribute('aria-valuetext', o.textContent); l.hidden = none(a); }
+    back.disabled = list.every(a => none(a) || at(a) === base(a));
+  };
   sync();
-  return Object.assign(el('div', {id}, ...rows.map(({a, i, o}) => el('label', {className: 'knob'}, el('span', {textContent: a.name}), i, o)), back), {sync});
+  return Object.assign(el('div', {id}, ...rows.map(r => r.l), back), {sync});
 };
 const build = () => {
   const [legs, tail, muzzle] = LIST.options, sect = (title, ...kids) => el('section', {}, el('h2', {textContent: title}), ...kids);
@@ -159,7 +163,7 @@ const panel = () => {
   // раздел, где выбирать не из чего, не показываем: морда у «Было» и «Оригинала» одна, номеров нет
   all('#pick section').forEach(x => { const b = [...x.querySelectorAll('[data-opt]')]; if (b.length) x.hidden = b.filter(i => !i.hidden).length < 2; });
   const mine = own(now.model), num = !!(v && v.full);
-  $('body').hidden = $('legsk').hidden = $('collar').hidden = !mine; all('[data-collar]').forEach(b => press(b, worn() && b.dataset.collar === collar)); if (worn()) press(document.querySelector(`[data-opt="muzzle"][data-val="${WORN}"]`), false); $('tailk').hidden = !(st && st.opt.tail === 'live'); $('tailk').sync(); $('legsk').sync(); $('sabrek').hidden = !(mine && st && st.opt.tail === 'sabre'); $('morph').hidden = !num;
+  $('body').hidden = $('legsk').hidden = $('collar').hidden = !mine; all('[data-collar]').forEach(b => press(b, worn() && b.dataset.collar === collar)); if (worn()) press(document.querySelector(`[data-opt="muzzle"][data-val="${WORN}"]`), false); $('tailk').hidden = !(st && st.opt.tail === 'live'); $('tailk').sync(); $('legsk').sync(); $('morph').sync(); $('sabrek').hidden = !(mine && st && st.opt.tail === 'sabre'); $('morph').hidden = !num;
   document.querySelector('[data-k="guby"]').disabled = num && !Morph.lip(dog.M);      // у номера 0 рот другой
   press($('boni'), num); $('cap').textContent = v && v.note || '';
 };
