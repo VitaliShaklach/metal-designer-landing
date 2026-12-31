@@ -1,6 +1,7 @@
-# ползунки «Бони» на краях: нет ли новых пересечений и вывернутых граней. python tools/eskizy/polz.py [что искать в названии] (~5 мин); код выхода 1 — нашлись.
+# ползунки «Бони» на краях: нет ли новых пересечений и вывернутых граней. python tools/eskizy/polz.py [что искать в названии] (~10 мин); код выхода 1 — нашлись.
 # Дыр не бывает: ползунки только двигают точки. «Новые» — которых нет у той же сетки без ползунков (у углов с «Локтем» — с ним одним: он проверен отдельно). «Корень выше» поворачивает две грани у корня хвоста — так и надо, это не складка.
 # Хвост «ползунками» с «Пышностью» на краях строится заново, номера граней у него каждый раз свои: у него сравниваем число пересечений — с самим собой и с телом — с тем же положением при 100 %.
+# У 33.2 хвост на старте не задевает ног вовсе, поэтому там пересечений нет и при 100 % (zero).
 # Игла тоньше 0,3 мм и до ползунка, и после — тоже не складка: куда она повёрнута, глазом не видно
 import json,os,subprocess,sys,numpy as np
 from concurrent.futures import ProcessPoolExecutor
@@ -22,14 +23,14 @@ def tail(o):
     U,i=np.unique(np.array(o['P']).reshape(-1,3).round(2),axis=0,return_inverse=True);F=i.reshape(-1,3);return [U[F[b]].mean(0).round().astype(int).tolist() for _,b in sorted(cross(U,F,np.arange(o['body'],len(F))))]
 if __name__=='__main__':
     J={'out':[],'live':[]}
-    for l in subprocess.run(['node',os.path.join(HERE,'polz.js')],stdout=subprocess.PIPE,check=True).stdout.splitlines():
+    for l in subprocess.run(['node',os.path.join(HERE,'polz.js'),*sys.argv[1:2]],stdout=subprocess.PIPE,check=True).stdout.splitlines():
         for k,o in json.loads(l).items(): J.setdefault(k,o) if k=='F' else J[k].append(o)
     F={k:np.array(f).reshape(-1,3) for k,f in J['F'].items()};B={(o['k'],o['pose'],o['what']):o['V'] for o in J['out']};base=lambda o:B[o['k'],o['pose'],o['from']]
     fit=lambda o:not sys.argv[1:] or sys.argv[1] in ' '.join((o['k'],o['pose'],o['what']));O=[o for o in J['out'] if o['what'] and fit(o)];L=[o for o in J['live'] if fit(o) or o['what']==o['from']];bad=0
     with ProcessPoolExecutor(6) as ex: R=list(ex.map(one,((i,o['V'],base(o),F[o['k']]) for i,o in enumerate(O)),chunksize=8));X=list(ex.map(tail,L,chunksize=8))
     was={(o['k'],o['pose'],o['what']):len(x) for o,x in zip(L,X)}
     for o,x in zip(L,X):
-        n=was[o['k'],o['pose'],o['from']]
+        n=0 if o['zero'] else was[o['k'],o['pose'],o['from']]
         if len(x)>n: bad+=1;print('НЕ ТАК:',o['k'],o['pose'],'|',o['what'],'| новых пересечений',len(x)-n,x[:4])
     for (i,new,turn,_),o in zip(R,O):
         if new or len(turn)>(2 if o['what'].startswith('Корень выше') else 0):

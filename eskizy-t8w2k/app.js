@@ -54,9 +54,12 @@ const TAILK = [['L', 'Длина', '%', 97], ['top', 'Отвес сверху', 
   ['p1', 'Пышность начала', '%', 100], ['p2', 'Пышность середины', '%', 100], ['p3', 'Пышность низа', '%', 100]]
   .map(([id, name, unit, start]) => ({id, name, unit, start, min: Tail.LIMITS[id][0], max: Tail.LIMITS[id][1], step: 1}));
 const TP = Object.fromEntries(TAILK.map(a => [a.id, a.start]));
-// у вариантов 30–35 хвост свой: пришит к крупу (у остальных приставлен), и ползунки начинают с других значений. Что человек сдвинул сам, при смене варианта не трогаем
-const SEWN = ['30', '31', '32', '33', '34', '35'], START = Object.fromEntries(SEWN.map(v => [v, {L: 93, top: -1}])), START0 = {...TP};
-const starts = v => { for (const a of TAILK) { const x = (START[v] || {})[a.id] ?? START0[a.id]; if (TP[a.id] === a.start) TP[a.id] = x; a.start = x; } };
+// у вариантов 30–35 хвост свой: пришит к крупу (у остальных приставлен), и ползунки начинают с других значений (START). Что человек сдвинул сам, при смене варианта не трогаем
+const SEWN = ['30', '31', '32', '33', '33.2', '34', '35'], START0 = {...TP};
+// у 33.2 хвост висит вниз, низ пышный — как у собаки с фото, с которой снят и его стан (#312)
+const START = {...Object.fromEntries(SEWN.map(v => [v, {L: 93, top: -1}])), '33.2': {L: 84, top: 2, bot: -38, r: 60, wr: 105, t: 85, w: 88, p2: 115, p3: 170}};
+const HAND = new Set();      // что сдвинул человек: по числу не узнать — 100 % «Пышности» у одних вариантов старт, у 33.2 — нет
+const starts = v => { for (const a of TAILK) { a.start = (START[v] || {})[a.id] ?? START0[a.id]; if (!HAND.has(a.id)) TP[a.id] = a.start; } };
 const drop = q => { if (q) { s.remove(q); q.traverse(o => { if (o.geometry) o.geometry.dispose(); }); } };
 // собака на сцене по сетке M вместо прежней: зовём и при новом выборе, и при каждом движении ползунка
 const put = M => {
@@ -64,7 +67,7 @@ const put = M => {
   drop(dog); dog = figure(c ? solid(c.body) : geo(shaped, sewn ? sewn.F : M.F, M.T)); dog.M = M;
   if (live) {
     const d = Morph.shift(M), at = i => [shaped[3 * i], shaped[3 * i + 1] - d.y, shaped[3 * i + 2] - d.z];
-    dog.add(dog.tail = figure(solid(Tail.mesh(TB, Tail.shape(TB, TP), sewn && {sides: sewn.sides.map(a => a.map(at)), end: at(sewn.end)})))); dog.tail.position.set(0, d.y, d.z);
+    dog.add(dog.tail = figure(solid(Tail.mesh(TB, Tail.shape(TB, TP), sewn && {sides: sewn.sides.map(a => a.map(at)), end: at(sewn.end), root: sewn.root})))); dog.tail.position.set(0, d.y, d.z);
   }
   if (c) { const P = [...c.band, ...c.metal], q = figure(solid(P, c.band.length / 3)); q.children[0].material = collar === 'gips' ? [skin, skin] : [strap, steel]; dog.add(q); }
   s.add(dog);
@@ -117,12 +120,12 @@ const say = ({unit, min, start}, x) => {
   return both && !n ? '0' : (n < 0 ? '−' : both ? '+' : '') + String(Math.abs(n)).replace('.', ',') + (unit === '°' ? '' : ' ') + unit;
 };
 // ползунки раздела; val — где лежат их значения. «Сбросить ползунки» возвращает только их
-const sliders = (id, list, val, reset) => {
+const sliders = (id, list, val, reset, moved = () => {}) => {
   const redo = () => { sync(); if (dog) { put(dog.M); draw(); } };
   const base = a => a.own ? dog && dog.M[a.own] || 0 : a.start, at = a => val[a.id] ?? base(a);      // с чего ползунок начинает: у «Локтя» — как вылеплено у этого вида. null — его не трогали
   const rows = list.map(a => {
     const i = el('input', {type: 'range', min: a.min, max: a.max, step: a.step}), o = el('output');
-    i.dataset.k = a.id; i.oninput = () => { val[a.id] = a.own && +i.value === base(a) ? null : +i.value; redo(); }; return {a, i, o};
+    i.dataset.k = a.id; i.oninput = () => { val[a.id] = a.own && +i.value === base(a) ? null : +i.value; moved(a, +i.value); redo(); }; return {a, i, o};
   });
   const back = button('Сбросить ползунки', {}, () => { reset(); if (back.matches(':focus-visible')) rows[0].i.focus(); redo(); });      // кнопка сейчас станет серой: с клавиатуры — на первый ползунок
   const sync = () => { for (const {a, i, o} of rows) { i.value = at(a); o.textContent = say(a, at(a)); } back.disabled = list.every(a => at(a) === base(a)); };
@@ -142,7 +145,7 @@ const build = () => {
     sect('Варианты Бони', opts(muzzle, muzzle.items.filter(i => i.full), 'nums'), el('p', {id: 'cap', role: 'status'})),
     osh,
     sect(legs.name, opts(legs, legs.items), morph('legsk', 'legs')),
-    sect(tail.name, opts(tail, tail.items), sliders('tailk', TAILK, TP, () => TAILK.forEach(a => { TP[a.id] = a.start; })), morph('sabrek', 'tail')),
+    sect(tail.name, opts(tail, tail.items), sliders('tailk', TAILK, TP, () => { HAND.clear(); TAILK.forEach(a => { TP[a.id] = a.start; }); }, (a, x) => HAND[x === a.start ? 'delete' : 'add'](a.id)), morph('sabrek', 'tail')),
     body, head);
   panel();
 };

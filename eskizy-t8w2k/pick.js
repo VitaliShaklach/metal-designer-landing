@@ -2,7 +2,9 @@
 // keep — выбранное, чего у этой модели нет (номер варианта Бони, хвост «ползунками»): вернётся вместе с моделью, у которой оно есть.
 // Названия групп здесь не зашиты: новая группа, модель или вариант — только строки в list.json. for — для каких моделей группа или вариант;
 // у варианта full — его слова в подписи целиком, quiet — о замене при смене модели молчим, as — какой вариант вместо него у остальных моделей
-// (и в старых ссылках); у модели first — что показать, если прежний выбор не подходит, why — строка, когда такого сочетания внутри модели нет.
+// (и в старых ссылках); у модели first — что показать, если прежний выбор не подходит, why — строка, когда такого сочетания внутри модели нет;
+// у варианта set — что ещё выбрать, когда его нажали: {группа: значение};
+// why — то же, что у модели, когда дело в нём самом: его нажали или он был выбран, а с остальным выбором его нет.
 const Pick = (() => {
   const model = (list, m) => list.models.find(x => x.id === m);
   const fits = (x, m) => !x.for || x.for.includes(m);
@@ -24,7 +26,12 @@ const Pick = (() => {
     return split(list, list.ready.includes(h) ? h : list.start);
   };
 
-  const ready = (list, m) => list.ready.map(i => split(list, i)).filter(s => s.model === m);
+  // готовые сочетания модели. Их сотни, а спрашивает о них каждая кнопка — разбираем список один раз
+  const seen = new WeakMap();
+  const ready = (list, m) => {
+    if (!seen.has(list.ready)) seen.set(list.ready, list.ready.map(i => split(list, i)));
+    return seen.get(list.ready).filter(s => s.model === m);
+  };
   const can = (list, st, key, value) => key === 'model' ? ready(list, value).length > 0 : ready(list, st.model).some(s => s.opt[key] === value);
 
   const and = a => a.length > 1 ? a.slice(0, -1).join(', ') + ' и ' + a[a.length - 1] : a.join('');      // «А», «Б» и «В»
@@ -34,6 +41,8 @@ const Pick = (() => {
     if (!can(list, st, key, value)) return {st, note: ''};
     const m = key === 'model' ? value : st.model, want = {...st.opt, ...st.keep}, keep = {...want}, opt = {}, note = [];
     if (key !== 'model') want[key] = value;
+    const hit = key === 'model' ? null : item(list.options.find(g => g.id === key), value);      // что нажали
+    Object.assign(want, hit?.set);
     let left = ready(list, m);
     if (key !== 'model') left = left.filter(s => s.opt[key] === value);
     for (const g of groups(list, m)) {
@@ -43,7 +52,7 @@ const Pick = (() => {
       const alien = w && !fits(w, m);                        // у модели такого варианта нет вовсе
       if (!alien && (v !== w?.id || v === want[g.id])) delete keep[g.id];      // показан вместо другого (as) — тот вернётся вместе со своей моделью
       if (alien && key === 'model' && !w.quiet) note.push(`«${w.name}» — только для ${and(list.models.filter(x => fits(w, x.id)).map(x => `«${x.name}»`))}, ${g.shown} «${item(g, v).name}».`);
-      if (w && !alien && v !== w.id) note.push(model(list, m).why || `${w.say ? '' : g.name + ' '}«${w.name}» в разработке, ${g.shown} «${item(g, v).name}».`);
+      if (w && !alien && v !== w.id) note.push(hit?.why || w.why || model(list, m).why || `${w.say ? '' : g.name + ' '}«${w.name}» в разработке, ${g.shown} «${item(g, v).name}».`);
     }
     return {st: {model: m, opt, keep}, note: [...new Set(note)].join(' ')};
   };
