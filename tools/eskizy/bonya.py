@@ -1,25 +1,28 @@
-# «Боня» для «Эскизов»: 39 сеток models/bonya-<вид>.json, хвосты-заплатки hvosty.json и ноги nogi.json. Что в файлах — README.md.
+# «Боня» для «Эскизов»: 40 сеток models/bonya-<вид>.json, хвосты-заплатки hvosty.json и ноги nogi.json. Что в файлах — README.md.
 # python tools/eskizy/bonya.py — собрать и проверить (~1 мин), … bonya.py check — только проверить; код выхода 1 — что-то не так.
-# Вид: 0…36 — варианты; prev и lips — прежние морды «как была» и «опущенная» на теле 27. Сетки вариантов лежат в ESKIZY_BONYA: seichas.json — вариант 0,
+# Вид: 0…36 и 33.2 — варианты; prev и lips — прежние морды «как была» и «опущенная» на теле 27. Сетки вариантов лежат в ESKIZY_BONYA: seichas.json — вариант 0,
 # дальше v1.json … v27.json; 28–36 — без файлов, их считает src(). Новый вариант — v37.json в ту же папку и строка в TELO.
 import json,os,subprocess,sys,numpy as np
 from collections import Counter
 from concurrent.futures import ProcessPoolExecutor
 from scipy.spatial import cKDTree
 HERE=os.path.dirname(os.path.abspath(__file__));sys.path.insert(0,HERE)
-import nogi
+import morda,nogi
 from chk import inter
 SRC=os.environ.get('ESKIZY_BONYA','C:/Work/StartUp/landing-232/.superpowers/golova-21-12/page/m/')
 OUT=os.path.join(HERE,'../../eskizy-t8w2k/')
-TELO={**{str(n):'25' for n in range(26)},'26':'26','27':'27','28':'25','29':'25','30':'25','31':'25','32':'25','33':'33','34':'33','35':'33','36':'33'}      # вариант → чьё у него тело: от тела зависят заплатки хвостов
-LOKOT={'31':19,'32':5,'33':5,'34':5,'35':5,'36':5}                                     # на сколько мм локоть уходит назад против варианта 30: с этого числа начинает ползунок «Локоть», у остальных — с нуля
-GLAZ=1                                                              # с какого положения начинает ползунок «Глаз» у 36: 0 — яма, 1 — как у коня, 2 — с веком, 3 — выпуклый, 4 — тёмный
-HVOST=[-28,-10]                                                     # у тела 33 круп другой: край хвоста и сам хвост ниже и дальше назад, мм (y, z)
+TELO={**{str(n):'25' for n in range(26)},'26':'26','27':'27','28':'25','29':'25','30':'25','31':'25','32':'25','33':'33','33.2':'33.2','34':'33','35':'33','36':'33'}      # вариант → чьё у него тело: от тела зависят заплатки хвостов
+LOKOT={'31':19,'32':5,'33':5,'33.2':5,'34':5,'35':5,'36':5}                                     # на сколько мм локоть уходит назад против варианта 30: с этого числа начинает ползунок «Локоть», у остальных — с нуля
+GLAZ={v:int(v=='36') for v in morda.DESYAT}                         # у кого есть ползунок «Глаз» и с какого положения начинает: 0 — яма, 1 — как у коня, 2 — с веком, 3 — выпуклый, 4 — тёмный, 5–8 — пластина (morda.py)
+STAN=('33','33.2');HVOST=[-28,-10]                                                     # у тела 33 круп другой: край хвоста и сам хвост ниже и дальше назад, мм (y, z)
 OLD=('prev','lips');TAILS=('live','down','out','bonya');HVOSTY=('sabre',*TAILS)
 
 # ---------- общее
 mesh=lambda M:(np.array(M['V'],float).reshape(-1,3),np.array(M['F'],int).reshape(-1,3))
+# 33.2, хвост «ползунками»: растёт из всего края крупа, как сабля (Bonya.cut). Нижний край у сабли свисает язычком, в «Выставке 2» он торчал между бёдрами: точки края (номер в hv → место) и нижняя точка заплатки подняты к телу
+POD=([0,372.2,-403.5],{4:(-20,371.4,-388.4),8:(-16,369.6,-389.7),9:(0,355.5,-383),10:(-8.5,365.6,-392.7),11:(8.5,365.6,-392.7),12:(16,369.6,-389.7),13:(0,360,-397)})
 def src(n):                                                        # исходная сетка варианта; 28 — это 25, у которого горло отходит назад, как у 27; 29 — 28 с другими лапами, 31 — 30 с правками по фото, 32 — 31 стройнее, 33 — 32 со станом собаки с фото, 34 — 33 с мордой по линиям фото, 35 — 34 со станом самой Бони, 36 — 35 с краем ушей от 33 и глазами
+    if n=='33.2': return src('33')                                # тело то же, что у 33; другой у него только хвост «ползунками»
     if n=='30': return src('29')                                  # у 30 то же тело, что у 29; хвост к нему пришивает страница
     if n in ('29','31','32'):                                      # lapy29.json, lapy31.json, lapy32.json: точка прежнего варианта (28, 30, 31) и её сдвиг, мм
         M=src(str(int(n)-1));V=mesh(M)[0];L=np.array(json.load(open(os.path.join(HERE,f'lapy{n}.json'))));d,j=cKDTree(L[:,:3]).query(V);m=d<.02;assert len(set(j[m]))==len(L);V[m]+=L[j[m],3:];return {**M,'V':V.ravel().tolist()}
@@ -38,7 +41,7 @@ def posing(U,F,hold):                                              # тело 27
     nb=[set() for _ in U]
     for t in F.tolist():
         for i in range(3): nb[t[i]].update((t[i-1],t[i-2]))
-    at,nb=nogi.where(U,hold),[np.array(sorted(s)) for s in nb];return lambda V,p=None:nogi.pose(V,U,at,nb,p or nogi.rest(nogi.joints(V,U,at)))      # без строки — углы самой стойки
+    at,nb=nogi.where(U,hold),[np.array(sorted(s)) for s in nb];foot={};return lambda V,p=None:nogi.pose(V,U,at,nb,p or nogi.rest(nogi.joints(V,U,at)),foot)      # без строки — углы самой стойки
 
 # ---------- проверка: всё читаем с диска, как это сделает страница
 def sew(M,T):                                                      # то же, что Bonya.sew в bonya.js
@@ -49,42 +52,46 @@ def sew(M,T):                                                      # то же, 
     G=np.array(T['F']).reshape(-1,3);return V,np.vstack([F[:len(F)-T['cut']],np.where(G<0,hv[np.clip(-1-G,0,len(hv)-1)],n+G)])
 def one(job):                                                      # пересечения граней при пяти хвостах: всю собаку считаем один раз, дальше только зад (хвосты стоят позади z −360)
     n,S=job;zad=lambda W,G:G[W[G][:,:,2].min(1)<-300];a=len(inter(*S[0]));b=[len(inter(W,zad(W,G))) for W,G in S];return n,[a-b[0]+k for k in b]
-def eyes(S): return [len(inter(W,G[W[G][:,:,2].min(1)>400])) for W,G in S]      # пересечения граней головы: ползунок «Глаз» двигает точки только в ней
+VIDY13=[(k,1) for k in range(5)]+[(k,p) for k in range(5,9) for p in (1,0)]                     # все виды глаза: положение и «Пластина в глазу»
+def eyes(job):                                                     # пересечения граней головы и открытые рёбра во всех видах глаза
+    M,V,F=job;S=[morda.look(V,F,M,*q) for q in VIDY13];return [len(inter(W,G[W[G][:,:,2].min(1)>400])) for W,G in S],[opened(G) for _,G in S]
+plain=lambda M,V:V-(np.array(M['ot']).reshape(-1,3) if 'ot' in M else 0)+[0,50,0]              # точки в координатах формул morph.js
 def check():
     rd=lambda f:json.load(open(OUT+f));B={v:rd(f'models/bonya-{v}.json') for v in (*OLD,*TELO)};HV,NG=rd('hvosty.json'),rd('nogi.json')
     bad=[];ok=lambda c,s:c or bad.append(s);jobs=[];part={}
     for v,M in B.items():
         V,F=mesh(M);a,n=M['tail'];tail=lambda t:None if t=='sabre' else HV[M['telo']][t]
         ok((a,n)==(len(V)-52,52) and ((F[-121:]>=a).any(1)).all() and (F[:-121]<a).all() and len(set(M['hv']))==20,v+': порядок точек или граней')
-        ok(M.get('pol')==(-27 if M['telo']=='27' else None) and bool(M.get('T'))==(v=='20'),v+': пол или тёмные грани');ok(M.get('lokot',0)==LOKOT.get(v,0),v+': локоть');ok(M.get('hvost')==(HVOST if M['telo']=='33' else None) and len(M.get('ot',V.ravel()))==V.size,v+': сдвиг хвоста или точек')
+        ok(M.get('pol')==(-27 if M['telo']=='27' else None) and bool(M.get('T'))==(v=='20'),v+': пол или тёмные грани');ok(M.get('lokot',0)==LOKOT.get(v,0),v+': локоть');ok(M.get('hvost')==(HVOST if M['telo'] in STAN else None) and len(M.get('ot',V.ravel()))==V.size,v+': сдвиг хвоста или точек')
+        ok((M.get('glaz'),'glaza' in M)==(GLAZ.get(v),v in GLAZ),v+': глаза');P=plain(M,V);ok({k:M[k] for k in ('guba','skladka','gubyDo') if k in M}==morda.rot(P,F,'prezh' if v in OLD else v) and M.get('nos')==(morda.nos(P) if v in (*OLD,'0') else None),v+': край губы или верх носа')
         if v in TELO:                                              # вид с саблей — как исходный файл
             X,G=mesh(src(v));d,j=cKDTree(V).query(X);S=lambda F:Counter(tuple(sorted(t)) for t in F.tolist())
             ok(d.max()<=.01 and S(j[G])==S(F),v+': не такая, как исходная сетка');part[v]=d.max()
-            ok((M.get('glaz'),'glaza' in M)==((GLAZ,True) if v=='36' else (None,False)),v+': глаза')
             if M.get('T'): ok(sorted(map(tuple,np.sort(j[G[src(v)['T']]],1)))==sorted(map(tuple,np.sort(F[M['T']],1))),v+': тёмные грани не те')
         five=[sew(M,tail(t)) for t in HVOSTY];jobs.append((v,five));[ok(opened(G)==0,f'{v} {t}: открытые рёбра') for t,(_,G) in zip(HVOSTY,five)]
         for p,N in NG.items():
             if v not in N: continue
-            u=N[v] if isinstance(N[v],str) else v;i=np.array(N[u]);D=np.array(N.get('d'+u,N['d'])).reshape(-1,3);R=V.copy();R[i]+=D;still=set(M['hv'])|set(range(a,a+n))|set(np.nonzero(V[:,2]>480)[0])
+            u=N[v] if isinstance(N[v],str) else v;i=np.array(N[u]);D=N.get('d'+u,N['d']);D=np.array(N[D] if isinstance(D,str) else D).reshape(-1,3);R=V.copy();R[i]+=D;still=set(M['hv'])|set(range(a,a+n))|set(np.nonzero(V[:,2]>480)[0])
             low=[R[(R[:,0]*s>0)&(R[:,2]*e>0)&(V[:,1]<30),1].min() for e in (1,-1) for s in (1,-1)];ok(len(i)==len(D) and not still&set(i.tolist()) and np.abs(np.array(low)-M.get('pol',0)).max()<=.5,f'{v} {p}: лапы не на полу или сдвинуты хвост, голова')
             five=[sew(M,tail(t)) for t in HVOSTY];jobs.append((f'{v} {p}',five))
             for W,_ in five: W[i]+=D
     # нога в позе своя: с углами стойки она остаётся как в стойке. У вариантов до 31 задние лапы в стойке выше пола — их поза ещё и опускает
     U,F=mesh(B['27']);go=posing(U,F,np.r_[B['27']['hv'],len(U)-52:len(U)]);zero=max(np.abs(go(V)-V).max() for V in (mesh(B[v])[0] for v in ('31','32','33','34','35','36')));ok(zero<=.01,f'31–36: поза с углами стойки двигает ноги на {zero:.2f} мм')
-    # «Глаз» у 36: 0 — яма точь-в-точь как у 35, со своим числом — как вылеплено; тёмные грани — внутри глаз
-    M=B['36'];V,F=mesh(M);g=M['glaza'];i=np.array(g['i']);D=[np.zeros((8,3)) if d is None else np.array(d).reshape(-1,3) for d in g['d']];look=[(V.copy(),F) for d in D]
-    for (W,_),d in zip(look,D): W[i]+=d
-    ok(len(D)==5 and [k for k,d in enumerate(g['d']) if d is None]==[GLAZ] and np.abs(look[0][0]-mesh(B['35'])[0])[i].max()<=.02,'36: яма не как у 35')
-    ok(len(set(g['T']))==4 and set(F[g['T']].ravel().tolist())==set(g['i']),'36: тёмные грани не в глазах')
+    # «Глаз»: 0 у 36 — яма точь-в-точь как у 35, со своим положением у всех — как вылеплено; грани глазного яблока — внутри глаз
+    E={v:(B[v],*mesh(B[v])) for v in GLAZ};M,V,F=E['36'];i=M['glaza']['i'];ok(np.abs(morda.look(V,F,M,0)[0]-E['35'][1])[i].max()<=.02,'36: яма не как у 35')
+    for v,(M,V,F) in E.items():
+        g=M['glaza'];ok([k for k,d in enumerate(g['d']) if d is None]==[GLAZ[v]] and len(g['d'])==5 and len(g['plita'])==8,v+': положений глаза не девять')
+        ok(len(set(g['T']))==4 and set(morda.look(V,F,M,4)[1][g['T']].ravel().tolist())==set(g['i']),v+': тёмные грани не в глазах');ok(all((p['dark']>0)==bool(k%2) for k,p in enumerate(g['plita'])),v+': тёмная не яма')
     with ProcessPoolExecutor(6) as ex:
-        gl=ex.submit(eyes,look);R=dict(ex.map(one,jobs));own={v:len(inter(*mesh(src(v)))) for v in TELO if R[v][0]}      # есть пересечения — сверяем с исходной сеткой: столько было и в ней
-    gl=gl.result();ok(not any(gl),f'36: «Глаз», пересечений в положениях 0–4: {gl}')
-    for n,k in R.items(): ok(all(q<=own.get(n,0)+3*(t=='down') for t,q in zip(HVOSTY,k)),f'{n}: пересечений {k}')
-    kb=lambda *f:sum(os.path.getsize(OUT+x) for x in f)/1024;m,g=kb(*(f'models/bonya-{v}.json' for v in B)),kb('nogi.json');ok(m<=2560,'сетки тяжелее 2,5 МБ');ok(g<=260,'nogi.json тяжелее 260 КБ')
+        gl=ex.map(eyes,E.values());R=dict(ex.map(one,jobs));own={v:len(inter(*mesh(src(v)))) for v in TELO if R[v][0]}      # есть пересечения — сверяем с исходной сеткой: столько было и в ней
+        gl=dict(zip(E,gl))
+    for v,(x,h) in gl.items(): ok(not any(x+h),f'{v}: «Глаз», пересечений {x}, открытых рёбер {h}')
+    for n,k in R.items(): ok(all(q<=own.get(n.split()[0],0)+3*(t=='down') for t,q in zip(HVOSTY,k)),f'{n}: пересечений {k}')
+    kb=lambda *f:sum(os.path.getsize(OUT+x) for x in f)/1024;m,g=kb(*(f'models/bonya-{v}.json' for v in B)),kb('nogi.json');ok(m<=2560,'сетки тяжелее 2,5 МБ');ok(g<=650,'nogi.json тяжелее 650 КБ')
     print('вид'.ljust(6),'точек граней тело  от исходной, мм  пересечений: саблей, ползунками, опущен, вытянут, Бони')
     for v,M in B.items(): print(v.ljust(6),str(len(M['V'])//3).ljust(5),str(len(M['F'])//3).ljust(6),M['telo'].ljust(5),(f'{part[v]:.4f}' if v in part else '—').ljust(16),*R[v],f'· в исходной {own[v]}' if v in own else '')
-    for p in NG: print(p.ljust(6),'двигаем точек',len(NG[p]['27']),'| пересечений у 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, prev, lips:',*(' '.join(map(str,R[f'{v} {p}']))+' ·' for v in ('27','28','29','30','31','32','33','34','35','36',*OLD)))
-    print('«Глаз» у 36, пересечений в положениях 0–4:',*gl)
+    for p,N in NG.items(): W=[v for v in (*TELO,*OLD) if v in N];ok(W==[*list(TELO)[0 if p in nogi.ALL else 27:],*OLD],p+': не у тех вариантов');print(p.ljust(6),'| пересечений у',', '.join(W)+':',*(' '.join(map(str,R[f'{v} {p}']))+' ·' for v in W))
+    print('«Глаз», пересечений в 13 видах:',*(f'{v}: '+' '.join(map(str,x))+' ·' for v,(x,_) in gl.items()))
     print('поза с углами стойки у 31–36 двигает ноги на %.4f мм'%zero);print('сочетаний',5*len(R),'| сетки %.0f КБ, hvosty.json %.0f КБ, nogi.json %.0f КБ'%(m,kb('hvosty.json'),g));[print('НЕ ТАК:',b) for b in bad];return not bad
 
 # ---------- сборка
@@ -114,10 +121,6 @@ def arrange(V,F,hv,tl,under,dark=()):                              # точки:
     n=len(V)-len(tl);m=np.empty(len(V),int);m[np.r_[np.setdiff1d(np.arange(len(V)),tl),tl]]=np.arange(len(V));G=m[F];h=m[hv];low=[set(h[t].tolist()) for t in under]
     sab=(G>=n).any(1);un=np.array([set(t) in low for t in G.tolist()]);o=np.r_[np.nonzero(~sab&~un)[0],np.nonzero(un)[0],np.nonzero(sab)[0]];assert (sab.sum(),un.sum())==(121,2)
     W=np.empty_like(V);W[m]=V;return W,G[o],h,sorted(int(k) for k in np.nonzero(np.isin(o,list(dark)))[0])
-def eye(M,W,F):                                                    # глаза варианта для страницы: glaz — с какого положения начинает ползунок, glaza — номера точек i, их сдвиги d от вылепленного в каждом положении (у своего — null), тёмные грани T
-    if 'glaza' not in M: return {}
-    g=M['glaza'];P=np.array(g['mesta']);d,i=cKDTree(W).query(P[GLAZ]);assert d.max()<=.02;T=[{int(i[k]) for k in t} for t in g['temnye']]
-    return {'glaz':GLAZ,'glaza':{'i':i.tolist(),'d':[None if k==GLAZ else [round(float(x),2)+0. for x in (p-P[GLAZ]).ravel()] for k,p in enumerate(P)],'T':[k for k,f in enumerate(F.tolist()) if set(f) in T]}}
 def build():
     P=json.loads(subprocess.run(['node',os.path.join(HERE,'prezhnie.js')],capture_output=True,check=True).stdout);hv,under,PT=patches(P);Vs=mesh(P['sabre-brow'])[0];a,n=P['sabre-brow']['tail'];tail=np.arange(a,a+n);num=lambda A:[int(v) if v==int(v) else float(v) for v in (np.round(np.ravel(A),2)+0.).tolist()]
     def put(f,M):
@@ -127,6 +130,7 @@ def build():
     for t in ('26','27'):
         V[t],F=mesh(src(t));assert (F==F25).all();ref[t]=V[t][at]
     ref['33']=mesh(src('33'))[0][at];assert np.abs(ref['33']-ref['25']-[0,*HVOST]).max()<.02      # у 33 край хвоста и сабля уехали целиком
+    ref['33.2']=ref['33']
     # три точки тела под хвостом в 26 и 27 повёрнуты вместе с саблей: у других хвостов они на прежнем месте; новые точки у края идут вместе с краем
     turn=ref['26'][:20]-ref['25'][:20];back=(np.linalg.norm(turn,axis=1)>.3);HV={'sabre':num(P['sabre-brow']['raw'])}
     for t in ref:
@@ -134,24 +138,28 @@ def build():
         for x,(cut,N,G) in PT.items():
             on=np.unique(-1-G[G<0]);q,k=cKDTree(ref['25'][on]).query(N,k=4);w=1/(q+1);W=N+(D[on[k]]*w[...,None]).sum(1)/w.sum(1)[:,None]*(1-nogi.ss(0,220,q[:,0]) if own else np.ones(len(N)))[:,None]
             HV[t][x]={'cut':cut,'V':num(W),'F':G.ravel().tolist(),'P':[] if not own else [y for i in np.nonzero(back)[0] for y in (int(i),*num(rim[i]))]}
+    HV['33.2']['live']['V'][:3]=POD[0];HV['33.2']['live']['P']=[y for k,p in POD[1].items() for y in (k,*p)]
     put('hvosty.json',HV)
     # прежние морды: точки тела — из варианта 27, шея у головы — формулой
-    old={};D27=V['27']-V25
+    old={};mesta=json.load(open(os.path.join(HERE,'lapy36.json')))['glaza']['mesta'];D27=V['27']-V25
     for v,k in zip(OLD,('orig','lips')):
         W,F=mesh(P['sabre-'+k]);d,j=cKDTree(V25).query(W);old[v]=(W+np.where((d<=.02)[:,None],D27[j],telo26(W)),F)
     out={}
     for v in (*OLD,*TELO):
         t=TELO.get(v,'27');M={} if v in OLD else src(v);W,F,ok=weld(*(old[v] if v in OLD else mesh(M)));dark=np.zeros(len(ok),bool);dark[M.get('T',[])]=1
         j=pairs(W,ref[t],.02,v);W,F,h,T=arrange(W,F,j[:20],j[20:],under,np.nonzero(dark[ok])[0]);W=np.round(W,2);out[v]=(W,F,h)
-        put(f'models/bonya-{v}.json',{'V':num(W),'F':F.ravel().tolist(),'hv':h.tolist(),'tail':[len(W)-n,n],'telo':t,**({'pol':int(nogi.FLOOR)} if t=='27' else {}),**({'lokot':LOKOT[v]} if v in LOKOT else {}),**({'T':T} if T else {}),**({'hvost':HVOST,'ot':num(W-out['32'][0])} if t=='33' else {}),**eye(M,W,F)})
-    # ноги: сдвиги точек тела 27 и номера тех же точек у прежних морд; у 28, 29, 31, 32, 33 и 35 тело другое — сдвиги свои
+        R=np.round(W-out['32'][0],2) if t in STAN else 0;P=W-R+[0,50,0]
+        put(f'models/bonya-{v}.json',{'V':num(W),'F':F.ravel().tolist(),'hv':h.tolist(),'tail':[len(W)-n,n],'telo':t,**({'pol':int(nogi.FLOOR)} if t=='27' else {}),**({'lokot':LOKOT[v]} if v in LOKOT else {}),**({'T':T} if T else {}),**({'hvost':HVOST,'ot':num(W-out['32'][0])} if t in STAN else {}),**morda.rot(P,F,'prezh' if v in OLD else v),**({'nos':morda.nos(P)} if v in (*OLD,'0') else {}),**(morda.glaza(v,W,F,mesta,GLAZ[v]) if v in GLAZ else {})})
+    # ноги: сдвиги точек тела 27 и номера тех же точек у прежних морд; у поз из ALL ещё сдвиги тела 25 и номера у 0–24; у 28, 29, 31, 32, 33 и 35 тело другое — сдвиги свои
     U,F,h=out['27'];go=posing(U,F,np.r_[h,len(U)-n:len(U)]);NG={}
     def moved(V,q): D=go(V,q)-V;m=np.nonzero(np.abs(D).max(1)>.005)[0];return m,num(D[m])
     for p,q in nogi.POSE.items():
+        if q.get('lapka'): go(out['33'][0],q)                        # таблицы лапок сняты на теле 33 — его первым
         m,d=moved(U,q);NG[p]={'d':d,'27':m.tolist(),**{v:pairs(out[v][0],U[m],.02,p+' '+v).tolist() for v in OLD}}
-        for v in ('28','29','31','32','33','35'):
+        for v in (*(('25','26') if p in nogi.ALL else ()),'28','29','31','32','33','35'):
             W,Fv,hw=out[v];assert ((Fv==F).all() or v in ('33','35')) and (hw==h).all();m,d=moved(W,q);NG[p].update({v:m.tolist(),'d'+v:d})
-    for N in NG.values(): N['30'],N['34'],N['36']='29','33','35'      # тело то же — и сдвиги ног те же
+        if p in nogi.ALL: m=NG[p]['25'];NG[p].update({k:x for v in map(str,range(25)) for k,x in ((v,pairs(out[v][0],out['25'][0][m],.02,p+' '+v).tolist()),('d'+v,'d25'))})
+        NG[p].update({'30':'29','33.2':'33','34':'33','36':'35'})      # тело то же — и сдвиги ног те же
     put('nogi.json',NG)
 
 if __name__=='__main__':

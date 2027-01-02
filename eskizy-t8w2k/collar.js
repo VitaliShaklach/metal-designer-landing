@@ -1,6 +1,6 @@
-// Ошейник «Бони» — часть фигуры: шея обрезана по краям ленты, на её месте гранёная лента, одна замкнутая сетка.
+// Ошейник — часть фигуры: шея обрезана по краям ленты, на её месте гранёная лента, одна замкнутая сетка.
 // Как на снимках, лента лежит в ложбинке: шерсть с обеих сторон приподнята и скатывается прямо к её краю, без полочки. Под горлом петля и кольцо.
-// Без DOM и three.js. Строится по сетке собаки, какая она сейчас, — с ползунками и ногами.
+// Без DOM и three.js. Строится по сетке любой собаки, какая она сейчас, — с ползунками и ногами.
 // Плоскость поперёк шеи — по снимкам b18, b20 и b21: у горла y 591, z 452, к загривку поднимается под 42°.
 const Collar = (() => {
   const AT = [591, 452], TILT = 42 * Math.PI / 180;            // где лента проходит у горла (y, z) и наклон
@@ -26,7 +26,15 @@ const Collar = (() => {
     out.push(...a, ...(n.reduce((t, x, k) => t + x * (a[k] - from[k]), 0) < 0 ? [...d, ...b] : [...b, ...d]));
   };
 
-  const mesh = (V, F) => {
+  // V, F — собака. T — её тёмные грани: они уходят в dark, остальное тело — в body. up — на сколько мм шея выше, чем у «Бони»: считаем там, где шея у неё, и поднимаем обратно.
+  // Ответ null — ошейник не сел
+  const mesh = (V, F, {T = [], up = 0} = {}) => {
+    if (!up) return build(V, F, new Set(T));
+    const m = build(V.map((x, i) => i % 3 === 1 ? x - up : x), F, new Set(T));
+    if (m) for (const k in m) m[k] = m[k].map((x, i) => i % 3 === 1 ? x + up : x);
+    return m;
+  };
+  const build = (V, F, black) => {
     const n = V.length / 3, P = new Float64Array(3 * n), H = WIDE / 2;
     for (let i = 0; i < n; i++) { const y = V[3 * i + 1] - AT[0], z = V[3 * i + 2] - AT[1]; P[3 * i] = V[3 * i]; P[3 * i + 1] = z * c - y * s; P[3 * i + 2] = y * c + z * s;
       for (const e of [-H, H]) if (Math.abs(P[3 * i + 2] - e) < SNAP && P[3 * i + 1] > -REACH && P[3 * i + 1] < 60) P[3 * i + 2] = e; }
@@ -59,7 +67,7 @@ const Collar = (() => {
     // участок короче 9 мм (острый загривок) прижимаем глубже, чтобы лента не вывернулась
     const len = (h, k) => { const [d, e, g] = [DIR[(k + N - 1) % N], DIR[k], DIR[(k + 1) % N]], [p, q, r] = [h[(k + N - 1) % N], h[k], h[(k + 1) % N]].map(x => x + OUT), S = 2 * Math.PI / N, C = Math.cos(S); return (p + r - 2 * q * C) / Math.sin(S); };
     const flat = [A, B].map(h => { const q = [...h]; for (let z = 0; z < 3; z++) for (let k = 0; k < N; k++) { const need = 9 - len(q, k); if (need > 0) q[k] -= need * Math.tan(2 * Math.PI / N) / 2; } return q; });
-    const a = loop(flat[0], OUT, -H), b = loop(flat[1], OUT, H), band = [], metal = [], body = [], back = ([x, y, z]) => [x, (z - AT[1]) * c - (y - AT[0]) * s];
+    const a = loop(flat[0], OUT, -H), b = loop(flat[1], OUT, H), band = [], metal = [], body = [], dark = [], back = ([x, y, z]) => [x, (z - AT[1]) * c - (y - AT[0]) * s];
     // шерсть: точки у ленты отходят от шеи наружу, до обвода R на FUR выше неё; что и так дальше (грудь, челюсть), стоит на месте
     const mid0 = (A[0] - A[N / 2]) / 2, rimA = loop(A, FUR, 0).map(back), rimB = loop(B, FUR, 0).map(back);
     const reach = (R, dx, dv) => { for (let k = 0; k < N; k++) { const p = R[k], q = R[(k + 1) % N], ex = q[0] - p[0], ev = q[1] - p[1], D = dx * ev - dv * ex; if (Math.abs(D) < 1e-9) continue; const px = p[0], pv = p[1] - mid0, t = (px * ev - pv * ex) / D, u = (px * dv - pv * dx) / D; if (t > 0 && u >= -1e-6 && u <= 1 + 1e-6) return t; } return 0; };
@@ -73,7 +81,7 @@ const Collar = (() => {
     const own = i => [P[3 * i], P[3 * i + 1], P[3 * i + 2]];
     const sides = [];                                          // край ленты по граням: точки шеи на нём, от угла до угла
     for (const [e, up, rim] of [[-H, -1, a], [H, 1, b]]) {
-      const T3 = [], E = new Map(), at = new Map();                     // край среза: откуда → куда; ребро, общее у двух оставшихся граней, не край
+      const T3 = [], E = new Map(), at = new Map();                     // T3 — грани шеи: три точки и тёмная ли; край среза: откуда → куда; ребро, общее у двух оставшихся граней, не край
       for (let f = 0; f < F.length; f += 3) {
         const I = [F[f], F[f + 1], F[f + 2]], D = I.map(i => (P[3 * i + 2] - e) * up), Q = [];
         if (Math.max(...D) <= 0) continue;
@@ -83,7 +91,7 @@ const Collar = (() => {
           if (p * q < 0) { const [m, n] = i < j ? [i, j] : [j, i], A1 = own(m), B1 = own(n), t = (A1[2] - e) / (A1[2] - B1[2]); Q.push({key: m + '_' + n, on: true, p: [A1[0] + (B1[0] - A1[0]) * t, A1[1] + (B1[1] - A1[1]) * t, e]}); }
         }
         for (const q of Q) { q.w = at.get(q.key) || (q.p ? put(q.p) : [V[3 * q.i], V[3 * q.i + 1], V[3 * q.i + 2]]); if (q.on) at.set(q.key, q.w); }
-        for (let k = 1; k < Q.length - 1; k++) T3.push([Q[0].w, Q[k].w, Q[k + 1].w]);
+        for (let k = 1; k < Q.length - 1; k++) T3.push([Q[0].w, Q[k].w, Q[k + 1].w, black.has(f / 3)]);
         Q.forEach((q, k) => { const r = Q[(k + 1) % Q.length]; if (!q.on || !r.on) return; if (E.get(r.key) === q.key) E.delete(r.key); else E.set(q.key, r.key); });
       }
       const L = []; let k = E.keys().next().value; const from = k;
@@ -108,7 +116,7 @@ const Collar = (() => {
       if (corner.size !== N) return null;
       // лишние точки у края ближе 18 мм к соседней — в неё: иначе от ленты идут грани-иголки
       for (let i = 0; i < L.length;) { const p = L[i], q = [L[(i + 1) % L.length], L[(i + L.length - 1) % L.length]].reduce((m, x) => dist(p, x) < dist(p, m) ? x : m); if (!corner.has(p) && dist(p, q) < 18) { drop(p, q); L.splice(i, 1); } else i++; }
-      for (const [p, q, r] of T3) if (p !== q && q !== r && r !== p) body.push(...p, ...q, ...r);
+      for (const [p, q, r, d] of T3) if (p !== q && q !== r && r !== p) (d ? dark : body).push(...p, ...q, ...r);
       const S = rim.map(() => []); let i0 = L.findIndex(p => corner.has(p)), k0 = corner.get(L[i0]);
       for (let i = 0; i <= L.length; i++) { const p = L[(i0 + i) % L.length]; if (i && corner.has(p)) { S[k0].push(p); k0 = corner.get(p); if (i === L.length) break; S[k0].push(p); } else S[k0].push(p); }
       sides.push(S);
@@ -122,8 +130,8 @@ const Collar = (() => {
       sides.forEach((S, z) => { const c0 = S[k], t = top[z], h = (c0.length - 1) >> 1; for (let i = 0; i < c0.length - 1; i++) tri(c0[i], c0[i + 1], i < h ? t[k] : t[j], o, band); tri(t[k], t[j], c0[h], o, band); });
     }
     // петля на нижней грани: накрывает ленту поперёк, снизу из неё выходит кольцо
-    const T = OUT + THICK, box = [];
-    for (const x of [-LOOP.half, LOOP.half]) for (const [h, w] of [[A[0] + T - 1, -H - LOOP.more], [A[0] + T + LOOP.out, -H - LOOP.more], [B[0] + T + LOOP.out, H + LOOP.more], [B[0] + T - 1, H + LOOP.more]]) box.push(put([x, h, w]));
+    const T = OUT + THICK, box = [], half = Math.min(LOOP.half, top[0][0][0] - .5, top[1][0][0] - .5);      // грань бывает узкой (31): петля не шире неё, иначе врежется в соседние
+    for (const x of [-half, half]) for (const [h, w] of [[A[0] + T - 1, -H - LOOP.more], [A[0] + T + LOOP.out, -H - LOOP.more], [B[0] + T + LOOP.out, H + LOOP.more], [B[0] + T - 1, H + LOOP.more]]) box.push(put([x, h, w]));
     hull([[0, 1, 2, 3], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]].map(f => f.map(i => box[i])), band);
     // кольцо висит отвесно, верх — внутри петли у нижнего края
     const [, y0, z0] = put([0, A[0] + T + LOOP.out - 2.5, -H + 4]), {r, wire, n: R, m: Q} = RING;
@@ -132,7 +140,7 @@ const Collar = (() => {
       const g = 2 * Math.PI * (i + 1) / R, o = [r * Math.sin(g), y0 - r + r * Math.cos(g), z0], f = [at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)];
       tri(f[0], f[1], f[2], o, metal); tri(f[0], f[2], f[3], o, metal);
     }
-    return {body, band, metal};
+    return {body, dark, band, metal};
   };
   return {mesh};
 })();

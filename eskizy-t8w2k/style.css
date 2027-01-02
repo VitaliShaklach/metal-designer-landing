@@ -93,6 +93,7 @@ main{grid-area:1/2;display:flex;flex-direction:column;min-width:0;min-height:0}
 .knob.word{grid-template-columns:7.5em minmax(0,1fr) 5.4em}      /* у «Глаза» подпись — слово, ей нужно больше места */
 .knob span{font-size:14px;line-height:1.2}
 .knob output{font-size:13px;text-align:right;white-space:nowrap}
+.knob.word output{white-space:normal;line-height:1.15}
 .knob:has(input:disabled){color:var(--muted);opacity:.6}
 .knob~button{margin-top:8px}
 

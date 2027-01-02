@@ -59,9 +59,12 @@
     return 1 + k[i] + (k[i + 1] - k[i]) * smooth((u - at[i]) / (at[i + 1] - at[i]));
   };
 
+  // тоньше FULL половина корня не бывает — иначе он не достаёт до нижнего края выреза. «Ширина у корня» больше 100 % раздвигает верх корня на HIGH от обычного, низ — на LOW: снизу рядом бёдра
+  const WIDE = .28, FULL = 51, HIGH = .6, LOW = .2;
   // Треугольники хвоста: Float32Array из троек вершин (x, y, z), по 9 чисел на грань.
   // base — описание хвоста (tail.json); shape — {ax, tip, more, puff}, по умолчанию как в base; more — на сколько шире корень: 0 — как есть, 1 — вдвое; puff — на сколько пышнее начало, середина и низ
-  // seam — пришить к крупу: {sides: край выреза в крупе справа и слева, сверху вниз; end: точка под хвостом}. Тогда точек внутри крупа и веера нет, от края выреза к хвосту идут грани
+  // seam — пришить к крупу: {sides: край выреза в крупе справа и слева, сверху вниз; end: точка под хвостом}. Тогда точек внутри крупа и веера нет, от края выреза к хвосту идут грани.
+  // seam.root — широкий корень, как у сабли: [ширина, толщина] — на сколько мм больше половина сечения у крупа; за WIDE длины оси прибавка сходит на нет
   const mesh = (base, shape, seam) => {
     shape = shape || base;
     const {fs, cu} = curve(shape.ax, base.sm), tip = shape.tip, more = shape.more || 0;
@@ -77,8 +80,8 @@
       return [c, nn];
     };
     const pt = (t, ang, drop) => {
-      const [c, nn] = sec(t), g = ang * Math.PI / 180, x = Math.cos(g) * c[3], side = x * more * fade(t), s = Math.sin(g) * c[2] - drop - (Math.sin(g) > 0 ? Math.abs(side) * SKAT : 0);
-      return [x + side, c[1] + nn[1] * s, c[0] + nn[0] * s];
+      const [c, nn] = sec(t), g = ang * Math.PI / 180, [ew, eh] = seam && seam.root || [0, 0], e = 1 - smooth(clamp((t - s0) / WIDE, 0, 1)), x = Math.cos(g) * c[3], side = x * more * fade(t) * (eh && more > 0 ? Math.sin(g) < 0 ? LOW : HIGH : 1), s = Math.sin(g) * (c[2] + (eh && Math.max(eh, FULL - c[2])) * e) - drop - (Math.sin(g) > 0 ? Math.abs(side) * SKAT : 0);
+      return [x + side + Math.cos(g) * ew * e, c[1] + nn[1] * s, c[0] + nn[0] * s];
     };
     const X = [], add = p => (X.push(p), X.length - 1), CH = {};
     for (const key of Object.keys(base.ch)) {
